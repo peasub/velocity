@@ -46,8 +46,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # connection (velocity.broker.types imports no adapter: tests/velocity/test_broker_imports.py). AccountSnapshot:
     # the executor's fresh account read, which risk.account checks before every send (S13-P07 task 4; §3.1 check 1),
     # pure data as well. DelayedPrice: IBKR's free delayed last trade (S13-P05), rule P's reference (S13-P07 task 6),
-    # pure data as well
-    "velocity.broker.types": {"BrokerOrder", "AccountSnapshot", "DelayedPrice"},
+    # pure data as well. ContractDetails: IBKR's contract for a conId (S13-P04), which risk.sources.QualifiedContracts
+    # turns into the Contract the contract vetoes check (S13-P06); pure data, read through a function the wiring gives
+    "velocity.broker.types": {"BrokerOrder", "AccountSnapshot", "DelayedPrice", "ContractDetails"},
     # q_down, q_up: the tested decimal rounding to a tick (resources/README.md; V1's, ported and tested): rule P's clamp
     # rounds down to the tick, its fallback up (S13-P07 task 6). Pure functions of their arguments
     "velocity_resources.money.quantize": {"q_down", "q_up"},

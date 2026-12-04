@@ -8,7 +8,8 @@
   intents, and IBKR's settled-cash figure.
 - ``ContractSource.contract(security_id)``: the contract facts the US-only and USD-only vetoes check (SC-2, SC-6),
   and the industry the PAPER industry cap groups by (S12-P04; requirements §7). Backtest: ``KnownContracts`` from the
-  resolved universe; paper and live (S13): ``BrokerReader.contract(con_id)``.
+  resolved universe; paper and live: ``QualifiedContracts`` (S13-P06), the conId map's conId for the security and
+  ``BrokerReader.contract(con_id)`` read fresh.
 - ``AccountSource.account_id()``: the connected account, read fresh for every review in PAPER, LIVE_READ_ONLY and
   LIVE (RK-5). The full id stays inside ``velocity.risk``: no reason text or record ever holds it (ADR-002 rule 7).
 - ``ReviewLedger``: the append-only ledger (``velocity.ledger.AppendLog``) that every review is written to before
@@ -20,8 +21,9 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Iterable, Iterator, Mapping, Protocol
+from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 
+from velocity.broker.types import ContractDetails
 from velocity.orchestrator.types import WorkingOrder
 
 
@@ -136,6 +138,41 @@ class KnownContracts:
 
     def contract(self, security_id: str) -> Contract | None:
         return self.contracts.get(security_id)
+
+
+@dataclass(frozen=True)
+class QualifiedContracts:
+    """The paper and live `ContractSource` (S13-P06; ARCHITECTURE §3.1 check 3, §4.3): qualified contracts, read fresh.
+
+    - ``con_id_of(security_id)`` is the conId the conId map gives the security now: the wiring's
+      ``BarStore.con_id`` at the engine clock's now (`velocity.engine.wiring.qualified_contracts`), where every conId
+      came from a contract IBKR qualified (by ISIN or CUSIP, `velocity.broker.contracts`, or by conId at a bar pull).
+    - ``details_of(con_id)`` is IBKR's contract for it, read fresh at each call: the mode's ``BrokerReader.contract``.
+
+    No conId, or no contract at IBKR, is None, which risk vetoes (``CONTRACT_UNKNOWN``); a read that fails, or an answer
+    that is not the conId asked for, raises, which risk vetoes (``CONTRACT_UNREADABLE``). An unknown or unreadable
+    contract is a veto (S12-P02). The contract is returned as IBKR gives it, under IBKR's own ``VENUE:SYMBOL``, and
+    never filtered here, so each refusal is risk's, with its reason: a ticker changed since the mapping, or another
+    venue, reads as another security (``CONTRACT_MISMATCH``), a Canadian or other venue, a non-USD contract or another
+    type gets its own veto (``NOT_US_VENUE``, ``NOT_USD``, ``NOT_A_STOCK``). The industry is IBKR's ``category``
+    (PROPOSED, `Contract`'s note). It holds no store and no clock: both stay in the wiring's two functions (N5)."""
+
+    con_id_of: Callable[[str], int | None]
+    details_of: Callable[[int], ContractDetails | None]
+
+    def contract(self, security_id: str) -> Contract | None:
+        con_id = self.con_id_of(security_id)
+        if con_id is None:
+            return None
+        if type(con_id) is not int or con_id < 1:
+            raise ValueError(f"the conId map gave {security_id} a conId that is not one: {con_id!r}")
+        details = self.details_of(con_id)
+        if details is None:
+            return None
+        if type(details) is not ContractDetails or details.con_id != con_id:
+            raise ValueError(f"IBKR's contract is not conId {con_id}, the one the map gives {security_id}")
+        return Contract(details.security_id, details.sec_type, details.currency, details.primary_exchange,
+                        con_id=details.con_id, industry=details.category)
 
 
 class AccountSource(Protocol):

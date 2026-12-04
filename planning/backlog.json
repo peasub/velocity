@@ -10324,53 +10324,53 @@
         {
           "id": "S13-P06",
           "title": "Contracts: ISIN or CUSIP to one US-listed IBKR contract, and the conId map",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "goal": "Each stock is matched to exactly one US-listed IBKR contract by its ISIN or CUSIP, never by its ticker alone, and the conId-to-security map is kept and read with its dates.",
           "tasks": [
             {
               "t": "Contract qualification (ISIN/CUSIP to IBKR contract)",
-              "done": false
+              "done": true
             },
             {
               "t": "conId to security_id mapping table (ADR-009, from S05-P10)",
-              "done": false
+              "done": true
             },
             {
               "t": "Qualified through the broker layer, never by symbol alone: accepted only as STK, USD and on a US primary exchange (NYSE, NASDAQ, AMEX, ARCA, BATS); a Canadian venue or any other contract is refused in every mode, paper included (D1, ADR-009, ADR-017 rule 3)",
-              "done": false
+              "done": true
             },
             {
               "t": "The live ContractSource for risk (velocity/risk/sources.py) reads qualified contracts; an unknown or unreadable contract is a veto (S12-P02)",
-              "done": false
+              "done": true
             },
             {
               "t": "New mappings are appended through BarStore.add_mapping with their known_at; reading security_map to follow a ticker change (ADR-009, PROPOSED for S13/S14) has a test",
-              "done": false
+              "done": true
             },
             {
               "t": "ContractDetails carry the minimum tick (and the market rule where the tick depends on the price) for S13-P08's tick rounding",
-              "done": false
+              "done": true
             },
             {
-              "t": "Sage checks the IBKR facts used (ISIN and CUSIP lookups from a Canadian account, the minimum tick) against IBKR's pages, each with its evidence label",
+              "t": "Sage checks the IBKR facts used (ISIN and CUSIP lookups from a Canadian account, the minimum tick) against IBKR's pages, each with its evidence label [Open, Sage (web) and the Mac (read-only, paper Gateway), Kai 2026-12-04: the code labels these UNVERIFIED: whether IBKR answers an ISIN and a CUSIP lookup from a Canadian account and lists the Canadian lines when the request names no currency; whether a CUSIP lookup needs IBKR's CUSIP data (D5, D6: no subscriptions); minTick as the smallest tick; marketRuleIds paired with validExchanges in order; lowEdge belonging to its band; the SEC's half-penny tick for some stocks]",
               "done": false
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "From S11-P03: Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test [lookups take the name: DONE 2026-11-06 (Quinn, a3c9144). Open, owner Kai (Juno S11-P03 round 4, R4-4): where a session builds FileResearchProvider, pass it listing_names_from_universe and securities_from_universe from the universe file, with a test that the session's view gives the name; nothing builds them yet, so every lookup is by the ISIN alone]",
+              "done": true
+            },
+            {
+              "t": "From S11-P03: From Remy's S06-P11 desk check (P2, with Kai): a run made before a split's ex-date gives no entry levels after it (corporate-action store, or meanwhile the run's snapshot price against IBKR's split-adjusted close). PROPOSED: clear ISIN_CONFLICT only when the newest run's ISIN matches IBKR's ISIN and the proposal names that run (veto stays without an IBKR ISIN, for ADRs, and in BACKTEST; record in docs/PARITY.md). Mac: check which ISIN TLX's runs carry [Open, Kai 2026-12-04: needs the Mac (which ISIN TLX's runs carry) and a rule decision on the PROPOSED tie-breaker; qualify() now gives IBKR's ISIN for a conId (ContractDetails.isin), the input it needs]",
               "done": false
             },
             {
-              "t": "From S11-P03: From Remy's S06-P11 desk check (P2, with Kai): a run made before a split's ex-date gives no entry levels after it (corporate-action store, or meanwhile the run's snapshot price against IBKR's split-adjusted close). PROPOSED: clear ISIN_CONFLICT only when the newest run's ISIN matches IBKR's ISIN and the proposal names that run (veto stays without an IBKR ISIN, for ADRs, and in BACKTEST; record in docs/PARITY.md). Mac: check which ISIN TLX's runs carry",
-              "done": false
-            },
-            {
-              "t": "From S11-P03: From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5)",
+              "t": "From S11-P03: From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5) [Open, Kai 2026-12-04: goes with the split and ISIN_CONFLICT task above; nothing built on it yet]",
               "done": false
             }
           ],
@@ -10380,6 +10380,15 @@
           ],
           "depends": [
             "S13-P04"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Kai built the code tasks on wip/S13-P06, tested with fakes only (no network, no order, no IBKR connection). velocity/broker/contracts.py: qualify() matches an ISIN or CUSIP to exactly one STK, USD, US-venue contract through the reader's new contracts_by_id lookup; a Canadian venue, another venue, another currency, another type and an ambiguous answer are refused in every mode, a bad check digit before IBKR is asked, and a failed lookup raises. record() appends the conId to security_map with its known_at. BarStore now follows a ticker change (security_id, current_security_id) and checks values where they enter the map. ContractDetails carries IBKR's ISIN, name, category and the SMART market rule (tick_at for S13-P08; None when not read). Risk's live ContractSource is QualifiedContracts (no conId or no contract: CONTRACT_UNKNOWN; failed read: CONTRACT_UNREADABLE). R4-4: engine.wiring.research_provider builds the session's provider with the universe file's names, and its view gives the name (the paper loop must call it, S13-P08/S17). Open: Sage's IBKR fact checks and a read-only lookup on the paper Gateway (Mac); the split and ISIN_CONFLICT tasks (Mac, a rule decision). Ready for Juno's review of the built part."
+            }
           ]
         },
         {
@@ -20111,6 +20120,12 @@
         "by": "kai",
         "item": "S13-P07",
         "did": "Session 3: rule P stop price at send time (task 6 code; knobs wait for the budget decision) and the CONNECTION_LOST halt (task 9 done), 52 new tests, code-review and simplify fixes."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "kai",
+        "item": "S13-P06",
+        "did": "ISIN/CUSIP qualification to one US contract, conId map writes and ticker-change reads, market rule on ContractDetails, risk's live ContractSource, research provider wiring (R4-4); 56 new tests; IBKR fact checks and the ISIN_CONFLICT tasks left open."
       }
     ],
     "last_weekly": "2026-W49"

@@ -5,6 +5,8 @@
   `FakeAccount` as `FakeWriter`; the IBKR adapters `IbkrReader` and `IbkrWriter` (`ibkr.py`, over ib_async, ADR-017
   rule 8), the Flex history (`flex.py`) and the per-mode wiring (`wiring.py`: DEV, BACKTEST and LIVE_READ_ONLY build
   no writer).
+- S13-P06: ISIN/CUSIP qualification to one US-listed contract and the conId map (`contracts.py`), the reader's
+  ``contracts_by_id`` lookup, and the market rule on ``ContractDetails``.
 
 Only `ibkr.py` and `flex.py` may reach IBKR; every other module here opens no connection (tests/velocity/
 test_broker_fake.py). Nothing in this package connects by itself: the adapters take a client that the Gateway

@@ -99,6 +99,7 @@ from velocity.broker.types import (
     CONTRACT_MISMATCH,
     DUPLICATE_INTENT,
     IBKR_ORDER_TYPES,
+    ID_TYPES,
     IS_AN_AMEND,
     MODE_MISMATCH,
     NOT_AN_AMEND,
@@ -119,6 +120,7 @@ from velocity.broker.types import (
     OrderType,
     OutsideApiWindow,
     PlaceResult,
+    PriceIncrement,
     Refused,
     Rejected,
     Side,
@@ -173,8 +175,11 @@ FILL = "Fill "  # the start of the entry wrapper.execDetails writes for one of I
 # The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself. ``reqMarketDataType`` and
 # ``reqTickers`` are pinned to free data (S13-P05; D5, D6): delayed data always, IBKR's paid regulatory snapshot never.
 # ``ticker`` looks up the ``Ticker`` ib_async keeps per conId and sends no request (Juno's S13-P05 review, P2-1).
+# ``reqMarketRule`` reads a contract's price bands (S13-P06), reference data with no order and no market data.
 READ_CALLS = ("isConnected", "managedAccounts", "accountValues", "reqPositions", "reqAllOpenOrders",
-              "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers", "ticker")
+              "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers", "ticker",
+              "reqMarketRule")
+RULE_ROUTE = "SMART"  # the route whose market rule `ContractDetails` carries: the one Velocity sends to (OrderIntent)
 DELAYED = 3  # IBKR's market data type 3, delayed (1 live, 2 frozen, 4 delayed-frozen; ib_async 2.1.0's docstring)
 # The ``Ticker`` fields `IbkrReader.delayed_price` reads, each with the value it is cleared to before a snapshot (Juno's
 # S13-P05 review, P2-1). ib_async 2.1.0 keeps one ``Ticker`` per conId for the whole session (``Wrapper.startTicker``),
@@ -283,6 +288,48 @@ def _order(trade: Any, at: dt.datetime) -> BrokerOrder:
     stop = _order_price(order, STOP_FIELD[kind]) if kind in STOP_FIELD else None
     return BrokerOrder(order.orderRef or "", _ref(order), int(contract.conId), order.action, kind, quantity, filled,
                        remaining, text, at, limit, stop)
+
+
+def _route_rule(details: Any) -> int | None:
+    """IBKR's market rule id for `RULE_ROUTE`: ``marketRuleIds`` lists one id per ``validExchanges`` entry, in the same
+    order (ib_async 2.1.0 decodes both as comma-separated text; the pairing is IBKR's API note, UNVERIFIED, Sage).
+    None when the two lists do not pair, the route is not listed, or the id is not a whole number."""
+    exchanges = [e.strip() for e in str(getattr(details, "validExchanges", "") or "").split(",")]
+    rules = [r.strip() for r in str(getattr(details, "marketRuleIds", "") or "").split(",")]
+    if len(exchanges) != len(rules) or RULE_ROUTE not in exchanges:
+        return None
+    rule = rules[exchanges.index(RULE_ROUTE)]
+    return int(rule) if rule.isascii() and rule.isdigit() else None
+
+
+def _bands(answer: Any) -> tuple[PriceIncrement, ...]:
+    """ib_async's ``reqMarketRule`` answer (a list of ``PriceIncrement(lowEdge, increment)``, or None when IBKR did not
+    answer in its 1-second wait: PROVEN in ib_async 2.1.0's ``reqMarketRuleAsync``) as bands, lowest edge first; ``()``
+    when there is none or any band cannot be read exactly. The rule is auxiliary: an unreadable one leaves the tick
+    unknown (`ContractDetails.tick_at` is None, so S13-P08 rounds nothing), never the contract."""
+    try:
+        bands = tuple(sorted((PriceIncrement(decimal_of(b.lowEdge, "lowEdge"), decimal_of(b.increment, "increment"))
+                              for b in answer or ()), key=lambda b: b.low_edge))
+        return bands if all(a.low_edge < b.low_edge for a, b in zip(bands, bands[1:])) else ()
+    except (ValueError, TypeError, AttributeError):  # BrokerDataError is a ValueError
+        return ()
+
+
+def _details(details: Any, at: dt.datetime, rule: int | None = None,
+             bands: tuple[PriceIncrement, ...] = ()) -> ContractDetails:
+    """One of IBKR's contract details as the read record (S13-P06: with the ISIN from ``secIdList``, the listing
+    name, the stock type, the ``category`` and, when given, the market rule)."""
+    c = details.contract
+    isins = {str(t.value).strip().upper() for t in (getattr(details, "secIdList", None) or [])
+             if getattr(t, "tag", None) == "ISIN" and str(getattr(t, "value", "") or "").strip()}
+    if len(isins) > 1:
+        raise BrokerDataError(f"conId {c.conId}: IBKR lists {len(isins)} ISINs")
+    category = str(getattr(details, "category", "") or "").strip() or None
+    return ContractDetails(int(c.conId), c.symbol, c.secType, c.currency, c.primaryExchange or "",
+                           decimal_of(details.minTick, "minTick"), at, isin=next(iter(isins), None),
+                           long_name=str(getattr(details, "longName", "") or ""),
+                           stock_type=str(getattr(details, "stockType", "") or ""), category=category,
+                           market_rule_id=rule, price_increments=bands if rule is not None else ())
 
 
 def _link(ib: Any, connected: Callable[[], bool]) -> bool:
@@ -402,6 +449,9 @@ class IbkrReader:
 
     @_reads
     def contract(self, con_id: int) -> ContractDetails | None:
+        """The contract for ``con_id``, with the market rule of the ``SMART`` route and its bands (S13-P06; one more
+        read, ``reqMarketRule``). A rule IBKR does not answer, or one that cannot be read, leaves the bands ``()``
+        (`_bands`); the contract still reads."""
         at = self._up()
         found = self.ib.reqContractDetails(self.api.Contract(conId=con_id))
         if not found:
@@ -411,8 +461,26 @@ class IbkrReader:
         details, c = found[0], found[0].contract
         if int(c.conId) != con_id:
             raise BrokerDataError(f"asked for conId {con_id}, IBKR answered {c.conId}")
-        return ContractDetails(con_id, c.symbol, c.secType, c.currency, c.primaryExchange or "",
-                               decimal_of(details.minTick, "minTick"), at)
+        rule = _route_rule(details)
+        return _details(details, at, rule, _bands(self.ib.reqMarketRule(rule)) if rule is not None else ())
+
+    def contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
+        """Every stock contract IBKR lists under the ISIN or CUSIP (S13-P06), at any venue and in any currency: the
+        request names ``secIdType``, ``secId``, ``secType="STK"`` and ``exchange="SMART"`` and no currency, as IBKR's
+        own "by ISIN" example does but for the currency (IBKR's sample sets USD; leaving it out lists the Canadian and
+        other listings too, INFERRED from the symbol lookups of ``scripts/resolve_universe.py``, UNVERIFIED for an ISIN
+        or a CUSIP from a Canadian account, Sage and the Mac). The caller's argument is checked here (ValueError); a
+        value IBKR sends that Velocity cannot represent fails the whole lookup (`BrokerDataError`)."""
+        if id_type not in ID_TYPES or not isinstance(id_value, str) or not id_value.strip():
+            raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)} and its value")
+        return self._contracts_by_id(id_type, id_value.strip().upper())
+
+    @_reads
+    def _contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
+        at = self._up()
+        found = self.ib.reqContractDetails(self.api.Contract(secType="STK", exchange="SMART", secIdType=id_type,
+                                                             secId=id_value))
+        return [_details(details, at) for details in found]
 
     @_reads
     def delayed_price(self, con_id: int) -> DelayedPrice | None:

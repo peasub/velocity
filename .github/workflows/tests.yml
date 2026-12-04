@@ -100,13 +100,15 @@ jobs:
       - name: Test (the velocity package)
         if: success() || failure()
         run: python -m pytest tests/velocity -q
-      # The IBKR client is imported lazily (ADR-015 rule 4a), so the tests above run without it. These two tests use
-      # ib_async's own classes: the adapter's orders (a misspelt field fails) and the decoder's 0.0 echo of an unused
-      # price (S13-P04 review, P1-3 and P3-11). They run last, after the import test proved the broker package loads
-      # no client; the import check makes the step fail, never skip, if the pinned client is missing.
+      # The IBKR client is imported lazily (ADR-015 rule 4a), so the tests above run without it. These tests use
+      # ib_async's own classes: the adapter's orders (a misspelt field fails), the decoder's 0.0 echo of an unused
+      # price (S13-P04 review, P1-3 and P3-11), and the ISIN/CUSIP lookup with the market rule (S13-P06). They run
+      # last, after the import test proved the broker package loads no client; the import check makes the step fail,
+      # never skip, if the pinned client is missing.
       - name: Test (the IBKR adapter with ib_async's own classes, pinned by hash)
         if: success() || failure()
         run: |
           python -m pip install --require-hashes -r requirements/ibkr.txt
           python -c "import ib_async"
-          python -m pytest tests/velocity/test_broker_ibkr.py -q -k "ib_async_s_own_classes"
+          python -m pytest tests/velocity/test_broker_ibkr.py tests/velocity/test_contracts_s13p06.py -q \
+            -k "ib_async_s_own_classes"

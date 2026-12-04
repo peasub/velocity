@@ -454,10 +454,39 @@ class DelayedPrice:
         return None if self.trade_time is None else utc(at, "at") - self.trade_time
 
 
+ID_TYPES = ("ISIN", "CUSIP")  # the identifiers a stock is qualified by (S13-P06; IBKR's ``secIdType``)
+
+
+@dataclass(frozen=True)
+class PriceIncrement:
+    """One band of IBKR's market rule (ib_async's ``PriceIncrement``; S13-P06): from ``low_edge`` up to the next band's
+    edge, a price moves in steps of ``increment``."""
+
+    low_edge: Decimal
+    increment: Decimal
+
+    def __post_init__(self) -> None:
+        _money(self.low_edge, "low_edge")
+        _money(self.increment, "increment", positive=True)
+        if self.low_edge < 0:
+            raise ValueError("low_edge must be >= 0")
+
+
 @dataclass(frozen=True)
 class ContractDetails:
-    """The contract behind a conId (§3.1 check 3: STK, USD, a US venue). Qualified by conId, never by symbol alone
-    (master prompt l.2608)."""
+    """The contract behind a conId (§3.1 check 3: STK, USD, a US venue). Qualified by conId, or by ISIN or CUSIP
+    (`velocity.broker.contracts`, S13-P06), never by symbol alone (master prompt l.2608).
+
+    S13-P06 added, each with a default so that a record without it still builds:
+    - ``isin``: the ISIN IBKR lists for the contract (its ``secIdList``), or None when it lists none;
+    - ``long_name``, ``stock_type``: IBKR's listing name and stock type (``COMMON``, ``ADR``, ``ETF`` …);
+    - ``category``: IBKR's ``category`` ("Aerospace/Defense"), the industry label risk's PAPER cap groups by
+      (PROPOSED, `velocity.risk.sources.Contract`); None when IBKR gives none;
+    - ``market_rule_id`` and ``price_increments``: IBKR's market rule for the ``SMART`` route Velocity sends to, and its
+      bands (lowest edge first), for S13-P08's tick rounding where the tick depends on the price. ``()`` means the rule
+      was not read: ``BrokerReader.contracts_by_id`` reads none, and ``contract(con_id)`` none when IBKR does not answer
+      in time. ``min_tick`` is IBKR's ``minTick``, by IBKR's API notes the smallest of the contract's ticks at any price
+      (UNVERIFIED, Sage), so it is never alone the tick at a price: `tick_at` is."""
 
     con_id: int
     symbol: str
@@ -466,11 +495,44 @@ class ContractDetails:
     primary_exchange: str
     min_tick: Decimal
     as_of: dt.datetime
+    isin: str | None = None
+    long_name: str = ""
+    stock_type: str = ""
+    category: str | None = None
+    market_rule_id: int | None = None
+    price_increments: tuple[PriceIncrement, ...] = ()
 
     def __post_init__(self) -> None:
         _int(self.con_id, "con_id", minimum=1)
         for name in ("symbol", "sec_type", "currency"):
             _text(getattr(self, name), name)
-        _text(self.primary_exchange, "primary_exchange", empty=True)
+        for name in ("primary_exchange", "long_name", "stock_type"):
+            _text(getattr(self, name), name, empty=True)
+        for name in ("isin", "category"):
+            if getattr(self, name) is not None:
+                _text(getattr(self, name), name)
+        if self.market_rule_id is not None:
+            _int(self.market_rule_id, "market_rule_id", minimum=0)
         _money(self.min_tick, "min_tick", positive=True)
+        bands = self.price_increments
+        if not isinstance(bands, tuple) or not all(type(b) is PriceIncrement for b in bands):
+            raise ValueError("price_increments must be a tuple of PriceIncrement")
+        if any(a.low_edge >= b.low_edge for a, b in zip(bands, bands[1:])):
+            raise ValueError("price_increments must rise strictly by low_edge")
+        if bands and self.market_rule_id is None:
+            raise ValueError("price increments come with the market rule they belong to")
         object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
+
+    @property
+    def security_id(self) -> str:
+        """The readable name ``<primary exchange>:<symbol>`` (ADR-009; `velocity.data.universe.Listing.security_id`)."""
+        return f"{self.primary_exchange}:{self.symbol}"
+
+    def tick_at(self, price: Decimal) -> Decimal | None:
+        """The price step IBKR's market rule gives at ``price``: the increment of the band with the highest
+        ``low_edge`` at or below it (a band's edge belongs to it, INFERRED from IBKR's word "lowEdge", UNVERIFIED,
+        Sage). None when the rule was not read, or the price is below its first band: S13-P08 then rounds nothing."""
+        if not isinstance(price, Decimal) or not price.is_finite() or price <= 0:
+            raise ValueError("price must be a positive finite Decimal")
+        bands = [b for b in self.price_increments if b.low_edge <= price]
+        return bands[-1].increment if bands else None

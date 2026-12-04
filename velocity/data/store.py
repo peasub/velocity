@@ -11,8 +11,10 @@ from decimal import Decimal
 from typing import Iterable
 
 from velocity.data.bars import PRICE_MAX, Bar, as_utc
+from velocity.data.universe import ticker_of
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)  # times come back as epoch microseconds: no pytz needed
+BIGINT_LIMIT = 2**63  # DuckDB BIGINT holds up to 2**63 - 1 (security_map.con_id)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS daily_bar (
@@ -96,12 +98,54 @@ class BarStore:
 
     def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime) -> bool:
         """Record that ``security_id`` is IBKR contract ``con_id`` (ADR-009). Append-only: bars are never rewritten;
-        a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one."""
-        if self.con_id(security_id, known_at) == con_id:
+        a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one both
+        ways: the security's newest conId is ``con_id`` and the conId's newest name in the map is ``security_id`` (so
+        a ticker that changes back is recorded again; S13-P06).
+
+        Values are checked where they enter the store (S13-P06): a US security id (``VENUE:TICKER``, `ticker_of`), a
+        conId from 1 that fits BIGINT, a source text, a UTC-aware time; and a conId has one name at a time: a second
+        name at the same ``known_at`` is refused (ValueError), so `security_id` never has to pick."""
+        ticker_of(security_id)
+        if isinstance(con_id, bool) or not isinstance(con_id, int) or not 1 <= con_id < BIGINT_LIMIT:
+            raise ValueError(f"a conId is a whole number from 1 that fits BIGINT, not {con_id!r}")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("a mapping names its source")
+        known_at = as_utc(known_at, "known_at")
+        if self.con_id(security_id, known_at) == con_id and self.security_id(con_id, known_at) == security_id:
             return False
-        self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)",
-                         [security_id, con_id, source, as_utc(known_at, "known_at")])
+        clash = self._db.execute("SELECT security_id FROM security_map WHERE con_id = ? AND known_at = ? AND "
+                                 "security_id <> ?", [con_id, known_at, security_id]).fetchone()
+        if clash:
+            raise ValueError(f"conId {con_id} already has the name {clash[0]} at {known_at.isoformat()}")
+        self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)", [security_id, con_id, source, known_at])
         return True
+
+    def security_ids(self, con_id: int, as_of: dt.datetime) -> list[tuple[str, dt.datetime]]:
+        """Every name the conId map gave ``con_id`` by ``as_of``, each with the newest time it was recorded, oldest
+        first: a ticker change reads as a second name for the same conId (ADR-009; S13-P06). The map only, never the
+        bars: ``daily_bar.security_id`` is the universe row a pull was filed under, not IBKR's name for the conId."""
+        rows = self._db.execute(
+            """SELECT security_id, epoch_us(MAX(known_at)) AS newest FROM security_map
+               WHERE con_id = ? AND known_at <= ? GROUP BY security_id ORDER BY newest, security_id""",
+            [con_id, as_utc(as_of, "as_of")]).fetchall()
+        return [(r[0], _EPOCH + dt.timedelta(microseconds=r[1])) for r in rows]
+
+    def security_id(self, con_id: int, as_of: dt.datetime) -> str | None:
+        """The newest name the conId map gives ``con_id`` at ``as_of`` (to follow a ticker change, ADR-009), or None
+        when it gives none. Two names recorded at the same newest time raise LookupError: never a pick (fails closed;
+        `add_mapping` refuses to write such a pair)."""
+        names = self.security_ids(con_id, as_of)
+        if not names:
+            return None
+        if len(names) > 1 and names[-1][1] == names[-2][1]:
+            raise LookupError(f"conId {con_id} has two names at {names[-1][1].isoformat()}")
+        return names[-1][0]
+
+    def current_security_id(self, security_id: str, as_of: dt.datetime) -> str:
+        """The name the security has at ``as_of``, following a ticker change through its conId (ADR-009): the conId's
+        newest name in the map, or ``security_id`` itself when it has no conId or the map names none for it."""
+        con_id = self.con_id(security_id, as_of)
+        return (self.security_id(con_id, as_of) if con_id is not None else None) or security_id
 
     def add_answer(self, security_id: str, con_id: int | None, answer: str, known_at: dt.datetime) -> None:
         """Record a pull that stored no bar, at the time its answer came back: ``UNKNOWN_CONTRACT`` (IBKR could not

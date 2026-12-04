@@ -14,6 +14,12 @@ holds stores and files, and only the engine loop (``runner.run``) or a session's
   cannot map, so missing data never reads as "no release". Scheduled dates are the saved calendars, each row known from
   its fetch (``earnings.saved_calendars``). Backtests see estimated dates only: no calendar fetched before 2026-10-12
   was saved (ADR-019, J4).
+- **Research** (S13-P06, Juno's S11-P03 round 4, R4-4; S06-P11 should-fix 4): `research_provider` is how a session
+  builds its ``FileResearchProvider``: with ``securities_from_universe`` and ``listing_names_from_universe`` from the
+  universe file, so the session's ``ResearchView.listing_name`` gives the IBKR listing name the research lookups pass
+  with the ISIN.
+- **Contracts** (S13-P06): `qualified_contracts` is risk's paper and live ``ContractSource``, the conId map read at the
+  engine clock's now and IBKR's contract read fresh (`velocity.risk.sources.QualifiedContracts`).
 """
 
 from __future__ import annotations
@@ -24,13 +30,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Iterable, Mapping, Protocol
 
+from velocity.broker.reader import BrokerReader
 from velocity.data.earnings import Scheduled, Sessions, saved_calendars
 from velocity.data.universe import ticker_of
 from velocity.engine.clock import Clock
 from velocity.engine.view import EventsView
 from velocity.orchestrator.types import REQUEST_CODES, Proposal
+from velocity.research.botdata import STALE_DAYS
+from velocity.research.history import DriveTime
 from velocity.research.jsonl import LockBusy
+from velocity.research.provider import FileResearchProvider, listing_names_from_universe, securities_from_universe
 from velocity.research.requests import NoRequests, ReportRequester, RequestList
+from velocity.risk.sources import QualifiedContracts
 
 log = logging.getLogger(__name__)
 
@@ -122,3 +133,34 @@ def events_view(clock: Clock, calendar: Sessions, store: ReleaseStore, ciks: Map
                                 "and never falls back to the SEC estimates alone unseen (ADR-019)")
     rows = list(schedule or []) + (saved_calendars(calendars) if calendars is not None else [])
     return EventsView(clock, calendar, rows, sec_releases(store, ciks))
+
+
+def research_provider(folder: Path, universe: Iterable[Mapping[str, str]], *,
+                      published: Mapping[str, DriveTime] | None = None, requests: Path | None = None,
+                      stale_days: int = STALE_DAYS, unmatched: list[str] | None = None) -> FileResearchProvider:
+    """The research provider a session hands its ``ResearchView`` (S13-P06; Juno's S11-P03 round 4, R4-4): the
+    archive's runs mapped to US listings (``securities_from_universe``: ticker and company name, ADR-009) and the
+    listing names (``listing_names_from_universe``), both from the universe file's rows, so the research lookups pass
+    the IBKR listing name with the ISIN (Juno's S06-P11 review, should-fix 4).
+
+    The runs are mapped from one scan at build time: a run first seen later has no ``security_id`` until the next
+    build, so it supports no entry (fails closed; a session builds its provider at each start). Each run left without
+    a listing is logged by ``securities_from_universe`` and listed in ``unmatched`` when one is given."""
+    rows = list(universe)
+    reports = FileResearchProvider(folder, published=published).scan()
+    return FileResearchProvider(folder, stale_days=stale_days, published=published, requests=requests,
+                                securities=securities_from_universe(rows, reports, unmatched),
+                                listing_names=listing_names_from_universe(rows))
+
+
+class ConIds(Protocol):
+    def con_id(self, security_id: str, as_of: dt.datetime) -> int | None: ...
+
+
+def qualified_contracts(store: ConIds, clock: Clock, reader: BrokerReader) -> QualifiedContracts:
+    """Risk's paper and live ``ContractSource`` (S13-P06): the conId the map gives the security at the engine clock's
+    now (``BarStore.con_id``: the decision event's time, so a mapping recorded after the event is not seen), and
+    IBKR's contract for it read fresh (``reader.contract``). Risk gets the two functions, never the store or the
+    clock (ARCHITECTURE §4.4, N5)."""
+    return QualifiedContracts(con_id_of=lambda security_id: store.con_id(security_id, clock.now()),
+                              details_of=reader.contract)

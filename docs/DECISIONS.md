@@ -249,6 +249,11 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
 - **Alternatives:** the ticker (rejected: TLX, ticker changes); the ISIN or CUSIP alone (used to match research to a company, not for orders, which IBKR keys by conId).
 - **Consequences:** reconciliation matches positions by conId (EX-1, S14); the same liquidity floor defines the broad research universe (ADR-013).
 - **Status:** ACCEPTED by the team for identity and resolution (reviewed by Juno in S05-P09 to S05-P12, must-fix findings closed). US-only is the operator's D1: "lets just do us only for now". The floor's values stay PROPOSED (RESEARCH knobs, tested in S08), and following a ticker change through `security_map` stays PROPOSED (S13, S14).
+- **Change, 2026-12-04 (S13-P06, by Kai; PROPOSED until Juno's review; no operator-reserved subject: it applies D1 as written):**
+  - **Qualification.** A stock is matched to its IBKR contract by its ISIN or CUSIP through the broker layer (`velocity.broker.contracts.qualify` over `BrokerReader.contracts_by_id`). Exactly one `STK`, `USD`, US-venue contract is accepted. A Canadian venue, another venue, another currency, another type and an ambiguous answer are refused in every mode. The conId goes into `security_map` with its `known_at` (`contracts.record`).
+  - **Following a ticker change** is built and tested: `BarStore.security_id(con_id, as_of)` and `current_security_id` (DATA_CONTRACTS §1). It stays PROPOSED until Juno's review. Reconciliation's use of it is S14's.
+  - **Not decided here:** how an `ISIN_CONFLICT` is cleared against IBKR's ISIN (the S13-P06 tasks from S11-P03, which need the Mac and Sage's checks).
+  - **Evidence:** PROVEN by known answers in `tests/velocity/test_contracts_s13p06.py` (check digits of public ISINs and CUSIPs; fakes for IBKR). UNVERIFIED: IBKR's answers to ISIN and CUSIP lookups from a Canadian account, and the market-rule pairing with `validExchanges` (Sage).
 
 ## ADR-010 · Research contract: BOT DATA as it comes (S06-P01) · ACCEPTED
 

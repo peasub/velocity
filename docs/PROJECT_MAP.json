@@ -1,5 +1,5 @@
 {
- "module_count": 96,
+ "module_count": 97,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -18,9 +18,22 @@
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.broker.contracts": {
+   "file": "velocity/broker/contracts.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.types",
+    "velocity.data.universe",
+    "velocity.research.botdata"
+   ],
+   "tests": [
+    "tests/velocity/test_contracts_s13p06.py"
    ]
   },
   "velocity.broker.fake": {
@@ -34,6 +47,7 @@
     "tests/velocity/test_broker_fake.py",
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_s13_p07_connection_lost.py",
     "tests/velocity/test_s13_p07_live_exposure.py"
    ]
@@ -81,7 +95,8 @@
    "tests": [
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
-    "tests/velocity/test_broker_wiring.py"
+    "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_contracts_s13p06.py"
    ]
   },
   "velocity.broker.link": {
@@ -106,7 +121,8 @@
    "file": "velocity/broker/reader.py",
    "imported_by": [
     "velocity.broker.wiring",
-    "velocity.engine.live_exposure"
+    "velocity.engine.live_exposure",
+    "velocity.engine.wiring"
    ],
    "imports": [
     "velocity.broker.types"
@@ -119,6 +135,7 @@
   "velocity.broker.types": {
    "file": "velocity/broker/types.py",
    "imported_by": [
+    "velocity.broker.contracts",
     "velocity.broker.fake",
     "velocity.broker.flex",
     "velocity.broker.gateway",
@@ -129,6 +146,7 @@
     "velocity.engine.live_exposure",
     "velocity.risk.account",
     "velocity.risk.sellers",
+    "velocity.risk.sources",
     "velocity.risk.stop_price"
    ],
    "imports": [
@@ -142,6 +160,7 @@
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_s13_p07_account.py",
@@ -495,10 +514,12 @@
     "velocity.engine.view"
    ],
    "imports": [
-    "velocity.data.bars"
+    "velocity.data.bars",
+    "velocity.data.universe"
    ],
    "tests": [
     "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
@@ -533,7 +554,9 @@
   "velocity.data.universe": {
    "file": "velocity/data/universe.py",
    "imported_by": [
+    "velocity.broker.contracts",
     "velocity.broker.ibkr",
+    "velocity.data.store",
     "velocity.engine.view",
     "velocity.engine.wiring",
     "velocity.features.research",
@@ -969,6 +992,7 @@
    "tests": [
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_engine_runner.py",
@@ -1009,15 +1033,21 @@
     "velocity.engine.runner"
    ],
    "imports": [
+    "velocity.broker.reader",
     "velocity.data.earnings",
     "velocity.data.universe",
     "velocity.engine.clock",
     "velocity.engine.view",
     "velocity.orchestrator.types",
+    "velocity.research.botdata",
+    "velocity.research.history",
     "velocity.research.jsonl",
-    "velocity.research.requests"
+    "velocity.research.provider",
+    "velocity.research.requests",
+    "velocity.risk.sources"
    ],
    "tests": [
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_guards_s12p06.py"
@@ -1512,7 +1542,9 @@
   "velocity.research.botdata": {
    "file": "velocity/research/botdata.py",
    "imported_by": [
+    "velocity.broker.contracts",
     "velocity.engine.view",
+    "velocity.engine.wiring",
     "velocity.features.research",
     "velocity.research.archive",
     "velocity.research.drive_match",
@@ -1534,6 +1566,7 @@
     "tests/velocity/test_botdata_s06_p07_review.py",
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_drive_match.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
@@ -1562,6 +1595,7 @@
   "velocity.research.history": {
    "file": "velocity/research/history.py",
    "imported_by": [
+    "velocity.engine.wiring",
     "velocity.research.drive_match",
     "velocity.research.provider",
     "velocity.studies.vh05"
@@ -1603,6 +1637,7 @@
    "file": "velocity/research/provider.py",
    "imported_by": [
     "velocity.engine.view",
+    "velocity.engine.wiring",
     "velocity.features.research",
     "velocity.orchestrator.entry",
     "velocity.reporting.collisions",
@@ -1731,6 +1766,7 @@
    "tests": [
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
@@ -1917,15 +1953,18 @@
    "imported_by": [
     "velocity.engine.live_exposure",
     "velocity.engine.runner",
+    "velocity.engine.wiring",
     "velocity.risk.engine",
     "velocity.risk.halts",
     "velocity.risk.sellers"
    ],
    "imports": [
+    "velocity.broker.types",
     "velocity.orchestrator.types"
    ],
    "tests": [
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_halts_s12p05.py",

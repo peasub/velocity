@@ -38,7 +38,12 @@ Key: (security_id, session, known_at); `con_id` (IBKR) is stored with bars loade
 | known_at | TIMESTAMPTZ (UTC), not null | when Velocity recorded the mapping; never visible to an earlier `as_of` |
 
 Key: (security_id, con_id, known_at). Written only by `BarStore.add_mapping` (`velocity/data/store.py`), which inserts and never updates or deletes; a mapping that is already current is not written again, so a re-run of `scripts/backfill_con_ids.py` adds nothing. `BarStore.con_id(security_id, as_of)` returns the newest conId known at `as_of` from `daily_bar` or this table. Because a backfill is stamped with the time it ran, historical replays before that time get no conId from the map.
-- Sources: `docs/research/UNIVERSE_CHECK_2026-10-12.csv` (the read-only paper-account check of 2026-10-12, ADR-009). The conIds in `docs/research/ETF_UNIVERSE_2026-10-12.csv` are **UNVERIFIED**: the repo records no IBKR qualify run or date for them.
+- **S13-P06** (Kai; PROPOSED until Juno's review):
+  - `add_mapping` checks values where they enter: a US `VENUE:TICKER` (`ticker_of`), a conId from 1 that fits BIGINT, a source text, a UTC-aware time. A conId has one name at a time: a second name at the same `known_at` is refused.
+  - "Already current" now means both ways: the security's newest conId is this one **and** the conId's newest name in this table is this security. So a ticker that changes back is recorded again. A re-run still adds nothing.
+  - **Following a ticker change** (ADR-009): `BarStore.security_ids(con_id, as_of)` lists every name this table gave the conId, oldest first. `security_id(con_id, as_of)` is the newest; two names at the same newest time raise rather than pick. `current_security_id(security_id, as_of)` follows a security's conId to its newest name. These read this table only, never `daily_bar`, whose `security_id` is the universe row a pull was filed under.
+  - Qualified contracts are appended by `velocity.broker.contracts.record`: the name IBKR gives (`<primary exchange>:<symbol>`), the conId, `known_at` = when IBKR's answer arrived, and `source` = `IBKR:ISIN:<isin>` or `IBKR:CUSIP:<cusip>`.
+- Sources: `docs/research/UNIVERSE_CHECK_2026-10-12.csv` (the read-only paper-account check of 2026-10-12, ADR-009); IBKR's ISIN or CUSIP qualification (S13-P06), once a session runs it. The conIds in `docs/research/ETF_UNIVERSE_2026-10-12.csv` are **UNVERIFIED**: the repo records no IBKR qualify run or date for them.
 
 ### `pull_log` · append-only pulls that stored no bar (S08-P06, Juno's R4-1)
 | Field | Type | Notes |

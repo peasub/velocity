@@ -61,6 +61,8 @@ class Contract:  # the ib_async field names the adapter uses
     currency: str = ""
     exchange: str = ""
     primaryExchange: str = ""
+    secIdType: str = ""  # an ISIN or CUSIP lookup (S13-P06)
+    secId: str = ""
 
 
 @dataclass
@@ -159,6 +161,10 @@ class FakeIB:
     positions_: list[Any] = field(default_factory=list)
     fills: list[Any] = field(default_factory=list)
     details: dict[int, list[Any]] = field(default_factory=dict)
+    by_id: dict[tuple[str, str], list[Any]] = field(default_factory=dict)  # (secIdType, secId) -> details (S13-P06)
+    rules: dict[int, Any] = field(default_factory=dict)  # marketRuleId -> ib_async's answer (None: no answer in time)
+    asked: list[Contract] = field(default_factory=list)  # every reqContractDetails request, as sent
+    rule_calls: list[int] = field(default_factory=list)
     connected: bool = True
     answer: str = "ack"
     book: dict[tuple[int, int], Trade] = field(default_factory=dict)
@@ -271,7 +277,16 @@ class FakeIB:
         return list(self.fills)
 
     def reqContractDetails(self, contract: Contract) -> list[Any]:
+        self.asked.append(contract)
+        if contract.secIdType:  # a lookup by ISIN or CUSIP (S13-P06)
+            return list(self.by_id.get((contract.secIdType, contract.secId), []))
         return list(self.details.get(contract.conId, []))
+
+    def reqMarketRule(self, marketRuleId: int) -> Any:
+        """ib_async 2.1.0's answer: a list of ``PriceIncrement(lowEdge, increment)``, or None when IBKR does not answer
+        in its 1-second wait (``reqMarketRuleAsync``)."""
+        self.rule_calls.append(marketRuleId)
+        return self.rules.get(marketRuleId)
 
     # -- sends --------------------------------------------------------------------------------------------------
     def _now(self) -> dt.datetime:

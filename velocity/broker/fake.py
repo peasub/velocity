@@ -41,6 +41,7 @@ from velocity.broker.types import (
     ContractDetails,
     DelayedPrice,
     Execution,
+    ID_TYPES,
     OutsideApiWindow,
     AMEND_TARGET_UNKNOWN,
     CLIENT_ID_MISMATCH,
@@ -91,7 +92,9 @@ class FakeOrder:
 class FakeAccount:
     """IBKR's side of one account, and its Gateway. `link_up=False` stands for no link to IBKR (1100, or the Gateway
     shut); `link` is the connection's link state (see the module text); `queued` holds the new orders the Gateway
-    keeps during an 1100. `prices` are IBKR's delayed last trades by conId: (price, IBKR's trade time or None)."""
+    keeps during an 1100. `prices` are IBKR's delayed last trades by conId: (price, IBKR's trade time or None).
+    `listed` is what IBKR lists under an ISIN or a CUSIP (S13-P06): ``(id_type, value) -> conIds``, each a key of
+    `contracts`."""
 
     link_up: bool = True
     account_id: str = FAKE_PAPER_ACCOUNT
@@ -107,6 +110,7 @@ class FakeAccount:
     link: LinkMonitor = field(default_factory=lambda: LinkMonitor.up(_EPOCH))
     queued: list[OrderIntent] = field(default_factory=list)
     prices: dict[int, tuple[Decimal, dt.datetime | None]] = field(default_factory=dict)
+    listed: dict[tuple[str, str], list[int]] = field(default_factory=dict)
     _last_order_id: dict[int, int] = field(default_factory=dict)
     _next_perm: int = 1000
 
@@ -301,6 +305,14 @@ class FakeReader:
     def contract(self, con_id: int) -> ContractDetails | None:
         self._up()
         return self.book.contracts.get(con_id)
+
+    def contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
+        """What `listed` gives for the ISIN or CUSIP (S13-P06), without the market rule, as `IbkrReader` reads it."""
+        if id_type not in ID_TYPES or not isinstance(id_value, str) or not id_value.strip():
+            raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)} and its value")
+        at = self._up()
+        return [replace(self.book.contracts[c], as_of=at, price_increments=())
+                for c in self.book.listed.get((id_type, id_value.strip().upper()), [])]
 
     def delayed_price(self, con_id: int) -> DelayedPrice | None:
         """IBKR's delayed last trade from ``prices`` (S13-P05), labelled delayed, ``known_at`` the read's time."""

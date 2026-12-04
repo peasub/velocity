@@ -78,7 +78,8 @@ def test_the_adapter_imports_ib_async_lazily() -> None:
 
 def test_importing_the_broker_package_loads_no_ibkr_client() -> None:
     code = ("import sys, velocity.broker, velocity.broker.types, velocity.broker.reader, velocity.broker.writer, "
-            "velocity.broker.fake, velocity.broker.ibkr, velocity.broker.wiring, velocity.broker.flex; "
+            "velocity.broker.fake, velocity.broker.ibkr, velocity.broker.wiring, velocity.broker.flex, "
+            "velocity.broker.contracts; "
             "bad = sorted(m for m in sys.modules if m.split('.')[0] in ('ib_async', 'ibapi', 'ib_insync')); "
             "print(bad); sys.exit(1 if bad else 0)")
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
