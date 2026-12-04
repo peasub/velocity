@@ -419,6 +419,12 @@ PLANTED_RECORDS = {
     "columns = ('decision', 'hold_to_horizon')": "uses the decision kind outside a read",  # allowed in outcome.py only
     "from velocity.engine.journal import decision_line": "imports decision_line",
     "from velocity.engine import journal\nline = journal.decision_line(p, stamp)": "reaches .decision_line",
+    # Juno's S13-P03 review round 2, R2-P3-1 (her X1, X2): a write nested in a log call or a raise is no message
+    "_LOG.info('%s', ledger.append('decision', r))": "appends a journal record",
+    "raise RuntimeError(ledger.append('decision', r))": "appends a journal record",
+    "raise RuntimeError(f\"{ledger.append('halt_cancel', r)}\")": "appends a journal record",
+    "log.error('written', extra=write(kind='decision', record=r))": "builds a decision line",
+    "_LOG.info('%s', {'kind': 'decision', 'decision_id': 'd'})": "builds a decision line",
 }
 
 
@@ -467,19 +473,28 @@ def test_reading_a_decision_record_passes_the_scan(tmp_path: Path) -> None:
 
 def test_the_reads_allowed_by_name_are_allowed_only_in_their_own_file_and_form(tmp_path: Path) -> None:
     """Juno's S13-P03 review, P2-1: the strict rule flags five reads in the repo (a ``get`` default, four tuples of
-    names), allowed by file and expression (``JOURNAL_LITERAL_READS``). The same expression in another file, or
-    another expression in the same file, is flagged; a moved line keeps its place."""
-    own = {"velocity/engine/outcomes.py": "\n\nx = plain.get('kind', 'decision')\n",
-           "velocity/ledger/outcome.py": "RETURNS = ('decision', 'buy_next_open', 'hold_to_horizon')\n"}
+    names), allowed by file and statement (``JOURNAL_LITERAL_READS``; round 2, R2-P3-1, keyed on the statement, not
+    the expression). The same statement in another file, another statement in the same file, or the allowed
+    expression used in a write there (her X8, X9) is flagged; a moved line keeps its place."""
+    header = "if plain.get('kind', 'decision') != 'decision' or plain.get('schema') != DECISION_SCHEMA:\n    pass\n"
+    own = {"velocity/engine/outcomes.py": "\n\n" + header,
+           "velocity/ledger/outcome.py": "RETURNS = ('decision', 'buy_next_open', 'hold_to_horizon')\n"
+                                         "for name in ('decision', 'hold_to_horizon'):\n    pass\n"}
     for where, text in own.items():
         (tmp_path / where).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / where).write_text(text, encoding="utf-8")
     assert scan_decision_records(tmp_path) == []
     (tmp_path / "velocity/engine/reader.py").write_text(own["velocity/engine/outcomes.py"], encoding="utf-8")
-    (tmp_path / "velocity/ledger/outcome.py").write_text("RETURNS = ('decision', 'buy_next_open')\n", encoding="utf-8")
+    (tmp_path / "velocity/ledger/outcome.py").write_text("RETURNS = ('decision', 'buy_next_open')\n"
+                                                        "ledger.append(('decision', 'hold_to_horizon')[0], r)\n",
+                                                        encoding="utf-8")
+    (tmp_path / "velocity/engine/outcomes.py").write_text(header + "ledger.append(plain.get('kind', 'decision'), r)\n",
+                                                         encoding="utf-8")
     assert sorted(scan_decision_records(tmp_path)) == [
+        "velocity/engine/outcomes.py:3 uses the decision kind outside a read",
         "velocity/engine/reader.py:3 uses the decision kind outside a read",
-        "velocity/ledger/outcome.py:1 uses the decision kind outside a read"]
+        "velocity/ledger/outcome.py:1 uses the decision kind outside a read",
+        "velocity/ledger/outcome.py:2 uses the decision kind outside a read"]
 
 
 # --------------------------------------------------------------------------- the kill switch's cancels (P3-3)

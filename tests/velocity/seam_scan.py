@@ -400,22 +400,52 @@ JOURNAL_KIND_NAMES = ("KIND", "CANCEL_KIND")  # the journal's kind constants: a 
 JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only where the journal's literals may be (_journal_reads)
 LOG_RECEIVERS = {"log", "logger", "logging", "_log", "_logger", "_LOG", "LOG"}
 LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
-# Reads the strict rule cannot tell from a write, each named by its file and the expression that holds the literal
-# (ast.unparse), so a moved line keeps its place and a new use of the text is not covered (Juno's S13-P03 review, P2-1)
+# Reads the strict rule cannot tell from a write, each named by its file and the statement that holds the literal
+# (the first line of its ast.unparse: a compound statement's header), so a moved line keeps its place, and neither a
+# new use of the text nor the same expression in another statement is covered (Juno's S13-P03 review, P2-1; round 2,
+# R2-P3-1: keyed on the expression, ``ledger.append(plain.get('kind', 'decision'), r)`` passed in outcomes.py)
 JOURNAL_LITERAL_READS = {
-    ("velocity/engine/outcomes.py", "plain.get('kind', 'decision')"),  # a decision record's kind, when it has none
-    ("velocity/ledger/outcome.py", "('reason', 'detail', 'last_bar_session', 'decision')"),  # CENSORED_KEYS
-    ("velocity/ledger/outcome.py", "('decision', 'buy_next_open', 'hold_to_horizon')"),  # RETURNS: a path's names
-    ("velocity/ledger/outcome.py", "('decision', 'sell_next_open', 'hold_to_horizon')"),  # HELD_RETURNS
-    ("velocity/ledger/outcome.py", "('decision', 'hold_to_horizon')"),  # the two paths priced as the control is
+    # a decision record's kind, when it has none
+    ("velocity/engine/outcomes.py",
+     "if plain.get('kind', 'decision') != 'decision' or plain.get('schema') != DECISION_SCHEMA:"),
+    ("velocity/ledger/outcome.py", "CENSORED_KEYS = ('reason', 'detail', 'last_bar_session', 'decision')"),
+    ("velocity/ledger/outcome.py", "RETURNS = ('decision', 'buy_next_open', 'hold_to_horizon')"),  # a path's names
+    ("velocity/ledger/outcome.py", "HELD_RETURNS = ('decision', 'sell_next_open', 'hold_to_horizon')"),
+    ("velocity/ledger/outcome.py", "for name in ('decision', 'hold_to_horizon'):"),  # the paths priced as the control
 }
+
+
+def _message(arg: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of a message: ``arg`` itself when it is a constant or an f-string, with the f-string's parts, but
+    never a call inside it or anything in that call (Juno's S13-P03 review round 2, R2-P3-1:
+    ``_LOG.info('%s', ledger.append('decision', r))`` and ``raise RuntimeError(ledger.append('decision', r))`` are
+    writes). Any other argument (a call, a tuple, a name) is no message."""
+    if not isinstance(arg, (ast.Constant, ast.JoinedStr)):
+        return
+    todo = [arg]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.Call):
+            continue
+        yield node
+        todo.extend(ast.iter_child_nodes(node))
+
+
+def _messages(call: ast.AST) -> Iterator[ast.AST]:
+    """The message nodes of a logging call's or a raised exception's arguments (``_message``)."""
+    if isinstance(call, ast.Call):
+        for arg in (*call.args, *(k.value for k in call.keywords)):
+            yield from _message(arg)
+    else:
+        yield from _message(call)  # ``raise "text"``: no exception, but no write either
 
 
 def _journal_reads(tree: ast.AST) -> set[int]:
     """The nodes where a journal kind or schema is only read (Juno's S13-P03 review, P2-1): ``_readings``' places (a
     comparison's operands, a dict key, an index, a ``records()`` argument), an element of a tuple, list or set a
-    comparison tests membership in, the first argument of ``get`` (never its default), and anything inside a
-    ``raise`` or a logging call's arguments (a message). An f-string elsewhere is no read: ``f"decision"`` is the text."""
+    comparison tests membership in, the first argument of ``get`` (never its default), and the message of a
+    ``raise`` or of a logging call: an argument that is a constant or an f-string, never a call nested in one (round
+    2, R2-P3-1; ``_message``). An f-string elsewhere is no read: ``f"decision"`` is the text."""
     reading = _readings(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
@@ -426,10 +456,19 @@ def _journal_reads(tree: ast.AST) -> set[int]:
                 reading.add(id(node.args[0]))
             elif node.func.attr in LOG_METHODS and isinstance(node.func.value, ast.Name) \
                     and node.func.value.id in LOG_RECEIVERS:
-                reading.update(id(n) for a in (*node.args, *node.keywords) for n in ast.walk(a))
-        elif isinstance(node, ast.Raise):
-            reading.update(id(n) for part in (node.exc, node.cause) if part is not None for n in ast.walk(part))
+                reading.update(id(n) for n in _messages(node))
+        elif isinstance(node, ast.Raise) and node.exc is not None:
+            reading.update(id(n) for n in _messages(node.exc))
     return reading
+
+
+def _statement(node: ast.AST, parents: dict[int, ast.AST]) -> str:
+    """The first line of the statement that holds ``node`` (``ast.unparse``): a simple statement whole, a compound
+    statement's header (``if …:``, ``for … in …:``). What ``JOURNAL_LITERAL_READS`` is keyed on (R2-P3-1)."""
+    holder: ast.AST | None = node
+    while holder is not None and not isinstance(holder, ast.stmt):
+        holder = parents.get(id(holder))
+    return ast.unparse(holder).split("\n", 1)[0] if holder is not None else ""
 
 
 def _literal_use(node: ast.Constant, parents: dict[int, ast.AST]) -> tuple[ast.AST | None, str]:
@@ -460,9 +499,10 @@ def scan_decision_records(root: Path) -> list[str]:
     ``cancel_record``, ``decision_line``) by name, alias, relative import, attribute or string, nor the journal's kind
     constants. The kind and schema texts (``decision``, ``velocity.decision.v1``), and a name bound to the journal's
     schema constant, appear only where they are read (``_journal_reads``: a comparison, a dict key, an index, a
-    ``records`` argument, ``get``'s key, a membership test, a ``raise`` or a log message); any other use is a write:
-    a call's argument or keyword, a dict value, a default, an f-string, a bound name (Juno's S13-P03 review, P2-1).
-    The reads that rule cannot tell from a write are allow-listed by file and expression (``JOURNAL_LITERAL_READS``).
+    ``records`` argument, ``get``'s key, a membership test, the message of a ``raise`` or a log call, never a call
+    nested in it); any other use is a write: a call's argument or keyword, a dict value, a default, an f-string, a
+    bound name (Juno's S13-P03 review, P2-1; round 2, R2-P3-1). The reads that rule cannot tell from a write are
+    allow-listed by file and statement (``JOURNAL_LITERAL_READS``).
     Calling the writer (``DecisionWriter``) is the journal's own building, so it passes. A lint against the plain
     forms, as ``scan_approvals``, not a sandbox: a computed text or name (``"deci" + "sion"``) gets past it, and
     review catches that."""
@@ -504,7 +544,7 @@ def scan_decision_records(root: Path) -> list[str]:
             elif isinstance(node, ast.Constant) and node.value in (*JOURNAL_KINDS, *JOURNAL_SCHEMAS) \
                     and id(node) not in reading:
                 holder, why = _literal_use(node, parents)
-                if holder is None or (where.as_posix(), ast.unparse(holder)) not in JOURNAL_LITERAL_READS:
+                if holder is None or (where.as_posix(), _statement(holder, parents)) not in JOURNAL_LITERAL_READS:
                     offenders.append(f"{where}:{node.lineno} {why}")
             elif isinstance(node, ast.Name) and node.id in schemas and isinstance(node.ctx, ast.Load) \
                     and id(node) not in reading:

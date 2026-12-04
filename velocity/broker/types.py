@@ -193,6 +193,8 @@ ORDER_ID_IN_USE = "ORDER_ID_IN_USE"  # IBKR reads a known order id as a modify o
 UNSUPPORTED_ORDER = "UNSUPPORTED_ORDER"  # an order the adapter cannot build (GTD, a price off the float grid, or a
 # price the order type does not use)
 MODE_MISMATCH = "MODE_MISMATCH"  # the intent was made in another mode than the writer's (S13-P04 review P3-8)
+CANCEL_PENDING = "CANCEL_PENDING"  # cancel(): IBKR's latest status for the order is PendingCancel, so a
+# cancel is on its way; none is sent again (Juno's S13-P03 review, P3-5)
 
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -94,6 +94,7 @@ from typing import Any, Callable, TypeVar
 from velocity.broker.types import (
     AMEND_STALE,
     AMEND_TARGET_UNKNOWN,
+    CANCEL_PENDING,
     CLIENT_ID_MISMATCH,
     CONTRACT_MISMATCH,
     DUPLICATE_INTENT,
@@ -715,14 +716,32 @@ class IbkrWriter:
         except Exception as exc:  # a transport error after the request may have left: never raised (ADR-016 rule 5)
             return Unknown(f"the client raised {type(exc).__name__} while sending", self.now())
 
+    def _cancel_pending(self, order_id: int) -> bool:
+        """This client's trade with ``order_id`` shows ``PendingCancel``: ib_async's mark when a cancel left in this
+        session and no answer came yet, or IBKR's own report. After a reconnect the fresh read of open orders brings
+        IBKR's status for each order, which replaces the mark (INFERRED from ib_async 2.1.0's ``wrapper.orderStatus``;
+        UNVERIFIED until S17), so a cancel lost with the link goes out again once the link is ``CONNECTED``.
+        Unreadable is not pending: the cancel goes out, since it only lowers risk and IBKR refuses a second one."""
+        try:
+            trade = self._known(order_id)
+        except Exception:
+            return False
+        return trade is not None and getattr(trade.orderStatus, "status", None) == "PendingCancel"
+
     def cancel(self, broker_ref: BrokerRef) -> PlaceResult:
         """A cancel's error code alone is never `Rejected` (review P1-2): IBKR's cancel errors (10147 not found, 10148
         or 161 not cancellable) do not say whether the order still works, so they are `Unknown` and the cancel may be
-        sent again once reconciliation shows the order working (ARCHITECTURE §4.2)."""
+        sent again once reconciliation shows the order working (ARCHITECTURE §4.2). While the order's cancel is
+        pending (``PendingCancel``) nothing is sent again, `Refused(CANCEL_PENDING)`: the engine loop asks at every
+        event, twice at a close, and IBKR's answer to the first request is still to come (Juno's S13-P03 review,
+        P3-5). After an error ib_async marks the trade ``Cancelled``, so a cancel after an `Unknown` with a code goes
+        out again, as §4.2 allows."""
         if not self._linked():
             return Refused(NOT_CONNECTED, self.now())
         if not self._client_matches(broker_ref.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())  # IBKR binds an order id to its client id
+        if self._cancel_pending(broker_ref.order_id):
+            return Refused(CANCEL_PENDING, self.now())
         try:
             trade = self.ib.cancelOrder(self.api.Order(orderId=broker_ref.order_id, clientId=broker_ref.client_id,
                                                        permId=broker_ref.perm_id or 0))

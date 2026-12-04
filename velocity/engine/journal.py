@@ -44,7 +44,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Mapping, Protocol
+from typing import Any, Iterator, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.engine.fills import Kind, Side
@@ -300,12 +300,15 @@ def cancel_record(cancel: HaltCancel, mode: str, *, created_at: dt.datetime) -> 
 
 class DecisionLedger(Protocol):
     """What the decision writer needs of the mode's ledger (``velocity.ledger.AppendLog``): its mode, and an append
-    that returns only once the record is durable and raises when it is not."""
+    that returns only once the record is durable and raises when it is not; and what the engine loop reads of it, its
+    records, to resume a close an earlier process recorded (S13-P14)."""
 
     @property
     def mode(self) -> str | None: ...
 
     def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> Any: ...
+
+    def records(self, kind: str | None = None) -> Iterator[dict[str, Any]]: ...
 
 
 class DuplicateDecision(ValueError):

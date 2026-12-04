@@ -10710,7 +10710,8 @@
         {
           "id": "S13-P14",
           "title": "Follow-ups from the S13-P03 review: resume a close, executor cancel contract, text order ids",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-12-04",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -10718,19 +10719,19 @@
           "tasks": [
             {
               "t": "P2-2: define how a PAPER/LIVE run resumes a close already recorded (today it stops with 'already recorded', so that close's FLATTEN sale and exits are lost); test the restart",
-              "done": false
+              "done": true
             },
             {
               "t": "P3-5: the S13 executor's cancel returns True only when a request left (IBKR Unknown counts) and does not resend while the order is pending cancel; test it",
-              "done": false
+              "done": true
             },
             {
               "t": "P3-6: DATA_CONTRACTS states halt_cancel order_id is Velocity's own text id (orderRef), never IBKR's numeric orderId",
-              "done": false
+              "done": true
             },
             {
               "t": "R2-P3-1 and R2-P3-2: scan misses a literal write nested in a log call or raise; if cancelling a bare id raises, write the valid cancels' halt_cancel lines first",
-              "done": false
+              "done": true
             },
             {
               "t": "P3-4: add an S17 task for the per-close research digest (R8-2) (Atlas)",
@@ -10739,6 +10740,15 @@
           ],
           "acceptance": [
             "Each task has a test or a doc line; Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "S13-P14 built, for Juno's review. P2-2: a PAPER or LIVE restart inside a close the ledger already holds now resumes it instead of stopping: nothing recorded is recorded, reviewed or sent twice and the Orchestrator is not asked; the cancels, observe_close, the ratchet and any kill-switch sale not yet recorded run (a FLATTEN ordered after the crash sells at once); an urgent alert names approvals never sent and decisions never reviewed, which wait for the next close (velocity/engine/resume.py; DATA_CONTRACTS §3 'Resuming a close'). Sending those needs S13-P07's confirm, S14-P07's reconciliation and S13-P08's executor: Atlas, please place an S17-P03 task 'Resume a recorded close' (contract in DATA_CONTRACTS §3). P3-5: IbkrWriter.cancel sends nothing while the order is PendingCancel (Refused CANCEL_PENDING); writer.cancel_sent is the loop's answer. P3-6: the halt_cancel order_id line. R2-P3-1 (scan) and R2-P3-2 (bare cancel that raises) fixed. 24 mutants killed. Open for Juno: a HaltCancel whose cancel raises still costs earlier cancels their lines (pre-existing). P3-4 stays Atlas's."
+            }
           ]
         }
       ],

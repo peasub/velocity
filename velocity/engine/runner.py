@@ -14,6 +14,11 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
   REDUCE and FLATTEN ask for (``risk.kill_sales``) are proposed before the Orchestrator's, journaled and reviewed by
   risk like any proposal. In PAPER and LIVE a HOLD whose reasons carry an ``ALERT_CODES`` code goes to the alert
   outbox after the orders (telemetry, like the report requests).
+- **a close already recorded** (S13-P14): in PAPER, LIVE_READ_ONLY and LIVE, a close an earlier process recorded in the
+  mode's ledger is resumed, never decided again: the Orchestrator is not asked and nothing recorded is recorded,
+  reviewed or sent again; its cancels, ``observe_close``, the kill switch's sales not yet recorded and the executor's
+  ratchet run, and an alert names the approvals not sent and the decisions not reviewed, which wait (``_resume``;
+  ``velocity.engine.resume``).
 
 The clock is ``SimClock`` or ``RealClock``: on both, now is the current event's time, so every view reads what was
 known at the decision event (Juno's S11-P01 review, F11). The journal's lines are the ledger's records in its stored
@@ -58,11 +63,13 @@ from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, at_op
 from velocity.engine.journal import (DecisionLedger, DecisionWriter, DuplicateDecision, RunStamp, portfolio_state_ref,
                                      position_of)
 from velocity.engine.portfolio import Portfolio
+from velocity.engine.resume import RecordedClose, recorded_close
 from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.engine.wiring import ask_for_reports
 from velocity.ledger.log import stored
 from velocity.orchestrator.types import (ALERT_CODES, Action, DecisionContext, ExitPlan, Held, Orchestrator, Proposal,
                                          WorkingOrder)
+from velocity.reporting.redact import mask_accounts
 from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
 from velocity.risk.halts import HaltCancel
@@ -97,7 +104,13 @@ class Executor(Protocol):
 
     def opened(self) -> dict[str, tuple[str, dt.date]]: ...
 
-    def cancel(self, order_id: str) -> bool: ...
+    def cancel(self, order_id: str) -> bool:
+        """Cancel a working entry or exit by Velocity's own text id (in PAPER and LIVE the intent id, IBKR's
+        ``orderRef``; never IBKR's numeric ``orderId``). True only when a cancel request left, an answer unseen
+        (IBKR's ``Unknown``) or refused by IBKR included; False when nothing was sent: no such order works, or its
+        cancel is still pending (IBKR's ``PendingCancel``), which is never sent again (Juno's S13-P03 review, P3-5;
+        ``velocity.broker.writer.cancel_sent``). The loop writes one ``halt_cancel`` line per True."""
+        ...
 
     def modify(self, order_id: str, *, quantity: int | None = None, stop: Decimal | None = None) -> None: ...
 
@@ -766,24 +779,33 @@ def _cancel_halted(risk: RiskEngine, executor: Executor, writer: DecisionWriter,
     their policies, so "why was this order cancelled" has a decision trace (Juno's S12-P05 review, P3-3; DE-3). Risk
     names them (``HaltCancel``). Every cancel goes out before any line is written, so a record that cannot be written
     never holds a cancel up (it stops the run after them); an order no longer working (``cancel`` False) gets no line.
-    Each cancel made gets its own line, a repeated one too. Anything else risk names (a bare id, S12-P05's old
-    contract) stops the run, but only after the cancels and their lines: a bare text id is cancelled too, after every
-    ``HaltCancel``, so no valid cancel waits on a malformed one (Juno's S13-P03 review, P3-2)."""
+    Each cancel made gets its own line, a repeated one too; the executor's ``cancel`` says whether a request left, and
+    sends none again while the order's cancel is pending (``Executor.cancel``; Juno's S13-P03 review, P3-5). Anything
+    else risk names (a bare id, S12-P05's old contract) stops the run, but only after the cancels and their lines: a
+    bare text id is cancelled too, after every ``HaltCancel``, so no valid cancel waits on a malformed one (P3-2), and
+    a bare cancel that raises is held until the lines are written, then named in the ``SeamError`` (round 2,
+    R2-P3-2)."""
     cancels = tuple(risk.cancels())  # type: ignore[attr-defined]
     odd = [cancel for cancel in cancels if type(cancel) is not HaltCancel]
     made = [cancel for cancel in cancels if type(cancel) is HaltCancel and executor.cancel(cancel.order_id)]
     for cancel in made:
         log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
                     ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
+    failed: Exception | None = None
     for bare in odd:
         if type(bare) is str and bare.strip():
             log.warning("cancelling working order %s, named by the kill switch without its halts", bare)
-            executor.cancel(bare)
+            try:
+                executor.cancel(bare)
+            except Exception as exc:  # the run stops below, after the valid cancels' lines (R2-P3-2)
+                failed = failed or exc
     lines = [writer.cancel(cancel, created_at=at) for cancel in made]
     if odd:
+        raised = f"; cancelling a text id raised {type(failed).__name__}" if failed is not None else ""
         raise SeamError(f"the kill switch named a {type(odd[0]).__name__} to cancel, not a HaltCancel: every cancel "
                         "names its order, its halts and their policies (S13-P03). Every HaltCancel, then every text id "
-                        "it named, went out first; the run stops here")
+                        f"it named, went out first, and each HaltCancel's line was written{raised}; the run stops "
+                        "here") from failed
     return lines
 
 
@@ -800,6 +822,44 @@ def _writer(stamp: RunStamp, risk: RiskEngine, ledger: DecisionLedger | None) ->
         raise SeamError(f"a {stamp.mode} run's risk engine records its reviews in the run's ledger (risk.ledger): a "
                         "decision, its review and its intents are checked against one another in one file per mode")
     return writer
+
+
+def _recorded_sessions(ledger: DecisionLedger | None) -> frozenset[str]:
+    """The sessions (ISO text, as ``as_of`` is stored) whose decisions the mode's ledger already holds, read once
+    before the first event (S13-P14): an earlier process recorded them, so a close among them is resumed, never
+    decided again. Empty in DEV and BACKTEST (no ledger). A ledger that cannot be read stops the run before anything is decided."""
+    if ledger is None:
+        return frozenset()
+    if not callable(getattr(ledger, "records", None)):
+        raise SeamError("a connected run reads its mode's ledger (records) before the first event, so a close an "
+                        "earlier process recorded is resumed, never decided twice (S13-P14)")
+    return frozenset(str(r.get("as_of")) for r in ledger.records("decision"))
+
+
+def _resume(ledger: DecisionLedger, alerts: object | None, event: Event) -> RecordedClose:
+    """A close an earlier process recorded (Juno's S13-P03 review, P2-2; DATA_CONTRACTS §3 "Resuming a close"): what
+    the ledger holds of it (``resume.recorded_close``), and the operator's alert when anything of it waits: approvals
+    no intent names and decisions never reviewed. They are not sent: an earlier process's approval cannot be, since
+    only risk issues one in its own process, until S17-P03 sends it through risk's send-time confirm (S13-P07) after
+    S14-P07's startup reconciliation. The loop then runs the close without the Orchestrator and without any decision
+    already recorded: the kill switch's cancels, ``observe_close``, the sales the halts ask for that the ledger does not
+    hold yet, and the executor's ratchet (a stop only rises, from the session's close, so a second ratchet changes
+    nothing the first made). The alert is telemetry: it never stops the run."""
+    found = recorded_close(ledger.records(), event.session)
+    if found is None:
+        raise SeamError(f"the ledger no longer shows the close of {event.session}, which it held at the start")
+    text = found.alert_text()
+    if found.waiting:
+        log.error("%s", text)
+        try:
+            if alerts is not None:
+                alerts.add(f"resume:{event.session.isoformat()}", text,  # type: ignore[attr-defined]
+                           urgent=True, at=event.at)
+        except Exception as exc:  # telemetry never stops the run
+            log.error("the resume alert for the %s close failed: %s: %s", event.session, type(exc).__name__, exc)
+    else:
+        log.warning("%s", text)
+    return found
 
 
 def _alert_holds(proposals: list[Proposal], alerts: object, at: dt.datetime) -> None:
@@ -863,7 +923,16 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     append raises, so that decision is never reviewed and nothing of its close is sent. Such a run stops before its
     first event without the ledger, with one of another mode, or when risk does not record its reviews in that same
     ledger (``risk.ledger``): a decision, its review and its intents are checked against one another in one file.
-    DEV and BACKTEST keep the journal in memory and refuse a ledger."""
+    DEV and BACKTEST keep the journal in memory and refuse a ledger.
+
+    **Resuming a close** (S13-P14; Juno's S13-P03 review, P2-2): a close whose decisions the ledger already holds when
+    the run starts (an earlier process recorded them and died inside the close; ``RealClock`` lets a CLOSE run until
+    the next session's open) is resumed, not decided again: the Orchestrator is not asked, and only the kill switch's
+    sales the ledger does not hold yet (a FLATTEN ordered since the crash) are recorded, reviewed and submitted, beside
+    the cancels, ``observe_close`` and the executor's ratchet; the operator is alerted about what waits (``_resume``).
+    Nothing recorded is recorded, reviewed or submitted twice. A second event of a close this run already met is
+    decided as usual, so the writer refuses it; a decision id recorded at an earlier close and proposed again stops
+    the run at the ledger."""
     if alerts is None:
         alerts = getattr(risk, "alerts", None)
     if alerts is not None and getattr(alerts, "mode", None) != getattr(executor, "mode", None):
@@ -912,6 +981,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError(f"a {stamp.mode} run tells the operator about a HOLD without earnings data or an exit plan "
                         "(D19; Juno's S11-P04 review, P2-3): give it the alert outbox, or a risk engine that has one")
     writer = _writer(stamp, risk, ledger)
+    recorded = _recorded_sessions(ledger)  # closes an earlier process recorded: resumed, never decided again (S13-P14)
+    handled: set[dt.date] = set()  # closes this run met: a second event of one is never a resume
     risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
@@ -929,6 +1000,11 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
             # live path the OPEN event comes only at 09:30, after a resting GTC entry has met the opening auction
             # (Juno's S12-P05 round 2, R2-P2-1)
             journal += _cancel_halted(risk, executor, writer, event.at)
+        # an earlier process recorded this close and died inside it (Juno's S13-P03 review, P2-2): resumed, never
+        # decided again; a second event of a close this run met is decided as usual, so the writer refuses it
+        resume = event.session.isoformat() in recorded and event.session not in handled
+        resumed = _resume(ledger, alerts, event) if resume else None  # type: ignore[arg-type]  # only with a ledger
+        handled.add(event.session)
         holdings = executor.holdings()
         positions = _positions(executor, holdings, plans, clock, event.session) \
             if any(q > 0 for q in holdings.values()) else {}
@@ -937,7 +1013,11 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         state = portfolio_state_ref(ctx)  # what this close's decisions saw of the portfolio
         # every proposal fixed before any review (finding 3); the kill switch's sales first, so risk reviews them first
         sales = risk.kill_sales(event.session) if kill_switch else []  # type: ignore[attr-defined]
-        proposals = list(sales) + list(orchestrator.decide(ctx))
+        if resumed is None:
+            proposals = list(sales) + list(orchestrator.decide(ctx))
+        else:  # only the kill switch's sales not yet recorded (a FLATTEN ordered since): nothing recorded twice
+            proposals = [p for p in sales if type(p) is not Proposal or mask_accounts(p.decision_id)
+                         not in resumed.decisions]
         approvals: list[Approval] = []
         for proposal in proposals:
             if type(proposal) is not Proposal:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from velocity.broker.types import BrokerRef, OrderIntent, PlaceResult
+from velocity.broker.types import BrokerRef, OrderIntent, PlaceResult, Refused
 
 
 class BrokerWriter(Protocol):
@@ -14,7 +14,9 @@ class BrokerWriter(Protocol):
         ...
 
     def cancel(self, broker_ref: BrokerRef) -> PlaceResult:
-        """Cancel one of Velocity's own orders. Never used on a FOREIGN_ORDER (ARCHITECTURE §5.3)."""
+        """Cancel one of Velocity's own orders. Never used on a FOREIGN_ORDER (ARCHITECTURE §5.3). `IbkrWriter`
+        sends nothing while the order's cancel is pending (`Refused(CANCEL_PENDING)`; Juno's S13-P03 review, P3-5);
+        `FakeWriter` has no pending state yet (S13-P08 brings it in line with `IbkrWriter`)."""
         ...
 
     def amend(self, intent: OrderIntent) -> PlaceResult:
@@ -32,3 +34,12 @@ class BrokerWriter(Protocol):
         computes a new amend from the current reading (ARCHITECTURE §4.2, §5.1 rule 2 b).
         """
         ...
+
+
+def cancel_sent(result: PlaceResult) -> bool:
+    """The engine loop's cancel answer (``velocity.engine.runner.Executor.cancel``) from a `BrokerWriter.cancel`
+    result (Juno's S13-P03 review, P3-5): True when a cancel request left, whatever came back (`Acknowledged`;
+    `Rejected`, IBKR's refusal of it; `Unknown`, the answer unseen); False only for `Refused`, when this call sent
+    nothing (no link, another client's order, a cancel already pending). The loop writes one ``halt_cancel`` line per
+    True, so its lines count the cancel requests that left, and the order's state is its ``order_event``."""
+    return not isinstance(result, Refused)
