@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-04:** S13-P07 progress: the risk check at send time, the account/mode check and the live exposure read are built and tested (tasks 1-5 of 9). Still open: stop price rule, connection-lost halt, then Juno's review. Nothing needed from you.
 - **2026-12-04:** Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you.
 - **2026-12-04:** Kai fixed the halt-file gap (F1): a restarted engine now checks the halt file against the ledger and blocks entries if a halt was lost. Each halt and release is now also written to the ledger. Suites pass. Open: a tool step to restore lost halts into the file (Rowan), and Juno's review. Nothing needed from you.
-- **2026-12-04:** S12-P07 reviewed by Juno: PASS WITH FIXES. The tests hold up, but Gate F is not passable yet. The halt-file gap (F1) is serious: a lost halt file lets a restarted LIVE engine forget your kill command. Fix is queued for Kai and Rowan; wording fixes are queued too. No capital at risk today (no engine wiring yet). Nothing needed from you.
 
 ## Breakthroughs
 

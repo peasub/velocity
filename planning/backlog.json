@@ -14538,6 +14538,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "S13-P07 progress: the risk check at send time, the account/mode check and the live exposure read are built and tested (tasks 1-5 of 9). Still open: stop price rule, connection-lost halt, then Juno's review. Nothing needed from you."
     }
   ],
   "breakthroughs": [
