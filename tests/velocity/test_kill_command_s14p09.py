@@ -654,6 +654,28 @@ def test_a_recorded_kill_and_release_are_halt_events_in_the_ledger_too(tmp_path:
     assert kill["words"] == "stop, account DU*****77" and kill["known_at"] == AT.isoformat()
     assert (release["event"], release["halt_id"], release["by"], release["words"]) == (
         "RELEASE", total.halt_id, "operator", "the operator: resume")
+    # Juno's S14-P09 round 4, P2-1: the release names the facts of the halt it ends, so it ends exactly that one
+    assert (release["trigger"], release["policy"], release["security_id"], release["since"]) == (
+        "TOTAL_LOSS", "STOP_ENTRIES", None, total.session.isoformat())
+
+
+def test_a_kill_the_tool_records_while_the_engine_is_stopped_binds_after_the_file_is_lost(tmp_path: Path) -> None:
+    """Juno's S14-P09 round 4, P2-4 (her tool-only probe): the engine is stopped, so no review names the kill; the tool
+    records it in the file and in the ledger. The halt file is then deleted. The restarted engine knows the kill from
+    its ``halt_event`` alone, and vetoes every entry (``HALT_STATE_UNREADABLE``, naming the kill and its policy)."""
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "CANCEL_PENDING_ENTRIES", "--words", "the operator: pause")
+    assert code == 0 and "records it too (halt_event)" in said
+    path = halt_path("LIVE", tmp_path)
+    kill = next(h for h in HaltBook("LIVE", HaltFile(path), sessions=CAL).halts() if h.trigger is Trigger.OPERATOR_KILL)
+    assert [e["halt_id"] for e in halt_events(tmp_path)] == [kill.halt_id]
+    path.unlink()
+    with AppendLog.open(tmp_path / LEDGER, mode="LIVE") as log:
+        assert list(log.records("risk_review")) == []  # no review ever named it
+        engine = live(tmp_path, clock=clock_at(S[7]), ledger=log, exposure=Fixed(flat("300", day=S[7])),
+                      halts=HaltBook("LIVE", HaltFile(path), sessions=CAL))
+        verdict = engine.review(buy(BBB, qty=1, limit="50", stop="49.50", session=S[7]))
+    assert codes(verdict) == {"HALT_STATE_UNREADABLE"}
+    assert f"{kill.halt_id} (OPERATOR_KILL, CANCEL_PENDING_ENTRIES on the whole account" in verdict.reasons[0].text
 
 
 def test_the_halt_file_is_written_before_the_ledger(tmp_path: Path) -> None:

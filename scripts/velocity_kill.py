@@ -5,7 +5,8 @@
     .venv/bin/python scripts/velocity_kill.py --mode PAPER kill STOP_ENTRIES --words "pause new trades"
     .venv/bin/python scripts/velocity_kill.py --mode LIVE kill FLATTEN --security NASDAQ:AAPL --words "sell AAPL"
     .venv/bin/python scripts/velocity_kill.py --mode LIVE kill REDUCE --security NYSE:IBM --quantity 3 --words "..."
-    .venv/bin/python scripts/velocity_kill.py --mode LIVE release OPERATOR_KILL-2026-11-27-4 --words "resume"
+    .venv/bin/python scripts/velocity_kill.py --mode LIVE release OPERATOR_KILL-2026-11-27-4-20261128T013205.123456Z \
+        --words "resume"
     .venv/bin/python scripts/velocity_kill.py --mode LIVE status
 
 It records the operator's command, in the operator's own words, in the mode's halt file
@@ -44,9 +45,13 @@ number in clear is recorded or printed.
 **The ledger too** (S14-P09; Juno's S12-P05 review P3-4): once the file holds the command, the tool also appends it to
 the mode's ledger (``persistence.ledger_path`` in ``config/<mode>.toml``) as a ``halt_event``, so the hash-chained
 ledger keeps the halt history a deleted or older halt file loses, and a restarted engine checks the file against it
-(``velocity.risk.halt_history``). The file comes first: a ledger that cannot be written (the running engine holds it,
-one writer per file; it then records the command itself at its next check) prints a note and changes neither the file
-nor the exit code.
+(``velocity.risk.halt_history``). A release's record names the facts of the halt it ends, so it ends exactly that one
+(Juno's S14-P09 review round 4, P2-1). The file comes first: a ledger that cannot be written (the running engine holds
+it, one writer per file; it then records the command itself at its next check) prints a note and changes neither the
+file nor the exit code.
+
+A halt id names its trigger, its first session, a count and the time it was made (``velocity.risk.halts.halt_stamp``),
+so a kill sent after an older copy of the file was put back never takes a lost kill's id. Copy it from ``status``.
 """
 
 from __future__ import annotations
@@ -213,14 +218,18 @@ def _ledger_path(mode: str) -> Path:
         return Path(tomllib.load(settings)["persistence"]["ledger_path"]).expanduser()
 
 
-def _to_ledger(mode: str, record: Halt | Release, ledger: Callable[[str], Path]) -> str:
-    """Append ``record``'s ``halt_event`` to the mode's ledger, after the halt file holds it; never raises. Returns the
-    line to print: a ledger that cannot be written changes neither the file nor the exit code."""
+def _to_ledger(mode: str, record: Halt | Release, ledger: Callable[[str], Path], fresh: HaltBook) -> str:
+    """Append ``record``'s ``halt_event`` to the mode's ledger, after the halt file holds it; never raises. A release
+    names the facts of the halt it ends, as ``fresh`` (the file read again) holds it, so it ends exactly that one
+    (Juno's S14-P09 review round 4, P2-1). Returns the line to print: a ledger that cannot be written changes neither
+    the file nor the exit code."""
     path: Path | str = "the mode's ledger"
     try:
+        ends = None if isinstance(record, Halt) else next((h for h in fresh.halts() if h.halt_id == record.halt_id),
+                                                          None)
         path = ledger(mode)
         with AppendLog.open(path, mode=mode) as log:
-            log.append(EVENT_KIND, event_record(record, mode=mode, recorded_by=TOOL))
+            log.append(EVENT_KIND, event_record(record, mode=mode, recorded_by=TOOL, halt=ends))
     except Exception as exc:
         return (f"note: {path} did not record it as well ({type(exc).__name__}: {exc}). The halt file holds it and it "
                 "binds; a running engine holds the ledger and records it there at its next check")
@@ -292,7 +301,7 @@ def main(argv: list[str] | None = None, *, folder: Path = HALT_FOLDER, now: Call
     if new:
         _say(out, f"note: {path} is new. Check that this is the machine and the mode the engine runs in: an engine "
                   "elsewhere does not read this file")
-    _say(out, _to_ledger(args.mode, record, ledger or _ledger_path))  # last: the file holds it, and it is said so
+    _say(out, _to_ledger(args.mode, record, ledger or _ledger_path, fresh))  # last: the file holds it, as said
     return RECORDED
 
 

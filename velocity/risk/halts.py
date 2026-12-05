@@ -117,6 +117,14 @@ RELEASE_NOT_KEPT = ("The halt still binds, and this process has dropped the rele
                     f"({RUNBOOK})")
 
 
+def halt_stamp(at: dt.datetime) -> str:
+    """The UTC time a ``trip`` puts in its halt's id, to the microsecond (``20260903T190000.000000Z``), so an id is
+    unique beyond the file: a halt made after an older copy of the file was put back never takes the id of a lost one
+    (Juno's S14-P09 review round 4, P2-1). The dot keeps it from reading as a token to ``velocity.reporting.redact``,
+    so the id the tool prints is the id the operator releases."""
+    return _utc(at, "at").strftime("%Y%m%dT%H%M%S.%fZ")
+
+
 class HaltMoney(Protocol):
     """The halts' money source in one mode (S12-P05; S13-P10 builds the PAPER and LIVE one to this interface).
     ``cash`` is the account's cash at ``session``'s close, net of every commission and fee, or None when it is not
@@ -1077,7 +1085,12 @@ class HaltBook:
         (``OPERATOR_KILL``, with ``policy`` and ``words``: the only way to FLATTEN). The loss halts and pending results
         are the book's own (``observe``, ``pending``). ``session``: the decision session it starts on, by default the
         one in progress at ``at``. The operator's kill command raises HaltStateError when the store did not keep it,
-        whether it comes through ``kill`` or here (``_kept``; Juno's S12-P05 round 3, R3-P3-2)."""
+        whether it comes through ``kill`` or here (``_kept``; Juno's S12-P05 round 3, R3-P3-2).
+
+        Its id is ``<TRIGGER>-<session>-<n>-<time>``: ``n`` counts the file's halts (unique within the file, even for
+        two halts made at one instant) and ``time`` is ``at`` (``halt_stamp``), so the id is unique beyond the file
+        too: a kill sent after an older copy was put back never takes a lost kill's id (Juno's S14-P09 review round 4,
+        P2-1)."""
         trigger = Trigger(trigger)
         if trigger in RISK_OWN:
             raise ValueError(f"{trigger.value} is tripped only by the book itself (observe, pending)")
@@ -1091,7 +1104,7 @@ class HaltBook:
             start = session or self._in_progress(at, book)
             if start is None:
                 raise ValueError("no close has been observed and no calendar was given: name the session")
-            made[:] = [Halt(f"{trigger.value}-{start.isoformat()}-{len(book.halts) + 1}", trigger,
+            made[:] = [Halt(f"{trigger.value}-{start.isoformat()}-{len(book.halts) + 1}-{halt_stamp(at)}", trigger,
                             policy or row.policy,  # type: ignore[arg-type]  # None only for OPERATOR_KILL: refused
                             start, text, at, security_id=security_id, quantity=quantity, words=words)]
             return replace(book, halts=book.halts + tuple(made))

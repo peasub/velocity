@@ -908,19 +908,28 @@ class Risk:
 
     def _record_history(self) -> None:
         """Each halt and release the halt file holds that the ledger does not, as a ``halt_event``, after the file
-        holds it (S14-P09; Juno's S12-P05 review P3-4; ``velocity.risk.halt_history``). A write that fails is tried
-        again at the next read and alerts the operator once; it never stops a review, a cancel or a sale: the halt
-        file still binds, and each review's ``halt_state`` names every halt binding its session."""
-        for item in (*self._halts.halts(), *self._halts.releases()):
-            key = event_key(item)
+        holds it (S14-P09; Juno's S12-P05 review P3-4; ``velocity.risk.halt_history``); a release with the facts of
+        the file's halt it ends (Juno's S14-P09 review round 4, P2-1). A record the ledger refuses is tried again at
+        the next read and alerts the operator once; it never stops a review, a cancel or a sale: the halt file still
+        binds, and each review's ``halt_state`` names every halt binding its session. A write that fails breaks the
+        ledger (``AppendLog``), and the run stops as for any ledger failure (round 4, P3-1)."""
+        halts = self._halts.halts()
+        of = {h.halt_id: h for h in halts}  # a file read whole: each release names one of its halts
+        for item in (*halts, *self._halts.releases()):
+            halt = None if type(item) is Halt else of.get(item.halt_id)
+            if type(item) is not Halt and halt is None:  # a release whose halt the file lacks: it ends nothing
+                continue
+            key = event_key(item, halt)
             if key in self._recorded:
                 continue
             try:
-                self._ledger.append(EVENT_KIND, event_record(item, mode=self._mode, recorded_by=RECORDED_BY))
+                self._ledger.append(EVENT_KIND, event_record(item, mode=self._mode, recorded_by=RECORDED_BY,
+                                                             halt=halt))
             except Exception as exc:
                 self._alert(f"halt-history:{key[0]}:{item.halt_id}", f"the ledger did not record the {key[0]} of "
-                            f"{item.halt_id} ({type(exc).__name__}); the halt file holds it and it binds. Tried again "
-                            "at the next check", True, self._market.now())
+                            f"{item.halt_id} ({type(exc).__name__}); the halt file holds it and it binds. A refused "
+                            "record is tried again at the next check; a failed write breaks the ledger, and the run "
+                            "stops at its next ledger write", True, self._market.now())
                 return
             self._recorded.add(key)
 

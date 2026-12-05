@@ -127,16 +127,20 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     # velocity.halt_cancel.v1 (S13-P03; Juno's S12-P05 review P3-3): a working order the kill switch cancelled, and why
     "halt_cancel": ("schema", "order_id", "decision_id", "security_id", "leg", "session", "halts", "mode",
                     "created_at"),
-    # velocity.halt_event.v1 (S14-P09; Juno's S12-P05 review P3-4): one halt or one release, who made it and when
+    # velocity.halt_event.v2 (S14-P09; Juno's S12-P05 review P3-4, round 4 P2-1): one halt or one release, who made it
+    # and when
     "halt_event": ("schema", "event", "halt_id", "mode", "by", "words", "known_at", "recorded_by"),
     # velocity.open_orders_read.v1 (S13-P07; DATA_CONTRACTS §4): the read before a Velocity sell, and the read that
     # lifts ADR-018 rule 4's one-seller guard beside a stop in doubt (velocity.ledger.reads)
     READ_KIND: READ_FIELDS,
 }
-HALT_EVENT_SCHEMA = "velocity.halt_event.v1"
+HALT_EVENT_SCHEMA = "velocity.halt_event.v2"  # appended; a v1 record (its RELEASE names only an id) is still read
 HALT_EVENT_FIELDS = {"HALT": ("trigger", "policy", "security_id", "since", "through", "quantity", "text"),
-                     "RELEASE": ("after",)}
-# velocity.risk.halts.Trigger and Policy (a test keeps them equal; the ledger does not import the risk engine)
+                     # a RELEASE names the facts of the halt it ends, so it ends exactly one (Juno's S14-P09 review
+                     # round 4, P2-1); a v1 one, appended before that, names only its id and is still read
+                     "RELEASE": ("after", "trigger", "policy", "security_id", "since")}
+# velocity.risk.halts.Trigger and Policy (a test keeps them equal; the ledger does not import the risk engine). Both
+# are append-only: a value removed or renamed makes every older ledger's halt history unreadable (DATA_CONTRACTS §3)
 HALT_TRIGGERS = ("DAILY_LOSS", "TOTAL_LOSS", "UNKNOWN_RESULT", "RECONCILIATION_MISMATCH", "UNEXPLAINED_QTY",
                  "CONNECTION_LOST", "STALE_INPUT", "KNOWN_QTY_DIFF", "PRICE_BREACH", "OPERATOR_KILL")
 HALT_POLICIES = ("STOP_ENTRIES", "CANCEL_PENDING_ENTRIES", "REDUCE", "FLATTEN")
@@ -495,20 +499,23 @@ def _check_halt_event(record: Mapping[str, Any], plain: Mapping[str, Any]) -> No
     words = plain["words"]
     if words is not None and _blank(words):
         raise LedgerRefused("a halt_event's words (the operator's, or a release's evidence) are non-blank text or null")
-    if event == "RELEASE":
-        if type(record["after"]) is not dt.date or words is None:
-            raise LedgerRefused("a RELEASE halt_event names the last session the halt binds (after, a date) and the "
-                                "operator's words or the evidence")
-        return
     if plain["trigger"] not in HALT_TRIGGERS or plain["policy"] not in HALT_POLICIES:
-        raise LedgerRefused(f"a HALT halt_event names its trigger ({', '.join(HALT_TRIGGERS)}) and its policy "
-                            f"({', '.join(HALT_POLICIES)})")
-    since, through = record["since"], record["through"]
-    if type(since) is not dt.date or (through is not None and (type(through) is not dt.date or through < since)):
-        raise LedgerRefused("a HALT halt_event names the first session it binds (since, a date) and, for a daily halt, "
-                            "its last one (through, a date no earlier), else null")
+        raise LedgerRefused(f"a {event} halt_event names its halt's trigger ({', '.join(HALT_TRIGGERS)}) and its "
+                            f"policy ({', '.join(HALT_POLICIES)})")
+    since = record["since"]
+    if type(since) is not dt.date:
+        raise LedgerRefused(f"a {event} halt_event names the first session its halt binds (since, a date)")
     if plain["security_id"] is not None and _blank(plain["security_id"]):
-        raise LedgerRefused("a HALT halt_event's security_id is non-blank text, or null for the whole account")
+        raise LedgerRefused(f"a {event} halt_event's security_id is non-blank text, or null for the whole account")
+    if event == "RELEASE":
+        if type(record["after"]) is not dt.date or record["after"] < since or words is None:
+            raise LedgerRefused("a RELEASE halt_event names the last session the halt binds (after, a date no earlier "
+                                "than its since) and the operator's words or the evidence")
+        return
+    through = record["through"]
+    if through is not None and (type(through) is not dt.date or through < since):
+        raise LedgerRefused("a HALT halt_event names, for a daily halt, its last session (through, a date no earlier "
+                            "than since), else null")
     quantity = record["quantity"]
     if (plain["policy"] == "REDUCE") != (quantity is not None) or (
             quantity is not None and (type(quantity) is not int or quantity < 1)):
