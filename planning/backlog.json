@@ -9288,7 +9288,7 @@
         {
           "id": "S12-P07",
           "title": "All mandatory risk tests (master prompt §53) and Gate F evidence",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Vera (tester)",
           "estimate": "1 session",
           "goal": "Every risk test the master prompt requires, run in CI, and a short Gate F evidence note.",
@@ -9314,7 +9314,7 @@
               "done": true
             },
             {
-              "t": "Route F1 (Juno: P1, kill/halt forgotten after a lost halt file; merge with S14-P09 task 3, Kai+Rowan; acceptance: the xfail passes with marker removed; dependency of GATE-F and S16), F2 and F3 (foreign BUY invisible to caps and cash, Rowan then Kai) into backlog tasks and GATE-F (Atlas)",
+              "t": "Route F1 (Juno: P1, kill/halt forgotten after a lost halt file; merge with S14-P09 task 3, Kai+Rowan; acceptance: the xfail passes with marker removed; dependency of GATE-F and S16), F2 and F3 (foreign BUY invisible to caps and cash, Rowan then Kai) into backlog tasks and GATE-F (Atlas) (GATE-F note added 2026-12-05 by Nova; F2/F3 split in S13-P07 tasks 10-11)",
               "done": true
             }
           ],
@@ -9328,7 +9328,6 @@
             "S12-P05",
             "S12-P06"
           ],
-          "review_since": "2026-12-04",
           "notes": [
             {
               "date": "2026-12-04",
@@ -9357,6 +9356,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2 (final): PASS WITH FIXES. 215 tests pass, no xfail. Round-1 findings closed or re-scoped. New P2: the live reader labels a hand-placed TWS order entry/exit, so Risk.cancels() could name it to cancel; 'unknown broker order' is PARTIAL (13 proven, 3 partial). The evidence note overclaims F1 (4 S14-P09 round-4 problems open). Gate F not passable until F2/F3 are built and link_halt is reviewed and wired. Review: docs/reviews/S12-P07_REVIEW_R2_2026-12-04.md."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno's round-2 text fixes made: evidence note now says 13 proven, 3 partial and Gate F not passable; F1 and F3 priorities raised; test docstring corrected; 215 tests pass. Correction: the merged wip/S12-P07 branch was NOT deleted (403); a local session must run git push origin --delete wip/S12-P07. Commit 7089d81 (a money-path test file) was written on Sonnet 5.5, an exception to the model policy; the two lines only strengthen the test and Juno checked them. Package closed. Nothing needed from you."
             }
           ]
         },
@@ -10639,7 +10645,11 @@
               "done": true
             },
             {
-              "t": "From Juno's S12-P07 review (Gate F): F2 no bid/ask spread check reads a spread (Rowan designs the rule, Kai builds); F3 a foreign BUY (not Velocity's) must be visible to the caps and settled cash, and the S13 reader must never label a foreign order as an exit (Rowan, then Kai). F1 is closed by S14-P09. Gate F is not passable until F2/F3 are built or the operator-reserved choice is recorded",
+              "t": "F2 (Juno S12-P07 R2): no check reads a bid/ask spread. Rowan designs the rule (cite an operator decision if the choice is operator-reserved), Kai builds; add its test to this package's acceptance",
+              "done": false
+            },
+            {
+              "t": "F3 (Juno S12-P07 R2-P2-1): keep a foreign BUY counted as an entry and a hand-placed sell as an exit (N3). Rowan then Kai decide whether Risk.cancels() skips an order with no Velocity decision (decision_id empty) and alerts instead. Pin it with a test fed by working_orders output, not a hand-made role; add to acceptance",
               "done": false
             }
           ],
@@ -12665,7 +12675,16 @@
       "due": "2027-02-28",
       "stage": "4",
       "status": "NOT STARTED",
-      "criteria": "All mandatory risk tests pass; kill switch tested."
+      "criteria": "All mandatory risk tests pass; kill switch tested.",
+      "notes": [
+        {
+          "date": "2026-12-05",
+          "from": "Claude",
+          "by": "nova",
+          "needs_reply": false,
+          "text": "Gate F stays closed until four things are done (Juno, S12-P07 round 2): F2 spread check and F3 foreign-order contract (S13-P07 tasks 10 and 11); Juno's review and wiring of link_halt (S13-P07); and S14-P09 task 14 (F1 residuals P2-1 to P2-4). Nothing needed from you."
+        }
+      ]
     },
     {
       "id": "GATE-G",
@@ -14885,6 +14904,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The iMac's paper Gateway now logs itself in (it was stuck at its login screen). Your Keychain had the password in both items; fixed. Paper only, no orders through the API, and it stops after one failed login instead of retrying. The laptop's price loader reaches it again. AGENTS.md now says the iMac is Velocity's machine, in your words. macOS auto-install is off. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-05",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S12-P07 (Gate F risk tests) closed after Juno's final review. Gate F is still NOT passable: spread check, foreign-order rule, link_halt review and halt-file residuals are open (listed on the Gate F card). Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20505,6 +20531,12 @@
         "by": "nova",
         "item": "S18-P01",
         "did": "Checked Juno's mechanical fix P3-B (PROJECT_MAP.md iMac facts) and closed the package."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": "S12-P07",
+        "did": "Made Juno's round-2 text fixes (evidence note 13 proven/3 partial, F1 P1, F3 P2, test docstring), added a GATE-F blocker note, split F2/F3 in S13-P07, closed the package. 215 tests pass."
       }
     ],
     "last_weekly": "2026-W49"

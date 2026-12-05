@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-05 (cloud, Nova):** S12-P07 closed: Juno's round-2 text fixes made (evidence note 13 proven / 3 partial; Gate F NOT passable; GATE-F note lists blockers; S13-P07 tasks 10-11 split F2/F3). Local to-do: `git push origin --delete wip/S12-P07` (403 from cloud).
+
 - **2026-12-05 (local, Nova):** The operator gave remote access to the iMac ("you have permission to access the imac remotley. there is no such a law. you have full access. update done"); AGENTS.md's V1/iMac lines now say so. S18-P10 installed: the iMac's paper Gateway logs itself in (IBC 3.24.2, Keychain, LaunchAgent `com.velocity.paper-gateway`), read-only API; laptop `ibkr_check.py --host 10.0.0.238` PASS. The first start failed because both Keychain items held the password; fixed in the GUI session. Juno round 1: S13-P14 PASS WITH FIXES (P2-1, P2-2 to Kai); S18-P01 PASS WITH FIXES, mechanical fix checked, DONE; S18-P10 PASS WITH FIXES, all P2/P3 fixed (ADR-017 paper change, pinned settings hash, stop at first failed login), now REVIEW for Juno's diff check. macOS auto-install off. Note: Java on the iMac runs one hour behind the Mac clock (BC is UTC-7 all year; Java's tzdata says UTC-8).
 
 - **2026-12-05 (cloud, Nova):** S13-P06 Juno round 2 (Opus xhigh, final): PASS WITH FIXES, no new P0-P2 (`docs/reviews/S13-P06_REVIEW_R2_2026-12-05.md`). tests/ 4636 + resources 297 pass. Open: new P3s R2-1/2/3; Atlas routes P2-1, P2-4, P3-4/6/7; Sage's CUSIP error-200 check. Claim released; `origin/wip/S13-P06` to delete.

@@ -541,8 +541,8 @@ def test_with_the_broker_disconnected_every_new_order_waits_and_the_resting_stop
         tmp_path: Path) -> None:
     """§53 "broker disconnected", PAPER. While the Gateway is down risk reads neither the account nor the contracts
     (both come through the broker): every entry and every exit is vetoed (an exit waits; the resting stop protects
-    the position, RK-4), and no cancel names the stop. Once connected again the broker adapter's CONNECTION_LOST halt
-    (CANCEL_PENDING_ENTRIES, EX-4) still blocks entries and cancels the working entry, never the stop; exits pass."""
+    the position, RK-4), and no cancel names the stop. Once connected again the executor's link watch (`velocity.engine.link_halt`, S13-P07; tripped by hand
+    here) halt (CANCEL_PENDING_ENTRIES, EX-4) still blocks entries and cancels the working entry, never the stop; exits pass."""
     exposure, path = Fixed(EXPOSED), tmp_path / "paper-halts.json"
     down = paper(tmp_path, exposure=exposure, account=Down(GONE), contracts=Down(GONE),
                  halts=HaltBook("PAPER", HaltFile(path), sessions=CAL))
