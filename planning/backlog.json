@@ -11145,11 +11145,15 @@
         {
           "id": "S14-P09",
           "title": "The operator's kill command: a local tool that records a stop or a release, and says when it is NOT recorded",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "goal": "The operator can stop new entries, cancel pending entries or flatten from one local command in their own words, and is told plainly when it was NOT recorded, so the kill switch the paper run and the $300 test rely on exists outside the tests.",
           "tasks": [
+            {
+              "done": false,
+              "t": "Juno round 5 diff check (docs/reviews/S14-P09_REVIEW_2026-12-05.md) leftovers: R5-P3-1 pending halt re-registered later changes its date (S13-P10 must call pending() with the execution's own time; fix DATA_CONTRACTS wording); R5-P3-2 ledger refuses a RELEASE by a maker the halt table forbids; R5-P3-3 runbook and alert wording; R5-P3-4 test for v1 and v2 releases with different after dates; R5-P3-5 doc nits. Plus Atlas: round 4 P2-5 routing (restore step, ledger path parity, S14-P09 in GATE-F depends) and P3-4 hygiene; Rowan's sign-off (Kai, Rowan, Atlas)"
+            },
             {
               "t": "Juno's S12-P05 round 2, R2-P2-3 (Kai): a local command calls HaltBook.kill() and HaltBook.release(by='operator') on the mode's halt file with the operator's words (Rowan names it in ARCHITECTURE §2). It never connects to IBKR and never places, changes or cancels an order itself: the engine's next check acts, through risk (ADR-016)",
               "done": false
@@ -11263,8 +11267,15 @@
               "needs_reply": false,
               "text": "Cloud cycle: package moved back to IN PROGRESS for Kai's fixes, now REVIEW for Juno's diff check. Still open for Atlas: P2-5 routing (restore step, ledger path parity, GATE-F dependency) and P3-4 plan hygiene."
             }
-],
-          "review_since": "2026-12-05"
+,
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check of Kai's fixes (Opus xhigh): PASS, no P0-P2. Round 4's P2-1..P2-4 and P3-1..P3-3 closed; tests/velocity 4285 pass. Five new P3s (R5-P3-1..5: a pending halt re-registered later gets a new date; ledger should refuse a release by a maker the halt table forbids; runbook/alert wording; one surviving mutant; doc nits). Review: docs/reviews/S14-P09_REVIEW_2026-12-05.md. Package stays open for Atlas: P2-5 routing, P3-4 hygiene, R5 P3s, Rowan's sign-off."
+            }
+]
         },
         {
           "id": "S14-P01",

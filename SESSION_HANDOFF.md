@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-05 (cloud, Nova):** S14-P09: Juno's diff check of Kai's fixes PASS (no P0-P2; `docs/reviews/S14-P09_REVIEW_2026-12-05.md`). Five new P3s and Atlas's P2-5 routing are one open task; package stays IN PROGRESS. Claim released.
+
 - **2026-12-05 (cloud, Nova):** S14-P09: Kai (Opus xhigh) fixed Juno round 4 P2-1..P2-4 and P3-1..P3-3 (`348b00e`: unique halt ids, halt_event v2 releases name their halt, lacking-halt alert text, runbook restore steps; tests/velocity 4285 pass). Package is REVIEW for Juno's diff check (Opus xhigh). Open: Rowan's cancel-on-ledger-facts design; Atlas P2-5 routing and P3-4 hygiene. Claim released.
 
 - **2026-12-05 (cloud, Nova):** S12-P07 closed: Juno's round-2 text fixes made (evidence note 13 proven / 3 partial; Gate F NOT passable; GATE-F note lists blockers; S13-P07 tasks 10-11 split F2/F3). Local to-do: `git push origin --delete wip/S12-P07` (403 from cloud).
