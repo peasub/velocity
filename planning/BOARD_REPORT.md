@@ -1,8 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- S18-P01 · iMac facts, read-only: software-update settings, Intel builds, macOS and Python (local) (asked 2026-12-04)
+## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- none
 
 ## Inbox ideas (0)
 - none
