@@ -9499,6 +9499,10 @@
             {
               "t": "V1 is read-only: its files, processes, Python, port 8501 and launchd jobs on the iMac are never edited, run, stopped or copied from, and nobody logs in to the iMac remotely (AGENTS.md)",
               "done": true
+            },
+            {
+              "t": "Juno R1 P3-B (mechanical; Nova checks it against the review and closes, MODEL_POLICY rule 4): refresh PROJECT_MAP.md 'Host machine' (still says autorestart 0, macOS 15.8.1, 488 GB) with the 2026-12-04/05 facts: macOS 15.8.3, autorestart 1, the four update keys after the operator's 'update done' (install and download off, CriticalUpdateInstall and ConfigDataInstall on), the read-only commands used (no serial, address or secret), and the iMac's time zone (readlink /etc/localtime)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9546,6 +9550,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Recorded. Turning the automatic macOS install off needs the iMac's admin password, so it is your click on the iMac: System Settings > General > Software Update > the (i) next to Automatic updates > turn off 'Install macOS updates'. Checked over SSH 2026-12-05: still on (AutomaticallyInstallMacOSUpdates = 1)."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 review (docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): PASS WITH FIXES. The facts agree with older evidence: CPU and memory match the operator's 2026-10-28 paste, autorestart 1 matches D9's \"done\", and 15.8.1 to 15.8.3 fits the automatic install. Wheels recomputed from PyPI: 43 unique pins, each with a hash-pinned macOS x86_64 wheel for 3.12, 3.13 and 3.14, no gaps; 11 are binary, not 8. Dated correction: tasks 3 and 5 are ticked, but a Claude session read the iMac over SSH and the operator ran no command. The operator's words covered it: 2026-12-04 \"can you log in to my imac and refresh the paper ibkr. i can you permission and user pass\"; 2026-12-05 \"1.ok also stored\"; relayed by Nova, 2026-12-05: \"you have permission to access the imac remotley. there is no such a law. you have full access. update done\". One mechanical fix added; Nova checks it and closes."
             }
           ],
           "review_since": "2026-12-04"
@@ -9983,6 +9994,26 @@
             },
             {
               "t": "Juno reviews (Opus, xhigh): the settings, the launcher, the secret handling and the runbook",
+              "done": true
+            },
+            {
+              "t": "Juno R1 P2-1 (must-fix): a dated change under ADR-017 (or a new ADR), PROPOSED until Juno: IBC 3.24.2 auto-login for the PAPER Gateway only, on the operator's quoted words; IBC archived since 2026-09-01; credentials in the Keychain and in process arguments; live keeps the manual 2FA login and never gets IBC; an exit plan for when IBKR retires Gateway 10.50. Scope IBKR_WEEKLY_LOGIN.md (l.6, section 1) to live",
+              "done": false
+            },
+            {
+              "t": "Juno R1 P2-2 (must-fix): the launcher reads TradingMode, ReadOnlyApi, IbLoginId, IbPassword, LogStructureWhen and ReloginAfterSecondFactorAuthenticationTimeout as Java Properties does (last value wins; '=', ':' or whitespace separate) and refuses duplicates; tests for an appended 'ReadOnlyApi=no', 'ReadOnlyApi:no', 'ReadOnlyApi no', 'IbPassword : x', LogStructureWhen=open and Relogin=yes",
+              "done": false
+            },
+            {
+              "t": "Juno R1 P2-3 (must-fix): refuse when the two Keychain values are equal (exit 3, nothing printed), and stop after the first failed login (a LOGIN_FAILED marker the launcher refuses on until the operator clears it), with tests; correct the 'no retry loop / cannot lock the paper user' claims (plist l.8-9, runbook l.41, settings l.39). IBC 3.24.2 cold-restarts after any 'Login failed' dialog. Nova: count 'Cold restart after Login Failed' lines in the first start's log",
+              "done": false
+            },
+            {
+              "t": "Juno R1 P3-1 to P3-6 (should-fix, list in docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): complete the secrets section (ibcstart.sh's own arguments, hs_err_pid files in ~/Jts) and say 'first prompt: the username'; correct the settings comments (2FA, existing session, time zone, 'one line'); tests for the surviving mutants plus a static installer test; installer fixes (comment l.9, l.61 under set -e, pkill also matches a live Gateway, require the read-only log line before PASS); record the shared-~/Jts constraint for a later live Gateway; log rotation in S18-P05",
+              "done": false
+            },
+            {
+              "t": "Juno checks the fix diff of the P2s (Opus, xhigh)",
               "done": false
             }
           ],
@@ -10005,6 +10036,13 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Your step: on the laptop, open Terminal and run: sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh. It ends with PASS or FAIL; reply with that word here or in the session."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 review (docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): PASS WITH FIXES, no P0 or P1. What holds: paper only (IBC takes the mode from --mode=paper), a read-only API, credentials masked in IBC's output, a valid plist with no loop, nothing of V1's touched, ADR-014 rule 3 consistent, and the zip's hash equals GitHub's. Three P2 must-fixes: 1) an ADR record, since ADR-017 rejected IBC and IBC has been archived since 2026-09-01; 2) the launcher's refusals can be bypassed: an appended 'ReadOnlyApi=no' still starts IBC; 3) IBC logs in again after any 'Login failed', so 'no retry loop' is false, and the launcher accepts a username equal to the password (this week's mistake). Six P3s. 24 mutants (15 killed) and 9 probes. Tasks 5 and 6 are left for Nova."
             }
           ]
         }
@@ -20385,6 +20423,18 @@
         "by": "nova",
         "item": "S13-P06",
         "did": "Claimed Juno's round 2, recorded verdict and open items for Atlas, released the claim."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "juno",
+        "item": "S18-P01",
+        "did": "Round 1 review (Opus xhigh): PASS WITH FIXES; wheels recomputed from PyPI (43 pins, 0 gaps, 11 binary); one mechanical fix; dated note on the remote-login ticks."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "juno",
+        "item": "S18-P10",
+        "did": "Round 1 review (Opus xhigh): PASS WITH FIXES, no P0/P1; 3 P2 must-fixes (ADR record, duplicate-key bypass, IBC login retry and user=password) and 6 P3s; 24 mutants (15 killed), 9 probes."
       }
     ],
     "last_weekly": "2026-W49"
