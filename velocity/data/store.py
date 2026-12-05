@@ -15,6 +15,16 @@ from velocity.data.universe import ticker_of
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)  # times come back as epoch microseconds: no pytz needed
 BIGINT_LIMIT = 2**63  # DuckDB BIGINT holds up to 2**63 - 1 (security_map.con_id)
+# security_map.source of IBKR's own answers (`velocity.broker.contracts.record`: ``IBKR:<id type>:<id>``), and of the
+# ones IBKR qualified by an ISIN or a CUSIP, the only rows risk's paper and live contract source reads (S13-P06)
+IBKR_SOURCE = "IBKR:"
+QUALIFIED_SOURCES = ("IBKR:ISIN:", "IBKR:CUSIP:")
+
+
+class SupersededByIbkr(ValueError):
+    """A mapping without ``reassert`` that disagrees with IBKR's newest answer in the map (Juno's S13-P06 round 1,
+    P2-2): a replayed file never renames a conId IBKR named, nor moves a name to another conId than IBKR gave it."""
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS daily_bar (
@@ -102,8 +112,14 @@ class BarStore:
         a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one:
         the security's newest conId is ``con_id``. With ``reassert`` (IBKR's own answer, read now:
         `velocity.broker.contracts.record`), it must also be the conId's newest name in the map, so a ticker that
-        changes back is recorded again (S13-P06). A replayed file (``scripts/backfill_con_ids.py``) never reasserts:
-        an old universe file cannot undo a rename IBKR answered later.
+        changes back is recorded again (S13-P06).
+
+        Only ``reassert`` may go against IBKR (Juno's S13-P06 round 1, P2-2): without it, a mapping whose conId IBKR
+        last named otherwise, or whose name IBKR last gave another conId, is refused with `SupersededByIbkr`. IBKR's
+        answer is its newest rows whose source starts ``IBKR:``, whenever recorded, and only while it still stands:
+        a name IBKR last gave conId A no longer blocks the name when IBKR has since named A otherwise (a ticker taken
+        over by another company). So a replayed universe file (``scripts/backfill_con_ids.py``) never undoes a rename
+        IBKR answered, in either order: file first or IBKR first.
 
         Values are checked where they enter the store (S13-P06): a US security id (``VENUE:TICKER``, `ticker_of`), a
         conId from 1 that fits BIGINT, a source text, a UTC-aware time. One name per conId and one conId per name at a
@@ -117,6 +133,15 @@ class BarStore:
         if self.con_id(security_id, known_at) == con_id and (
                 not reassert or self.security_id(con_id, known_at) == security_id):
             return False
+        if not reassert:  # IBKR's answers that still stand: a later IBKR row has not moved them on (self-review)
+            names = {n for n in self._ibkr_answer("con_id", con_id) - {security_id}
+                     if con_id in self._ibkr_answer("security_id", n)}
+            con_ids = {c for c in self._ibkr_answer("security_id", security_id) - {con_id}
+                       if security_id in self._ibkr_answer("con_id", c)}
+            said = [f"{n} is conId {con_id}" for n in names] + [f"{security_id} is conId {c}" for c in con_ids]
+            if said:
+                raise SupersededByIbkr(f"{security_id} as conId {con_id} is not recorded: IBKR's newest answer says "
+                                       f"{'; '.join(sorted(said))}, and only IBKR's own answer (reassert) changes that")
         clash = self._db.execute(
             """SELECT security_id, con_id FROM security_map WHERE known_at = ?
                AND ((con_id = ? AND security_id <> ?) OR (security_id = ? AND con_id <> ?))""",
@@ -126,6 +151,16 @@ class BarStore:
                              "and one conId per name at a time")
         self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)", [security_id, con_id, source, known_at])
         return True
+
+    def _ibkr_answer(self, by: str, value: object) -> set[object]:
+        """IBKR's newest answer in the map for ``by`` = ``value`` (rows whose source starts ``IBKR:``, recorded at any
+        time): the names IBKR last gave a conId (``by="con_id"``), or the conIds it last gave a name."""
+        other = {"con_id": "security_id", "security_id": "con_id"}[by]
+        rows = self._db.execute(
+            f"""SELECT {other} FROM (SELECT {other}, known_at, max(known_at) OVER () AS newest FROM security_map
+                                     WHERE {by} = ? AND starts_with(source, ?))
+                WHERE known_at = newest""", [value, IBKR_SOURCE]).fetchall()
+        return {r[0] for r in rows}
 
     def security_ids(self, con_id: int, as_of: dt.datetime) -> list[tuple[str, dt.datetime]]:
         """Every name the conId map gave ``con_id`` by ``as_of``, each with the newest time it was recorded, oldest
@@ -171,9 +206,9 @@ class BarStore:
         return [(r[0], _EPOCH + dt.timedelta(microseconds=r[1])) for r in rows]
 
     def con_id(self, security_id: str, as_of: dt.datetime) -> int | None:
-        """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map. Two
-        conIds at the same newest time raise LookupError: never a pick (S13-P06; risk's live contract source reads
-        this, and a raise there is its ``CONTRACT_UNREADABLE`` veto)."""
+        """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map, whatever
+        its source. Two conIds at the same newest time raise LookupError: never a pick (S13-P06). Risk's paper and live
+        contract source reads `qualified_con_id` instead (Juno's S13-P06 round 1, P2-3)."""
         rows = self._db.execute(
             """SELECT DISTINCT con_id FROM (
                    SELECT con_id, known_at, max(known_at) OVER () AS newest FROM (
@@ -184,6 +219,23 @@ class BarStore:
             [security_id, security_id, as_utc(as_of, "as_of")]).fetchall()
         if len(rows) > 1:
             raise LookupError(f"{security_id} has {len(rows)} conIds at one time: never a pick")
+        return int(rows[0][0]) if rows else None
+
+    def qualified_con_id(self, security_id: str, as_of: dt.datetime) -> int | None:
+        """The conId IBKR qualified for ``security_id`` by its ISIN or CUSIP, the newest known at ``as_of``: map rows
+        whose source starts with one of `QUALIFIED_SOURCES` (`velocity.broker.contracts.record`) only, never a bar's
+        conId or a universe file's (resolved by symbol and company name). Risk's paper and live contract source reads
+        this (`velocity.engine.wiring.qualified_contracts`; Juno's S13-P06 round 1, P2-3), so a security not yet
+        qualified is None, its ``CONTRACT_UNKNOWN`` veto (fails closed). Two conIds at the same newest time raise
+        LookupError (``CONTRACT_UNREADABLE``): never a pick."""
+        rows = self._db.execute(
+            """SELECT DISTINCT con_id FROM (
+                   SELECT con_id, known_at, max(known_at) OVER () AS newest FROM security_map
+                   WHERE security_id = ? AND known_at <= ? AND (starts_with(source, ?) OR starts_with(source, ?)))
+               WHERE known_at = newest""",
+            [security_id, as_utc(as_of, "as_of"), *QUALIFIED_SOURCES]).fetchall()
+        if len(rows) > 1:
+            raise LookupError(f"{security_id} has {len(rows)} qualified conIds at one time: never a pick")
         return int(rows[0][0]) if rows else None
 
     def close(self) -> None:

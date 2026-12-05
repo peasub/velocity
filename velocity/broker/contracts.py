@@ -14,9 +14,10 @@ ADR-009, ADR-017 rule 3, D1; ARCHITECTURE §3.1 check 3, §4.2).
   risk's contract vetoes (`velocity.risk.engine`) and the writer's send-time check (`velocity.broker.ibkr`) apply the
   same three conditions.
 - **The conId map** (ADR-009; DATA_CONTRACTS §1 ``security_map``): `record` appends a qualified contract through
-  ``BarStore.add_mapping`` under the readable name ``<primary exchange>:<symbol>``, with the time IBKR's answer arrived
-  (``known_at``, the read's ``as_of``) and the identifier it came from (``source``, ``IBKR:ISIN:<isin>``). Append-only:
-  nothing is updated or deleted, and a mapping that is already current is not written again.
+  ``BarStore.add_mapping`` under the readable name ``<primary exchange>:<symbol>``, with ``known_at`` the later of the
+  time IBKR's answer arrived (the read's ``as_of``) and the time of the write, and the identifier it came from
+  (``source``, ``IBKR:ISIN:<isin>``). Append-only: nothing is updated or deleted, and a mapping that is already current
+  is not written again. Risk's paper and live contract source reads only these rows (``BarStore.qualified_con_id``).
 - **The market rule** (for S13-P08's tick rounding): `with_market_rule` adds the bands of the contract's rule
   (``BrokerReader.market_rule``), kept apart from ``BrokerReader.contract`` so the send-time check stays one request.
 - A lookup that fails (no link, a value IBKR sends that Velocity cannot represent, a timeout) raises: an unreadable
@@ -32,9 +33,9 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass, replace
-from typing import Protocol
+from typing import Callable, Protocol
 
-from velocity.broker.types import ID_TYPES, ContractDetails, PriceIncrement
+from velocity.broker.types import ID_TYPES, ContractDetails, PriceIncrement, utc
 from velocity.data.universe import CANADIAN_VENUES, US_VENUES
 from velocity.research.botdata import normalize_isin
 
@@ -138,6 +139,12 @@ class Qualification:
         n = len(self.matches)
         if not (n == 1 if self.code == QUALIFIED else n > 1 if self.code == AMBIGUOUS else n == 0):
             raise ValueError(f"{self.code} with {n} acceptable contracts")
+        for m in self.matches:  # a hand-built record holds the rules `qualify` applies (Juno's round 1, P3-5)
+            if type(m) is not ContractDetails:
+                raise ValueError("an acceptable contract is a ContractDetails record")
+            code = refusal(m) or _id_refusal(m, self.id_type, self.id_value)
+            if code is not None:
+                raise ValueError(f"{m.security_id} (conId {m.con_id}) is refused ({code}): never acceptable")
 
     @property
     def qualified(self) -> bool:
@@ -200,15 +207,20 @@ class ConIdMap(Protocol):
                     reassert: bool = False) -> bool: ...
 
 
-def record(store: ConIdMap, qualification: Qualification) -> bool:
+def record(store: ConIdMap, qualification: Qualification, *, now: Callable[[], dt.datetime]) -> bool:
     """Append the qualified contract to the conId map (ADR-009): its ``<primary exchange>:<symbol>``, its conId, the
-    identifier it came from and the time IBKR's answer arrived. It reasserts (``add_mapping(reassert=True)``): IBKR's
-    answer read now is the newest word on the conId's name, so a ticker that changes back is recorded. True when a row
-    was written, False when that mapping is already current. A refusal is never mapped (ValueError)."""
+    identifier it came from, and as ``known_at`` the later of the time IBKR's answer arrived (``as_of``) and the time
+    of the write (``now()``, the wall clock, UTC-aware, read here). So a qualification written some time after its read,
+    a batch that writes at its end, is never visible to a replay of a time before Velocity had it (Juno's round 1,
+    P3-3; DATA_CONTRACTS §1: ``known_at`` is when Velocity recorded the mapping). It reasserts
+    (``add_mapping(reassert=True)``): IBKR's answer is the newest word on the conId's name, so a ticker that changes
+    back is recorded. True when a row was written, False when that mapping is already current. A refusal is never
+    mapped (ValueError)."""
     details = qualification.details
     if details is None:
         raise ValueError(f"{qualification.code}: only a qualified contract goes into the conId map")
-    return store.add_mapping(details.security_id, details.con_id, qualification.source, details.as_of, reassert=True)
+    known_at = max(details.as_of, utc(now(), "now"))
+    return store.add_mapping(details.security_id, details.con_id, qualification.source, known_at, reassert=True)
 
 
 class MarketRules(Protocol):

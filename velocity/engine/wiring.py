@@ -18,8 +18,9 @@ holds stores and files, and only the engine loop (``runner.run``) or a session's
   builds its ``FileResearchProvider``: with ``securities_from_universe`` and ``listing_names_from_universe`` from the
   universe file, so the session's ``ResearchView.listing_name`` gives the IBKR listing name the research lookups pass
   with the ISIN.
-- **Contracts** (S13-P06): `qualified_contracts` is risk's paper and live ``ContractSource``, the conId map read at the
-  engine clock's now and IBKR's contract read fresh (`velocity.risk.sources.QualifiedContracts`).
+- **Contracts** (S13-P06): `qualified_contracts` is risk's paper and live ``ContractSource``, the conId IBKR qualified
+  by ISIN or CUSIP read from the map at the engine clock's now, and IBKR's contract read fresh
+  (`velocity.risk.sources.QualifiedContracts`).
 """
 
 from __future__ import annotations
@@ -155,13 +156,14 @@ def research_provider(folder: Path, universe: Iterable[Mapping[str, str]], *,
 
 
 class ConIds(Protocol):
-    def con_id(self, security_id: str, as_of: dt.datetime) -> int | None: ...
+    def qualified_con_id(self, security_id: str, as_of: dt.datetime) -> int | None: ...
 
 
 def qualified_contracts(store: ConIds, clock: Clock, reader: BrokerReader) -> QualifiedContracts:
-    """Risk's paper and live ``ContractSource`` (S13-P06): the conId the map gives the security at the engine clock's
-    now (``BarStore.con_id``: the decision event's time, so a mapping recorded after the event is not seen), and
-    IBKR's contract for it read fresh (``reader.contract``). Risk gets the two functions, never the store or the
-    clock (ARCHITECTURE §4.4, N5)."""
-    return QualifiedContracts(con_id_of=lambda security_id: store.con_id(security_id, clock.now()),
+    """Risk's paper and live ``ContractSource`` (S13-P06): the conId IBKR qualified for the security by its ISIN or
+    CUSIP, known at the engine clock's now (``BarStore.qualified_con_id``: the decision event's time, so a mapping
+    recorded after the event is not seen; a bar's or a universe file's conId is never read, Juno's S13-P06 round 1,
+    P2-3), and IBKR's contract for it read fresh (``reader.contract``). Risk gets the two functions, never the store
+    or the clock (ARCHITECTURE §4.4, N5)."""
+    return QualifiedContracts(con_id_of=lambda security_id: store.qualified_con_id(security_id, clock.now()),
                               details_of=reader.contract)

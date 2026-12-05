@@ -180,6 +180,10 @@ READ_CALLS = ("isConnected", "managedAccounts", "accountValues", "reqPositions",
               "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers", "ticker",
               "reqMarketRule")
 RULE_ROUTE = "SMART"  # the route whose market rule `ContractDetails` carries: the one Velocity sends to (OrderIntent)
+# IBKR's error for a contract request that matches nothing ("No security definition has been found for the request");
+# the Gateway connection makes it raise ib_async's ``RequestError`` (``RaiseRequestErrors``). INFERRED, Sage checks it
+# (S13-P06 task 7; Juno's round 1, P3-1)
+NO_DEFINITION = 200
 DELAYED = 3  # IBKR's market data type 3, delayed (1 live, 2 frozen, 4 delayed-frozen; ib_async 2.1.0's docstring)
 # The ``Ticker`` fields `IbkrReader.delayed_price` reads, each with the value it is cleared to before a snapshot (Juno's
 # S13-P05 review, P2-1). ib_async 2.1.0 keeps one ``Ticker`` per conId for the whole session (``Wrapper.startTicker``),
@@ -348,6 +352,13 @@ def _code(entry: Any) -> int:
     return int(getattr(entry, "errorCode", 0) or 0)
 
 
+def _no_definition(exc: Exception, api: Any) -> bool:
+    """True for ib_async's ``RequestError`` (``api.RequestError``; ``code`` is IBKR's error code, PROVEN in ib_async
+    2.1.0's ``wrapper.py``) with `NO_DEFINITION`; any other error is not an answer."""
+    kind = getattr(api, "RequestError", None)
+    return isinstance(kind, type) and isinstance(exc, kind) and getattr(exc, "code", None) == NO_DEFINITION
+
+
 @dataclass(frozen=True)
 class IbkrReader:
     """`BrokerReader` over a connected ib_async ``IB`` (ADR-017 rule 8). It holds only a `ReadOnlyIB` of it.
@@ -453,7 +464,10 @@ class IbkrReader:
     @_reads
     def contract(self, con_id: int) -> ContractDetails | None:
         """The contract for ``con_id``, in one request: the send-time check's read. It names the ``SMART`` route's
-        market rule id; the bands come from `market_rule` (S13-P06)."""
+        market rule id; the bands come from `market_rule` (S13-P06). On the Gateway a conId IBKR does not know raises
+        (error 200, `NO_DEFINITION`) rather than answering None: risk vetoes it ``CONTRACT_UNREADABLE`` instead of
+        ``CONTRACT_UNKNOWN`` and the writer refuses it; both fail closed, and only the lookup by ISIN was changed
+        (Juno's S13-P06 round 1, P3-1)."""
         at = self._up()
         found = self.ib.reqContractDetails(self.api.Contract(conId=con_id))
         if not found:
@@ -474,15 +488,26 @@ class IbkrReader:
         value IBKR sends that Velocity cannot represent fails the whole lookup (`BrokerDataError`).
 
         Each record's ``as_of`` is the time the answer arrived, taken after the request with the link still up: a
-        mapping's ``known_at`` comes from it (`velocity.broker.contracts.record`), and the later time is the stricter
-        one there (no look-ahead). The other reads stamp before the request, the stricter time for freshness (Park 9)."""
+        mapping's ``known_at`` is never earlier (`velocity.broker.contracts.record`), the stricter time there (no
+        look-ahead). The other reads stamp before the request, the stricter time for freshness (Park 9).
+
+        IBKR's error 200 (`NO_DEFINITION`: no contract under the identifier, INFERRED) on an ISIN lookup is the
+        answer "none", ``[]``, so `velocity.broker.contracts.qualify` says ``NOT_FOUND`` on the Gateway too (Juno's
+        S13-P06 round 1, P3-1). On a CUSIP lookup it still raises, an unreadable answer: whether IBKR gives the same
+        code to an account without its CUSIP data is UNVERIFIED (task 7), and a missing entitlement must not read as
+        "no such stock" (Kai's self-review). Every other request error raises."""
         return self._contracts_by_id(id_type, lookup_id(id_type, id_value))
 
     @_reads
     def _contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
         self._up()
-        found = self.ib.reqContractDetails(self.api.Contract(secType="STK", exchange="SMART", secIdType=id_type,
-                                                             secId=id_value))
+        try:
+            found = self.ib.reqContractDetails(self.api.Contract(secType="STK", exchange="SMART", secIdType=id_type,
+                                                                 secId=id_value))
+        except Exception as exc:
+            if id_type != "ISIN" or not _no_definition(exc, self.api):
+                raise
+            found = []
         arrived = self._up()  # still linked after the answer, else ConnectionError
         return [_details(details, arrived, strict=True) for details in found]
 

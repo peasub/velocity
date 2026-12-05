@@ -8,8 +8,8 @@
   intents, and IBKR's settled-cash figure.
 - ``ContractSource.contract(security_id)``: the contract facts the US-only and USD-only vetoes check (SC-2, SC-6),
   and the industry the PAPER industry cap groups by (S12-P04; requirements §7). Backtest: ``KnownContracts`` from the
-  resolved universe; paper and live: ``QualifiedContracts`` (S13-P06), the conId map's conId for the security and
-  ``BrokerReader.contract(con_id)`` read fresh.
+  resolved universe; paper and live: ``QualifiedContracts`` (S13-P06), the conId IBKR qualified for the security by
+  its ISIN or CUSIP and ``BrokerReader.contract(con_id)`` read fresh.
 - ``AccountSource.account_id()``: the connected account, read fresh for every review in PAPER, LIVE_READ_ONLY and
   LIVE (RK-5). The full id stays inside ``velocity.risk``: no reason text or record ever holds it (ADR-002 rule 7).
 - ``ReviewLedger``: the append-only ledger (``velocity.ledger.AppendLog``) that every review is written to before
@@ -144,9 +144,13 @@ class KnownContracts:
 class QualifiedContracts:
     """The paper and live `ContractSource` (S13-P06; ARCHITECTURE §3.1 check 3, §4.3): qualified contracts, read fresh.
 
-    - ``con_id_of(security_id)`` is the conId the conId map gives the security now: the wiring's
-      ``BarStore.con_id`` at the engine clock's now (`velocity.engine.wiring.qualified_contracts`), where every conId
-      came from a contract IBKR qualified (by ISIN or CUSIP, `velocity.broker.contracts`, or by conId at a bar pull).
+    - ``con_id_of(security_id)`` is the conId IBKR qualified for the security by its ISIN or CUSIP, the newest known
+      now: the wiring's ``BarStore.qualified_con_id`` at the engine clock's now
+      (`velocity.engine.wiring.qualified_contracts`). It reads only the conId map's rows that
+      `velocity.broker.contracts.record` wrote (source ``IBKR:ISIN:`` or ``IBKR:CUSIP:``), never a conId from a bar
+      pull or a universe file (``scripts/backfill_con_ids.py``, resolved by symbol and company name), so a security
+      not yet qualified has no conId here and is vetoed ``CONTRACT_UNKNOWN`` (fails closed; Juno's S13-P06 round 1,
+      P2-3, the option Juno recommended).
     - ``details_of(con_id)`` is IBKR's contract for it, read fresh at each call: the mode's ``BrokerReader.contract``.
 
     No conId, or no contract at IBKR, is None, which risk vetoes (``CONTRACT_UNKNOWN``); a read that fails, or an answer

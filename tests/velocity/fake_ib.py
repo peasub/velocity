@@ -138,7 +138,16 @@ class Event:
             handler(*args)
 
 
-API = SimpleNamespace(Contract=Contract, Order=Order)
+class RequestError(Exception):
+    """ib_async 2.1.0's ``RequestError`` (``wrapper.py``): an IBKR error tied to one request, raised when the client's
+    ``RaiseRequestErrors`` is set (the Gateway connection sets it)."""
+
+    def __init__(self, reqId: int, code: int, message: str) -> None:
+        super().__init__(f"[reqId {reqId}] API error: {code}: {message}")
+        self.reqId, self.code, self.message = reqId, code, message
+
+
+API = SimpleNamespace(Contract=Contract, Order=Order, RequestError=RequestError)
 
 
 def _echo(order: Order) -> Order:
@@ -277,10 +286,16 @@ class FakeIB:
         return list(self.fills)
 
     def reqContractDetails(self, contract: Contract) -> list[Any]:
+        """A request that matches nothing is IBKR's error 200 (INFERRED; Juno's S13-P06 round 1, P3-1): ib_async ends
+        it with ``RequestError`` under ``RaiseRequestErrors``, else with an empty list."""
         self.asked.append(contract)
         if contract.secIdType:  # a lookup by ISIN or CUSIP (S13-P06)
-            return list(self.by_id.get((contract.secIdType, contract.secId), []))
-        return list(self.details.get(contract.conId, []))
+            found = list(self.by_id.get((contract.secIdType, contract.secId), []))
+        else:
+            found = list(self.details.get(contract.conId, []))
+        if not found and self.RaiseRequestErrors:
+            raise RequestError(len(self.asked), 200, "No security definition has been found for the request")
+        return found
 
     def reqMarketRule(self, marketRuleId: int) -> Any:
         """ib_async 2.1.0's answer: a list of ``PriceIncrement(lowEdge, increment)``, or None when IBKR does not answer
