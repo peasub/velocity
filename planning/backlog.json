@@ -15027,7 +15027,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-04",
+    "last_daily": "2026-12-05",
     "log": [
       {
         "date": "2026-10-12",
@@ -20192,6 +20192,30 @@
         "by": "nova",
         "item": "S13-P06",
         "did": "Claimed S13-P06 for Juno, recorded her review and tasks, released the claim."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": null,
+        "did": "Stand-up: yesterday S13-P06 built and reviewed (Juno PASS WITH FIXES), S13-P07 link halt built; today Kai fixes S13-P06 P2-2/P2-3; blockers: S06-P12 (needs Mac), S18-P01 (operator), WIP over limit for Quinn, Kai, Rowan, Sage."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": null,
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step Mac Drive checksums; S18-P01 stays on Your decisions; stale S13-P14 (Juno, local) left for a local cycle; stale S13-P06 claim taken over by Kai today."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "ari",
+        "item": null,
+        "did": "Activation check: Sage, Rowan, Piper, Finch, Ellis, Remy idle; no new jobs this cycle (budget): Rowan owns the P2-3 decision, Sage the IBKR fact checks, others wait for the next ready package."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "iris",
+        "item": null,
+        "did": "Minutes: skills update skipped to save budget; actions: Kai fixes S13-P06 P2-2 and P2-3 (today), Rowan decides P2-3 source rule, Juno round 2 next cycle, Atlas routes P2-1 and P2-4."
       }
     ],
     "last_weekly": "2026-W49"
