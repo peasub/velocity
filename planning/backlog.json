@@ -10506,6 +10506,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 (Opus xhigh): PASS WITH FIXES, no P0/P1. Refusal rules right and pinned (STK, USD, US venue only; Canadian, other, ambiguous refused in every mode); 34 mutants tried, 33 killed; tests/ 4630 and resources 292 pass. Open: P2-2 replay can undo a rename, P2-3 risk trusts symbol-resolved conIds, P2-1 rename vetoes a held stock's stop, P2-4 nothing calls the new code yet. Package stays IN PROGRESS; round 2 after Kai's fixes."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (final, Opus xhigh): PASS WITH FIXES. P2-2, P2-3, P3-1/2/3/5 fixed; no new P0-P2; 33 of 35 mutants killed. tests 4636 and resources 297 pass. New P3s: R2-1 (no test for newest conId), R2-2 (risk trusts any IBKR:ISIN: label), R2-3 (docstring). Open for Atlas to route: P2-1, P2-4, P3-4/6/7 and Sage's error-200 check. Review: docs/reviews/S13-P06_REVIEW_R2_2026-12-05.md."
             }
           ]
         },
@@ -14775,6 +14782,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The iMac's paper Gateway was stuck at its login window. Built the auto-login (IBC reads the paper login from the Keychain; paper only, no orders through the API). My own install on the iMac was blocked by my safety check, so please run once on the laptop: sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh and reply PASS or FAIL. Also: turn off 'Install macOS updates' on the iMac (needs your admin password)."
+    },
+    {
+      "date": "2026-12-05",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno's second check of S13-P06 passed with only small fixes left (no serious problems). Still to do: wire the new code into the engine and a rename's effect on a held stock's stop (Atlas routes). Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20359,6 +20373,18 @@
         "by": "juno",
         "item": "S13-P14",
         "did": "Round 1 review of S13-P14: PASS WITH FIXES, two P2 must-fixes (a raising HaltCancel cancel holds up the later cancels; the resume alert misstates an unsent REDUCE), 4 probes, 16 of 16 mutants killed."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "juno",
+        "item": "S13-P06",
+        "did": "Round 2 review (Opus xhigh): PASS WITH FIXES; round 1 P2s fixed, new P3s only; both suites pass."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": "S13-P06",
+        "did": "Claimed Juno's round 2, recorded verdict and open items for Atlas, released the claim."
       }
     ],
     "last_weekly": "2026-W49"
