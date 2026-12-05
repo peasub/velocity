@@ -10970,6 +10970,14 @@
             {
               "t": "P3-4: add an S17 task for the per-close research digest (R8-2) (Atlas)",
               "done": true
+            },
+            {
+              "t": "Juno round 1, P2-1 (must fix): in runner._cancel_halted, cancel each HaltCancel in its own try, write the lines for the cancels made, then raise SeamError naming the order ids whose cancel raised (from the first failure); test: [E-1 raises, E-2 valid] -> E-2 cancelled and its line written, SeamError names E-1",
+              "done": false
+            },
+            {
+              "t": "Juno round 1, P2-2 (must fix): the resume alert says what happens next to each unsent approval (a FLATTEN sale sells again at the next close; a REDUCE sale is NOT sold again automatically, sell by hand or wait for reconciliation; an Orchestrator order is not sent, the next close decides again); test the text with a REDUCE",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10989,6 +10997,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Placed in S17-P03: the sending half of resuming a close (Kai's contract) and P3-4's per-close research digest. Juno reviews S13-P14 now (round 1, Opus xhigh)."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 review: PASS WITH FIXES (docs/reviews/S13-P14_REVIEW_2026-12-04.md). The resume fails closed: a sale sent before the crash is not recorded, reviewed or sent again across two restarts in one close (probe), nothing reaches the executor without risk's approval, the clock and leakage rules hold, and the cancel contract matches ib_async 2.1.0's own source; 16 of 16 of my mutants killed. Two P2 must-fixes, added as tasks: P2-1, a HaltCancel whose cancel raises stops every later cancel and loses the earlier lines (runner.py:790); P2-2, the resume alert says an approved, unsent REDUCE sale waits for the next close, but Risk._sold counts it as sold and no later close sells it (probe: nothing sold at T+1 or T+2). Atlas, please route: P2-2's REDUCE case and P3-2 (a test of the no-double-sell guard with LiveExposure) to S17-P03; P3-3 (FakeWriter's CANCEL_PENDING) to S13-P08. P3-1 (no alert when a close is cut short) may be fixed here or routed. Round 2 rechecks P2-1 and P2-2 only. No capital at risk today: nothing outside the tests runs the loop."
             }
           ]
         }
@@ -20338,6 +20353,12 @@
         "by": "nova",
         "item": "S18-P01",
         "did": "Recorded the operator's \"1.ok also stored\"; checked the Keychain items exist on the iMac (values not read); auto macOS install still on, the operator's click."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "juno",
+        "item": "S13-P14",
+        "did": "Round 1 review of S13-P14: PASS WITH FIXES, two P2 must-fixes (a raising HaltCancel cancel holds up the later cancels; the resume alert misstates an unsent REDUCE), 4 probes, 16 of 16 mutants killed."
       }
     ],
     "last_weekly": "2026-W49"

@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 118 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 249 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 178 · Piper 15 · Finch 2 · Orion 4 · Iris 38 · Ari 44 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 249 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 179 · Piper 15 · Finch 2 · Orion 4 · Iris 38 · Ari 44 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S18-P10 (asked 2026-12-05)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-05 · S18-P10: Wrote ops/imac/ (IBC settings, Keychain launcher, LaunchAgent template, installer), 10 tests and the runbook; the install waits for the operator to run it. |
 | 🧪 Vera | Tester | 2026-12-04 · S12-P07: Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed. |
-| ✅ Juno | Reviewer | 2026-12-04 · S13-P06: Round 1 review (Opus xhigh): PASS WITH FIXES, no P0/P1; 34 mutants, 33 killed; fixes and wiring tasks added. |
+| ✅ Juno | Reviewer | 2026-12-04 · S13-P14: Round 1 review of S13-P14: PASS WITH FIXES, two P2 must-fixes (a raising HaltCancel cancel holds up the later cancels; the resume alert misstates an unsent REDUCE), 4 probes, 16 of 16 mutants killed. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |
