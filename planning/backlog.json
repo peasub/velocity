@@ -11145,7 +11145,7 @@
         {
           "id": "S14-P09",
           "title": "The operator's kill command: a local tool that records a stop or a release, and says when it is NOT recorded",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "goal": "The operator can stop new entries, cancel pending entries or flatten from one local command in their own words, and is told plainly when it was NOT recorded, so the kill switch the paper run and the $300 test rely on exists outside the tests.",
@@ -11248,8 +11248,7 @@
               "needs_reply": false,
               "text": "Juno round 4 (Opus xhigh): PASS WITH FIXES, no P0/P1. F1 code fix verified (both xfails pass); halt_event records and kill tool OK; no order/network/secret. Suites reproduced: tests/velocity 3944 pass. New P2-1..P2-5 (reused halt id can block entries for good; lost cancel-type halt cancels nothing; runbook must say restore halt file only; one missing test; routing for Atlas) added as a task. Gate F still not passable. Review: docs/reviews/S14-P09_REVIEW_2026-12-04.md."
             }
-          ],
-          "review_since": "2026-12-04"
+          ]
         },
         {
           "id": "S14-P01",
