@@ -11145,7 +11145,7 @@
         {
           "id": "S14-P09",
           "title": "The operator's kill command: a local tool that records a stop or a release, and says when it is NOT recorded",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "goal": "The operator can stop new entries, cancel pending entries or flatten from one local command in their own words, and is told plainly when it was NOT recorded, so the kill switch the paper run and the $300 test rely on exists outside the tests.",
@@ -11248,7 +11248,23 @@
               "needs_reply": false,
               "text": "Juno round 4 (Opus xhigh): PASS WITH FIXES, no P0/P1. F1 code fix verified (both xfails pass); halt_event records and kill tool OK; no order/network/secret. Suites reproduced: tests/velocity 3944 pass. New P2-1..P2-5 (reused halt id can block entries for good; lost cancel-type halt cancels nothing; runbook must say restore halt file only; one missing test; routing for Atlas) added as a task. Gate F still not passable. Review: docs/reviews/S14-P09_REVIEW_2026-12-04.md."
             }
-          ]
+          ,
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round 4 P2-1 to P2-4 and P3-1 to P3-3: halt ids are now unique (time added), a release names the halt it ends (halt_event v2), the lacking-halt alert names each halt and says to cancel and sell in TWS by hand, the runbook says restore only the halt file, and two missing tests added. tests/velocity 4285 pass. Not built: cancelling on ledger facts alone (Rowan's call). Ready for Juno's diff check (348b00e)."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Cloud cycle: package moved back to IN PROGRESS for Kai's fixes, now REVIEW for Juno's diff check. Still open for Atlas: P2-5 routing (restore step, ledger path parity, GATE-F dependency) and P3-4 plan hygiene."
+            }
+],
+          "review_since": "2026-12-05"
         },
         {
           "id": "S14-P01",
