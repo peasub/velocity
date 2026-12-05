@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-05:** The iMac's paper Gateway now logs itself in (it was stuck at its login screen). Your Keychain had the password in both items; fixed. Paper only, no orders through the API, and it stops after one failed login instead of retrying. The laptop's price loader reaches it again. AGENTS.md now says the iMac is Velocity's machine, in your words. macOS auto-install is off. Nothing needed from you.
 - **2026-12-05:** Juno's second check of S13-P06 passed with only small fixes left (no serious problems). Still to do: wire the new code into the engine and a rename's effect on a held stock's stop (Atlas routes). Nothing needed from you.
 - **2026-12-05:** The iMac's paper Gateway was stuck at its login window. Built the auto-login (IBC reads the paper login from the Keychain; paper only, no orders through the API). My own install on the iMac was blocked by my safety check, so please run once on the laptop: sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh and reply PASS or FAIL. Also: turn off 'Install macOS updates' on the iMac (needs your admin password).
-- **2026-12-05:** Kai fixed the contract-matching issues Juno found (S13-P06): old files can no longer undo an IBKR rename, and risk trusts only IBKR-answered contract ids. All tests pass. Juno re-checks next cycle. Nothing needed from you.
 
 ## Breakthroughs
 
@@ -19,24 +19,18 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-15** · Quinn · PROVEN: Not buying a stock whose earnings fall inside its 4-week hold avoids most big earnings drops; today's 2-week rule catches about half. Cost: not clear yet. (Not buying when an expected earnings release reacts within the 20-session hold cut the earnings-hit rate (a 10%+ down gap at an earnings reaction) by 93% (2019-2026, broad universe); the cost, -15.4 bp, falls between the 10 and 30 bp bars, so the verdict is INCONCLUSIVE. Source: `docs/studies/VH06_VERDICT_READING_2026-10-15.md`)
 - **2026-10-14** · Quinn · PROVEN: Four ideas that sound smart were not shown to beat simply buying and holding each pick; the simple entry stays the plan, and Velocity still needs a real edge. (In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY. Source: `docs/studies/VH_VERDICT_READING_2026-10-14.md`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S18-P10 · The iMac's paper Gateway logs itself in: IBC, the Keychain and a LaunchAgent (local) (asked 2026-12-05)
-
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 118 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 250 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 182 · Piper 15 · Finch 2 · Orion 4 · Iris 38 · Ari 44 · Ellis 9 · Remy 9
+- **Done:** 7 of 21 sprints · 119 of 167 planned packages
+- **Activity** (finished steps in team.log): Nova 252 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 182 · Piper 15 · Finch 2 · Orion 4 · Iris 38 · Ari 44 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (1):** S18-P10 (asked 2026-12-05)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-05 · S13-P06: Claimed Juno's round 2, recorded verdict and open items for Atlas, released the claim. |
+| 🧭 Nova | Scrum master | 2026-12-05 · S18-P01: Checked Juno's mechanical fix P3-B (PROJECT_MAP.md iMac facts) and closed the package. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
@@ -109,7 +103,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 11/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 7/8 done |
-| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 0/10 done |
+| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 1/10 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 4/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | IN PROGRESS | 0/9 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |

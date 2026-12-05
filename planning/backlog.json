@@ -9474,7 +9474,7 @@
         {
           "id": "S18-P01",
           "title": "iMac facts, read-only: software-update settings, Intel builds, macOS and Python (local)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Sage (researcher) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -9502,7 +9502,7 @@
             },
             {
               "t": "Juno R1 P3-B (mechanical; Nova checks it against the review and closes, MODEL_POLICY rule 4): refresh PROJECT_MAP.md 'Host machine' (still says autorestart 0, macOS 15.8.1, 488 GB) with the 2026-12-04/05 facts: macOS 15.8.3, autorestart 1, the four update keys after the operator's 'update done' (install and download off, CriticalUpdateInstall and ConfigDataInstall on), the read-only commands used (no serial, address or secret), and the iMac's time zone (readlink /etc/localtime)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9557,9 +9557,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review (docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): PASS WITH FIXES. The facts agree with older evidence: CPU and memory match the operator's 2026-10-28 paste, autorestart 1 matches D9's \"done\", and 15.8.1 to 15.8.3 fits the automatic install. Wheels recomputed from PyPI: 43 unique pins, each with a hash-pinned macOS x86_64 wheel for 3.12, 3.13 and 3.14, no gaps; 11 are binary, not 8. Dated correction: tasks 3 and 5 are ticked, but a Claude session read the iMac over SSH and the operator ran no command. The operator's words covered it: 2026-12-04 \"can you log in to my imac and refresh the paper ibkr. i can you permission and user pass\"; 2026-12-05 \"1.ok also stored\"; relayed by Nova, 2026-12-05: \"you have permission to access the imac remotley. there is no such a law. you have full access. update done\". One mechanical fix added; Nova checks it and closes."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "You",
+              "text": "In the local session, 2026-12-05 (UTC): \"you have permission to access the imac remotley. there is no such a law. you have full access. update done\""
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno's mechanical fix P3-B done and checked against her review (MODEL_POLICY rule 4): PROJECT_MAP.md now has the 12-04/05 facts (macOS 15.8.3, autorestart 1, time zone America/Vancouver UTC-7 with Java one hour behind, the four update settings) and D9's policy lines. 'update done' checked over SSH: automatic macOS install and download are off (0). Package closed."
             }
-          ],
-          "review_since": "2026-12-04"
+          ]
         },
         {
           "id": "S18-P02",
@@ -9740,6 +9751,10 @@
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            },
+            {
+              "t": "Rotate the paper Gateway job's log ~/velocity-ibc/logs/paper-gateway.log too (Juno S18-P10 review P3-6); it grows with every Gateway window event",
               "done": false
             }
           ],
@@ -9962,7 +9977,7 @@
         {
           "id": "S18-P10",
           "title": "The iMac's paper Gateway logs itself in: IBC, the Keychain and a LaunchAgent (local)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (developer) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -9986,11 +10001,11 @@
             },
             {
               "t": "The operator runs the installer (sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh) and reports PASS or FAIL; Claude's own install over SSH was stopped by its safety check because AGENTS.md still forbids remote login to the iMac",
-              "done": false
+              "done": true
             },
             {
               "t": "Read-only check from the laptop: scripts/ibkr_check.py --host 10.0.0.238 sees a paper account",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno reviews (Opus, xhigh): the settings, the launcher, the secret handling and the runbook",
@@ -9998,19 +10013,19 @@
             },
             {
               "t": "Juno R1 P2-1 (must-fix): a dated change under ADR-017 (or a new ADR), PROPOSED until Juno: IBC 3.24.2 auto-login for the PAPER Gateway only, on the operator's quoted words; IBC archived since 2026-09-01; credentials in the Keychain and in process arguments; live keeps the manual 2FA login and never gets IBC; an exit plan for when IBKR retires Gateway 10.50. Scope IBKR_WEEKLY_LOGIN.md (l.6, section 1) to live",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R1 P2-2 (must-fix): the launcher reads TradingMode, ReadOnlyApi, IbLoginId, IbPassword, LogStructureWhen and ReloginAfterSecondFactorAuthenticationTimeout as Java Properties does (last value wins; '=', ':' or whitespace separate) and refuses duplicates; tests for an appended 'ReadOnlyApi=no', 'ReadOnlyApi:no', 'ReadOnlyApi no', 'IbPassword : x', LogStructureWhen=open and Relogin=yes",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R1 P2-3 (must-fix): refuse when the two Keychain values are equal (exit 3, nothing printed), and stop after the first failed login (a LOGIN_FAILED marker the launcher refuses on until the operator clears it), with tests; correct the 'no retry loop / cannot lock the paper user' claims (plist l.8-9, runbook l.41, settings l.39). IBC 3.24.2 cold-restarts after any 'Login failed' dialog. Nova: count 'Cold restart after Login Failed' lines in the first start's log",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R1 P3-1 to P3-6 (should-fix, list in docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): complete the secrets section (ibcstart.sh's own arguments, hs_err_pid files in ~/Jts) and say 'first prompt: the username'; correct the settings comments (2FA, existing session, time zone, 'one line'); tests for the surviving mutants plus a static installer test; installer fixes (comment l.9, l.61 under set -e, pkill also matches a live Gateway, require the read-only log line before PASS); record the shared-~/Jts constraint for a later live Gateway; log rotation in S18-P05",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno checks the fix diff of the P2s (Opus, xhigh)",
@@ -10043,8 +10058,33 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review (docs/reviews/S18-P01_S18-P10_REVIEW_2026-12-05.md): PASS WITH FIXES, no P0 or P1. What holds: paper only (IBC takes the mode from --mode=paper), a read-only API, credentials masked in IBC's output, a valid plist with no loop, nothing of V1's touched, ADR-014 rule 3 consistent, and the zip's hash equals GitHub's. Three P2 must-fixes: 1) an ADR record, since ADR-017 rejected IBC and IBC has been archived since 2026-09-01; 2) the launcher's refusals can be bypassed: an appended 'ReadOnlyApi=no' still starts IBC; 3) IBC logs in again after any 'Login failed', so 'no retry loop' is false, and the launcher accepts a username equal to the password (this week's mistake). Six P3s. 24 mutants (15 killed) and 9 probes. Tasks 5 and 6 are left for Nova."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "You",
+              "text": "In the local session, 2026-12-05 (UTC): \"you have permission to access the imac remotley. there is no such a law. you have full access. update done\""
+            },
+            {
+              "date": "2026-12-05",
+              "from": "You",
+              "text": "In the local session, 2026-12-05 (UTC), stopping the first install: \"you are putting the password as the username the user name is [username hidden]\""
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Task 5: the operator first ran the installer on the iMac (it belongs on the laptop), then gave remote access; Nova ran it from the laptop with that permission. First start: the password was in both Keychain items, so the username field got the password (1 login attempt, no 'Login failed' dialog, no retry; PROVEN from the log). Nova fixed the username item inside the iMac's session (value piped, never in a file, argument or log). Then PASS: API on 4002, 'Login has completed', read-only confirmed; laptop check PASS (1 paper account, 0 positions)."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno's round-1 fixes: P2-1 ADR-017 change of 2026-12-05 (paper only, IBC archived, exit plan; IBKR_WEEKLY_LOGIN.md scoped to live). P2-2 the launcher pins the settings file's SHA-256 (duplicates, ':' and blank separators all refused, tested). P2-3 equal Keychain items refused; IBC is stopped at the first 'Login failed' or 'Too many failed login attempts' with a LOGIN_FAILED marker (tested with a fake IBC that loops). P3-1 to P3-6 in the runbook, settings comments and installer; 25 tests, mutants of the new guards killed. Redeployed: PASS again. Ready for Juno's diff check."
             }
-          ]
+          ],
+          "review_since": "2026-12-05"
         }
       ]
     },
@@ -10983,6 +11023,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Off paper's path since the operator's Q4 answer (2026-12-04, on S17-P05: \"Yes, use existing (Recommended)\"): paper uses the existing paper login. Still needed before the $300 test: S16's read-only connection checks need it (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Constraint from Juno's S18-P10 review P3-5: the iMac's paper Gateway (IBC, S18-P10) uses ~/Jts and renamed 'IB Gateway 10.50.app' to '-1.app'. A live Gateway there needs its own settings folder or a different restart time (two autorestart files make IBC delete both, forcing a full 2FA login), and must not be opened from the renamed app. See docs/runbooks/IMAC_PAPER_GATEWAY.md."
             }
           ]
         },
@@ -11839,6 +11886,10 @@
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact); the paper allow-list lives only in the iMac's ~/velocity-data/settings.toml",
+              "done": false
+            },
+            {
+              "t": "Paper orders on the iMac's Gateway (Juno S18-P10 review P3-2 d): one reviewed change to ops/imac/: ReadOnlyApi=no in ibc_paper_config.ini, the launcher's pinned SHA-256, its refusal and their tests, then redeploy with the installer; only after Gates F and G",
               "done": false
             }
           ],
@@ -14827,6 +14878,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Juno's second check of S13-P06 passed with only small fixes left (no serious problems). Still to do: wire the new code into the engine and a rename's effect on a held stock's stop (Atlas routes). Nothing needed from you."
+    },
+    {
+      "date": "2026-12-05",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The iMac's paper Gateway now logs itself in (it was stuck at its login screen). Your Keychain had the password in both items; fixed. Paper only, no orders through the API, and it stops after one failed login instead of retrying. The laptop's price loader reaches it again. AGENTS.md now says the iMac is Velocity's machine, in your words. macOS auto-install is off. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20435,6 +20493,18 @@
         "by": "juno",
         "item": "S18-P10",
         "did": "Round 1 review (Opus xhigh): PASS WITH FIXES, no P0/P1; 3 P2 must-fixes (ADR record, duplicate-key bypass, IBC login retry and user=password) and 6 P3s; 24 mutants (15 killed), 9 probes."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": "S18-P10",
+        "did": "Ran the installer with the operator's permission; fixed the swapped Keychain item; applied Juno's P2-1..P2-3 and P3 fixes (ADR-017 paper change, pinned settings hash, stop at first failed login); 25 tests; redeployed, PASS."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": "S18-P01",
+        "did": "Checked Juno's mechanical fix P3-B (PROJECT_MAP.md iMac facts) and closed the package."
       }
     ],
     "last_weekly": "2026-W49"

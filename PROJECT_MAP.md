@@ -12,10 +12,16 @@ Where Velocity's inputs, tools and history live. Each section is filled by its S
   - `sleep 0` ("sleep prevented by sharingd, bluetoothd"): the iMac never sleeps;
   - `displaysleep 10`, `disksleep 10`, `hibernatemode 3`, standby delays 86400 s;
   - **`autorestart 0`: after a power cut the iMac stays off** until someone starts it.
+- **Later reads over SSH with Velocity's own key (2026-12-04 and 12-05 UTC, S18-P01 and S18-P10; PROVEN):**
+  - macOS 15.8.3 (24H241), up from 15.8.1 by the automatic install;
+  - `autorestart 1`: the iMac now restarts after a power cut (D9's fix, done);
+  - time zone `America/Vancouver`, UTC−7 all year (`/etc/localtime`); the Gateway's bundled Java still uses UTC−8 for it, so Java's clock runs one hour behind (the IBC log);
+  - software update (`/Library/Preferences/com.apple.SoftwareUpdate`): `AutomaticallyInstallMacOSUpdates` 1→**0** and `AutomaticDownload` 1→**0** (the operator turned both off, "update done", 2026-12-05); `CriticalUpdateInstall` 1 and `ConfigDataInstall` 1 (security responses and data files still install by themselves);
+  - one user account (`spl`); V1's LaunchAgent `com.velocitybot.indexer` is present and untouched; the old bot is retired (operator, 2026-12-04).
 - **The iMac policy (D9: "never sleep, restart after power loss, OS-update window, optional UPS"):**
   - never sleep: met;
-  - restart after power loss: **not set** (the operator's fix, asked on D9's card);
-  - OS-update window and UPS: not visible in this output (UNVERIFIED).
+  - restart after power loss: met since the 2026-12-04 read (`autorestart 1`);
+  - OS-update window: automatic macOS installs are off since 2026-12-05, so the operator installs updates by hand; UPS: UNVERIFIED.
 - **Background jobs** (`launchctl list`, the operator's account, Apple's own left out): CleanMyMac 4 (HealthMonitor, Menu, Updater), a Google Chrome app, `ssh-agent`, VS Code's updater (`com.microsoft.VSCode.ShipIt`, so VS Code was installed at some point; INFERRED), Excel, Google Updater. No job of the old bot shows in this account: it runs under another account or as a system job (INFERRED; those are not visible without admin rights).
 - **cron:** none.
 - **Listening ports** (`lsof`, the operator's account only):

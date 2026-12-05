@@ -123,7 +123,8 @@
 - A local session writes to Trello only through `trello_sync.py --apply` after its own pushes (S00-P16), or when asked. Never print or commit Trello credentials.
 
 ## V1 is evidence, not code to run
-- V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.
+- V1 (`~/Documents/kucoin_bot_project`, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is **retired** (operator, 2026-12-04: "the old bot is off/retired but the imac is available"). Its files are evidence: read only; never edit, run, deploy or copy secrets from them, and leave V1's own jobs (label prefix `com.velocitybot`) alone.
+- **The iMac is Velocity's machine.** Operator, 2026-12-05: "you have permission to access the imac remotley. there is no such a law. you have full access." Sessions reach it from the laptop with Velocity's own SSH key (`~/.ssh/velocity_imac`, user `spl`), never V1's key. Velocity's files there live outside `~/Documents` (`~/velocity-ibc`, later S18-P02's runtime folder), and its jobs carry their own `com.velocity.` label. The paper Gateway logs itself in there (S18-P10, `docs/runbooks/IMAC_PAPER_GATEWAY.md`).
 - Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
 
 ## The Dream Team (`.claude/agents/`, `docs/TEAM.md`)

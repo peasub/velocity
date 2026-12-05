@@ -6,10 +6,12 @@
 #
 # What it does on the iMac, and nothing else:
 #   1. puts IBC 3.24.2 (checksum checked) and Velocity's two files in ~/velocity-ibc;
-#   2. checks the two Keychain items exist (never reads their values);
+#   2. checks the two Keychain items exist (by name only: it never reads a value);
 #   3. installs the LaunchAgent com.velocity.paper-gateway (its own label);
-#   4. closes an IB Gateway 10.50 window that was opened by hand (IBC starts its own);
-#   5. starts the job and waits up to 3 minutes for the paper API port 4002.
+#   4. closes an IB Gateway 10.50 window that was opened by hand (IBC starts its own), but
+#      stops instead if anything listens on the live port 4001;
+#   5. starts the job and waits up to 3 minutes for the paper API port 4002 and IBC's
+#      "Read-Only API checkbox is ... set to: true" line.
 # It never touches V1's files, jobs or port 8501, and never places, changes or cancels an order.
 set -euo pipefail
 
@@ -49,24 +51,37 @@ sed "s#__HOME__#$HOME#g" com.velocity.paper-gateway.plist > ~/Library/LaunchAgen
 rm com.velocity.paper-gateway.plist
 plutil -lint ~/Library/LaunchAgents/com.velocity.paper-gateway.plist
 
+if [ -e ~/velocity-ibc/LOGIN_FAILED ]; then
+  echo "STOP: an earlier paper login failed (~/velocity-ibc/LOGIN_FAILED). Fix the Keychain items, delete that file, then run this again."
+  exit 5
+fi
+
 echo "4/5 closing a Gateway window opened by hand, if any"
+if nc -z -G 2 127.0.0.1 4001 2>/dev/null; then
+  echo "STOP: something listens on the live port 4001. Close the live Gateway by hand first; this installer never closes it."
+  exit 6
+fi
 pkill -TERM -f "IB Gateway 10.50.app/Contents/MacOS/JavaApplicationStub" || true
 sleep 5
 
 echo "5/5 starting the job and waiting for the paper API (up to 3 minutes)"
+LOG=~/velocity-ibc/logs/paper-gateway.log
 launchctl bootout "gui/$(id -u)/com.velocity.paper-gateway" 2>/dev/null || true
+sleep 3
+seen=$(wc -l < "$LOG" 2>/dev/null || echo 0)   # judge only what this start writes
 launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.velocity.paper-gateway.plist
 for _ in $(seq 1 36); do
-  if nc -z -G 2 127.0.0.1 4002 2>/dev/null; then
-    u="$(security find-generic-password -s velocity-ibkr-paper-user -a velocity -w)"
-    if grep -qF -- "$u" ~/velocity-ibc/logs/paper-gateway.log 2>/dev/null; then
-      echo "WARNING: the paper username appears in ~/velocity-ibc/logs/paper-gateway.log; tell Claude"
-    fi
-    echo "PASS: the paper Gateway is logged in and its API listens on port 4002"
+  if [ -e ~/velocity-ibc/LOGIN_FAILED ]; then
+    echo "FAIL: IBKR refused the paper login; IBC stopped without retrying. Check the Keychain items (runbook), delete ~/velocity-ibc/LOGIN_FAILED, run this again."
+    exit 4
+  fi
+  if nc -z -G 2 127.0.0.1 4002 2>/dev/null \
+     && tail -n +"$((seen + 1))" "$LOG" | grep -aEq "Read-Only API checkbox is (already|now) set to: true"; then
+    echo "PASS: the paper Gateway is logged in, its API listens on port 4002 and is read-only"
     exit 0
   fi
   sleep 5
 done
-echo "FAIL: port 4002 is not open after 3 minutes. Look at the iMac screen, and send Claude the last lines of ~/velocity-ibc/logs/paper-gateway.log"
+echo "FAIL: no read-only paper API after 3 minutes. Look at the iMac screen, and send Claude the last lines of $LOG"
 exit 1
 REMOTE

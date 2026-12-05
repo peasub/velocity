@@ -3,7 +3,9 @@
 **For:** the operator. **Time:** about 2 minutes a week, plus a login after any iMac restart.
 **Status:** PROPOSED with ADR-017. Exact timings are checked on the real account in S13 (V13-03).
 
-Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends the Gateway's login about once a week, and only you can log back in, because it needs your phone (2FA). Nothing can automate that step, and Velocity never stores your IBKR password.
+Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends the Gateway's login about once a week, and for the **live** Gateway only you can log back in, because it needs your phone (2FA). Nothing automates that step, and Velocity never stores your live IBKR password.
+
+**The paper Gateway is different** (ADR-017's change of 2026-12-05): paper has no 2FA, and at the operator's request it logs itself in with IBC and the paper login kept in the iMac's Keychain. See `docs/runbooks/IMAC_PAPER_GATEWAY.md`; the steps below apply to the live Gateway, and to paper only if that auto-login is removed.
 
 ## 1. One-time setup (per Gateway: paper first, live later)
 
