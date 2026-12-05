@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Velocity: keeps the iMac's PAPER IB Gateway logged in through IBC.
+  A template: the runbook (docs/runbooks/IMAC_PAPER_GATEWAY.md) replaces __HOME__ with the
+  iMac user's home folder and installs it in ~/Library/LaunchAgents, so it runs in the
+  logged-in session where the login Keychain is open (ADR-002 rule 7).
+  Starts at load and again each weekday at 05:00 if it is not running (launchd never starts
+  a second copy of a running job). No KeepAlive: a failed login is never retried in a loop.
+  Its own label; it never touches another job.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.velocity.paper-gateway</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>__HOME__/velocity-ibc/start_paper_gateway.sh</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>VELOCITY_MODE</key>
+		<string>PAPER</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+	</array>
+	<key>StandardOutPath</key>
+	<string>__HOME__/velocity-ibc/logs/paper-gateway.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/velocity-ibc/logs/paper-gateway.log</string>
+</dict>
+</plist>

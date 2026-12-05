@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-05 (local, Nova):** The operator answered "1.ok also stored": the paper login is in the iMac's Keychain (checked, values not read); the automatic macOS install is still on and needs the operator's admin click. The iMac's paper Gateway sat at its login window, so the laptop's price loader could not reach it. New S18-P10: IBC 3.24.2 auto-login (`ops/imac/`, runbook `docs/runbooks/IMAC_PAPER_GATEWAY.md`, 10 tests): paper only, `ReadOnlyApi=yes`, Keychain credentials, LaunchAgent `com.velocity.paper-gateway`. Claude's own install over SSH was stopped by its safety check (AGENTS.md still forbids remote login to the iMac); the operator runs `sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh`. Juno resumed the S13-P14 review; S18-P10 needs her review after the install.
+
 - **2026-12-05 (cloud, Nova):** S13-P06 fixes by Kai (Opus xhigh): P2-2 (SupersededByIbkr), P2-3 (risk reads only IBKR:ISIN/CUSIP rows), P3-1/2/3/5; tests/ 4636 + resources 297 pass. Open: Juno round 2 (Opus), P2-1/P2-4 routing (Atlas), P3-4/6/7, Sage CUSIP error-200 check. Claim released; `origin/wip/S13-P06` to delete.
 
 - **2026-12-04 (cloud, Nova):** S13-P06 Juno round 1 (Opus xhigh): PASS WITH FIXES, no P0/P1 (`docs/reviews/S13-P06_REVIEW_2026-12-04.md`). Open: P2-2 replay can undo a rename and P2-3 risk trusts symbol-resolved conIds (Kai, then round 2); P2-1 rename vetoes a held stock's stop and P2-4 wiring gaps (Atlas routes); Sage IBKR fact checks. Claim released; origin/wip/S13-P06 to delete.

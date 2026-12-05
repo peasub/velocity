@@ -9534,6 +9534,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Question: the iMac installs macOS updates by itself, which can restart it during a paper day. May we turn off only the automatic macOS install (updates still download; you install them on a weekend)? Yes or no."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "You",
+              "text": "In the local session, 2026-12-05 (UTC): \"1.ok also stored\" (answering: may we turn off only the iMac's automatic macOS install; and the request to store the paper login in the iMac's Keychain and reply \"stored\")."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Recorded. Turning the automatic macOS install off needs the iMac's admin password, so it is your click on the iMac: System Settings > General > Software Update > the (i) next to Automatic updates > turn off 'Install macOS updates'. Checked over SSH 2026-12-05: still on (AutomaticallyInstallMacOSUpdates = 1)."
             }
           ],
           "review_since": "2026-12-04"
@@ -9672,6 +9684,18 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Dependency on S18-P02 removed: the runbook and the Keychain items do not need the runtime folder, so the operator can do this early (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "You",
+              "text": "In the local session, 2026-12-05 (UTC): \"1.ok also stored\" (answering: may we turn off only the iMac's automatic macOS install; and the request to store the paper login in the iMac's Keychain and reply \"stored\")."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Checked over SSH 2026-12-05, without reading the values: velocity-ibkr-paper-user and velocity-ibkr-paper-pass are present in the iMac's login Keychain. Used by S18-P10 (the paper Gateway's auto-login)."
             }
           ]
         },
@@ -9922,6 +9946,66 @@
           ],
           "depends": [
             "S18-P08"
+          ]
+        },
+        {
+          "id": "S18-P10",
+          "title": "The iMac's paper Gateway logs itself in: IBC, the Keychain and a LaunchAgent (local)",
+          "status": "IN PROGRESS",
+          "owner": "Kai (developer) + Operator",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "The iMac's paper IB Gateway logs in by itself after every restart, paper only with the API read-only, with the login read from the Keychain and never written anywhere.",
+          "tasks": [
+            {
+              "t": "The operator stores the paper login in the iMac's login Keychain (velocity-ibkr-paper-user, velocity-ibkr-paper-pass, account velocity), typed at the prompt",
+              "done": true
+            },
+            {
+              "t": "Kai writes ops/imac/: IBC settings (paper, ReadOnlyApi=yes, port 4002, unknown addresses refused, no credentials), the launcher that reads the Keychain and refuses unless paper and read-only, the LaunchAgent template com.velocity.paper-gateway (own label, no KeepAlive loop), and the installer run from the laptop",
+              "done": true
+            },
+            {
+              "t": "Tests with a fake Keychain and a fake IBC (tests/velocity/test_imac_paper_gateway.py): paper only, read-only, no credential printed, missing Keychain item fails closed",
+              "done": true
+            },
+            {
+              "t": "Runbook docs/runbooks/IMAC_PAPER_GATEWAY.md",
+              "done": true
+            },
+            {
+              "t": "The operator runs the installer (sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh) and reports PASS or FAIL; Claude's own install over SSH was stopped by its safety check because AGENTS.md still forbids remote login to the iMac",
+              "done": false
+            },
+            {
+              "t": "Read-only check from the laptop: scripts/ibkr_check.py --host 10.0.0.238 sees a paper account",
+              "done": false
+            },
+            {
+              "t": "Juno reviews (Opus, xhigh): the settings, the launcher, the secret handling and the runbook",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "The paper Gateway's API answers on port 4002 after the job starts, with no hand login",
+            "The tests pass and no credential is in any file, log, note or commit",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Added at the operator's request (2026-12-04: \"can you log in to my imac and refresh the paper ibkr\"; 2026-12-05: \"1.ok also stored\"). Found over SSH, read-only: the Gateway was open but at its login window, so the laptop's price loader could not reach it. IBC 3.24.2 chosen (free, GPL; supports Gateway 10.48 on); its zip matches GitHub's published SHA-256. PROPOSED until Juno's review."
+            },
+            {
+              "date": "2026-12-05",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Your step: on the laptop, open Terminal and run: sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh. It ends with PASS or FAIL; reply with that word here or in the session."
+            }
           ]
         }
       ]
@@ -14669,6 +14753,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Kai fixed the contract-matching issues Juno found (S13-P06): old files can no longer undo an IBKR rename, and risk trusts only IBKR-answered contract ids. All tests pass. Juno re-checks next cycle. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-05",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The iMac's paper Gateway was stuck at its login window. Built the auto-login (IBC reads the paper login from the Keychain; paper only, no orders through the API). My own install on the iMac was blocked by my safety check, so please run once on the laptop: sh ~/Documents/velocity/ops/imac/install_paper_gateway.sh and reply PASS or FAIL. Also: turn off 'Install macOS updates' on the iMac (needs your admin password)."
     }
   ],
   "breakthroughs": [
@@ -20235,6 +20326,18 @@
         "by": "nova",
         "item": "S13-P06",
         "did": "Claimed S13-P06 for Kai (Opus xhigh), verified both suites, recorded tasks, released the claim; Juno round 2 is next."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "kai",
+        "item": "S18-P10",
+        "did": "Wrote ops/imac/ (IBC settings, Keychain launcher, LaunchAgent template, installer), 10 tests and the runbook; the install waits for the operator to run it."
+      },
+      {
+        "date": "2026-12-05",
+        "by": "nova",
+        "item": "S18-P01",
+        "did": "Recorded the operator's \"1.ok also stored\"; checked the Keychain items exist on the iMac (values not read); auto macOS install still on, the operator's click."
       }
     ],
     "last_weekly": "2026-W49"
