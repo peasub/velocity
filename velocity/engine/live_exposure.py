@@ -24,7 +24,8 @@ close and its send-time ``confirm`` before every Velocity sell each get a fresh 
 - **cash:** IBKR's cash, and IBKR's settled-cash figure (``Exposure.settled_cash``), which risk weighs against its
   own count (the smaller wins). In USD only: an account read in another currency is unusable.
 - **sales:** today's sale executions from IBKR's API, and the ledger's recorded sale fills on the decision session
-  (yesterday's, before the open, which the API no longer shows), once per ``exec_id``. Proceeds net of a USD
+  (yesterday's, before the open, which the API no longer shows), once per execution: a correction (a new suffix of
+  its ``exec_id``) counts at its newest row only (S13-P10). Proceeds net of a USD
   commission when it is known, else gross: more unsettled cash, the safe side. A sale made today, while the decision
   session in progress is still yesterday's, is counted on that session, so it stays unsettled (an exposure holds no
   sale after its session). A hand-placed sale of an earlier session that the ledger never saw is not counted by risk
@@ -41,11 +42,12 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
+from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol, TypeVar
 from zoneinfo import ZoneInfo
 
 from velocity.broker.reader import BrokerReader
-from velocity.broker.types import AccountSnapshot, BrokerOrder, BrokerPosition, Execution
+from velocity.broker.types import (AccountSnapshot, BrokerDataError, BrokerOrder, BrokerPosition, Execution, exec_base,
+                                   exec_id_parts)
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.ledger.log import TERMINAL
 from velocity.orchestrator.types import WorkingOrder
@@ -58,6 +60,7 @@ NEW_YORK = ZoneInfo("America/New_York")  # an execution's session is its New Yor
 READ_MAX_AGE = dt.timedelta(minutes=2)
 CONNECTED = "CONNECTED"  # velocity.broker.link.LinkState.CONNECTED
 UNNAMED = "CONID:"  # the key of a position or order in a con_id Velocity cannot name
+R = TypeVar("R")
 KINDS = {"MOO": Kind.MARKET_ON_OPEN, "LMT": Kind.LIMIT, "STP": Kind.STOP, "TRAIL": Kind.TRAILING_STOP}
 SOLD, BOUGHT = ("SLD", "SELL"), ("BOT", "BUY")  # IBKR's execution sides (ib_async's ``Execution.side``), and ours
 
@@ -90,6 +93,32 @@ def _time(value: object, what: str) -> dt.datetime:
     if moment is None or moment.utcoffset() is None:
         raise ExposureUnreadable(f"{what} is no timezone-aware time: {value!r}")
     return moment
+
+
+def _suffix(exec_id: str) -> int:
+    """The correction suffix of an IBKR execution id (``exec_id_parts``), -1 for an id without one."""
+    try:
+        return exec_id_parts(exec_id)[1]
+    except BrokerDataError:
+        return -1
+
+
+def _newest_rows(rows: Iterable[R], exec_id: Callable[[R], str], base: Callable[[R], str]) -> list[R]:
+    """One row per execution: the highest suffix of each base (a corrected execution counts once, at its newest row,
+    whatever order its rows came in; S13-P10, DATA_CONTRACTS §4)."""
+    newest: dict[str, R] = {}
+    for row in rows:
+        kept = newest.get(base(row))
+        if kept is None or _suffix(exec_id(row)) > _suffix(exec_id(kept)):
+            newest[base(row)] = row
+    return list(newest.values())
+
+
+def _counted_fills(fills: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The ledger's fills, one row per ``exec_id_base`` (`_newest_rows`). A fill without a base, or with an id that has
+    no suffix, is its own execution."""
+    return _newest_rows(fills, lambda f: str(f.get("exec_id")),
+                        lambda f: f.get("exec_id_base") or exec_base(str(f.get("exec_id"))))
 
 
 def _shares(value: object, what: str) -> int:
@@ -212,7 +241,7 @@ class LiveExposure:
         for event in self.ledger.records("order_event"):
             states[event.get("intent_id")] = event.get("state")
         filled: dict[str, int] = {}
-        for fill in self.ledger.records("fill"):
+        for fill in _counted_fills(self.ledger.records("fill")):
             filled[fill.get("intent_id")] = filled.get(fill.get("intent_id"), 0) + _shares(
                 fill.get("quantity"), f"fill {fill.get('exec_id')}'s quantity")
         seen = matched_intents(orders, intents)
@@ -241,24 +270,30 @@ class LiveExposure:
     def _sales(self, executions: list[Execution], intents: list[Mapping[str, Any]], named: Mapping[int, str],
                session: dt.date) -> tuple[Sale, ...]:
         """Today's sale executions (IBKR's API) and the ledger's sale fills on or after the decision session, once per
-        ``exec_id``, each on its New York session, no later than the decision session (see the module text)."""
+        execution (its newest row), each on its New York session, no later than the decision session (see the module
+        text)."""
         sales: dict[str, Sale] = {}
-        for e in executions:
+        for e in executions:  # every row is checked, a superseded one too (fail closed)
             if type(e) is not Execution:
                 raise ExposureUnreadable("the reader returned an execution of another type")
+            if e.side not in BOUGHT + SOLD:
+                raise ExposureUnreadable(f"execution {e.exec_id} has the side {e.side!r}: neither a buy nor a sale")
+            if e.side in SOLD and e.currency != "USD":
+                raise ExposureUnreadable(f"execution {e.exec_id} is in {e.currency}: Velocity trades USD only (SC-6)")
+        newest = {exec_base(e.exec_id): e for e in _newest_rows(executions, lambda e: e.exec_id,
+                                                                  lambda e: exec_base(e.exec_id))}
+        for base, e in newest.items():
             if e.side in BOUGHT:
                 continue
-            if e.side not in SOLD:
-                raise ExposureUnreadable(f"execution {e.exec_id} has the side {e.side!r}: neither a buy nor a sale")
-            if e.currency != "USD":
-                raise ExposureUnreadable(f"execution {e.exec_id} is in {e.currency}: Velocity trades USD only (SC-6)")
             fee = e.commission if e.commission_currency == "USD" else None
-            sales[e.exec_id] = self._sale(self._name(e.con_id, named), e.executed_at, e.quantity, e.price, fee,
-                                          session)
+            sales[base] = self._sale(self._name(e.con_id, named), e.executed_at, e.quantity, e.price, fee, session)
         sells = {r.get("intent_id"): r for r in intents if r.get("side") == "SELL"}
-        for f in self.ledger.records("fill"):
+        later = {c.get("exec_id"): c for c in self.ledger.records("commission")
+                 if c.get("commission_currency") == "USD"}
+        for f in _counted_fills(self.ledger.records("fill")):
             intent = sells.get(f.get("intent_id"))
-            if intent is None or f.get("exec_id") in sales:
+            base = f.get("exec_id_base") or exec_base(str(f.get("exec_id")))
+            if intent is None or base in sales or base in newest:
                 continue
             when = _time(f.get("executed_at"), f"fill {f.get('exec_id')}'s executed_at")
             if when.astimezone(NEW_YORK).date() < session:
@@ -266,9 +301,12 @@ class LiveExposure:
             price = _decimal(f.get("price"), f"fill {f.get('exec_id')}'s price")
             if price is None:
                 raise ExposureUnreadable(f"fill {f.get('exec_id')} has no price")
-            sales[str(f.get("exec_id"))] = self._sale(
+            fee = f.get("commission")
+            if fee is None and f.get("exec_id") in later:  # its commission came later (velocity.commission.v1)
+                fee = later[f.get("exec_id")].get("commission")
+            sales[base] = self._sale(
                 str(intent.get("security_id")), when, _shares(f.get("quantity"), f"fill {f.get('exec_id')}'s quantity"),
-                price, _decimal(f.get("commission"), f"fill {f.get('exec_id')}'s commission"), session)
+                price, _decimal(fee, f"fill {f.get('exec_id')}'s commission"), session)
         return tuple(sales.values())
 
     @staticmethod

@@ -9895,6 +9895,10 @@
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
+            },
+            {
+              "t": "Juno's S12-P06 review P3-1 (routed by S13-P10): deliver the alert of S17-P03's account-wide STALE_INPUT trip through the alert outbox and Telegram (D19), with a test",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10975,42 +10979,42 @@
         {
           "id": "S13-P10",
           "title": "Executions, commissions and Flex: every result counted once, never booked at zero",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Every fill and its commission is counted exactly once, and a missing commission stays PENDING, so the paper and live loss halts see the true net result.",
           "tasks": [
             {
               "t": "Executions, commissions and Flex reports: each execution's result is counted exactly once (idempotent on exec_id_base; a correction supersedes); a result without its commission is PENDING, never booked as zero, and resolves from commissionReport, then the next day's Flex (S12-P05's halt fence and Finch's S5 design note in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md; Juno S12-P08 round 2, P2-1)",
-              "done": false
+              "done": true
             },
             {
               "t": "executions(since) raises OutsideApiWindow before today's session start and never answers 'none' for a window it cannot see; earlier days come from Flex (ARCHITECTURE §4.2)",
-              "done": false
+              "done": true
             },
             {
               "t": "Fills are written as velocity.fill.v1 (exec_id, exec_id_base, supersedes, source API or FLEX; DATA_CONTRACTS §4); the exact correction-suffix format is UNVERIFIED until S17's paper executions",
-              "done": false
+              "done": true
             },
             {
               "t": "S12-P05's PAPER and LIVE halts get their money source from this reader, net of commissions, through the interface S12-P05 names",
-              "done": false
+              "done": true
             },
             {
               "t": "The Flex token comes only from the Keychain and is never logged; a missing Flex token blocks new entries (ADR-002 rule 7)",
-              "done": false
+              "done": true
             },
             {
               "t": "Extend the fake broker to fill partially and to correct an execution (a new exec-id suffix), for the §5.4 rows",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S12-P05 review P2-4 (Kai): the money source books an execution's commission and fees exactly when it calls HaltBook.resolve() for that execution, never earlier or later, so no mark counts them twice or leaves them out; pending()'s counted is what is booked of them meanwhile (normally 0), never a trade's gain (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S12-P05 round 2, R2-P3-6 (Kai): a pending() the halt book refuses (ValueError: counted above 0, or the same key with other facts) fails closed: the reader stops the run or trips STALE_INPUT, never logs it and goes on, which would leave no UNKNOWN_RESULT fence (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S12-P05 round 2, R2-P3-5 (Kai + Rowan): wire this reader into PAPER and LIVE only once S17-P02's decision_delay_minutes puts each CLOSE event after the data refresh; before that, every connected close with a holding is a daily halt, because the session's bar is not yet known (ARCHITECTURE §3.2). Change test_no_production_code_gives_risk_a_money_source_until_s13_p10 on purpose, under review",
@@ -11018,7 +11022,7 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "Rowan, then Kai: S12-P05 R2-P3-5: a held stock with no bar (halt or suspension) makes every PAPER/LIVE close a daily halt while it lasts; design an operator mark for that stock (in the operator's words, used only for the halt figure) with a test, or Atlas records it declined (docs/reviews/S12-P05_REVIEW_2026-11-16.md; moved from S12-P06)",
@@ -11030,7 +11034,7 @@
             },
             {
               "t": "Juno S12-P06 P3-1: the account-wide stale-data trip (STALE_INPUT) and its alert are routed to S17-P03, the alert sent by S18-P06",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -11043,6 +11047,15 @@
           "depends": [
             "S13-P04",
             "S12-P05"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S13-P10 (PROPOSED until Juno's review): velocity/engine/executions.py counts each IBKR execution once (repeat = no change; a correction's higher exec-id suffix supersedes), keeps a missing commission PENDING in the halt book at its planned worst case, resolves it from the commission report, then the next day's Flex, and books it exactly when resolve() is recorded (P2-4); a refused pending() trips STALE_INPUT and raises (R2-P3-6). Fills are written as velocity.fill.v1, a late commission as a new velocity.commission.v1 record; the fake broker fills partially, reports commissions later and corrects executions; 26 tests incl. the three 5.4 rows, through Risk in LIVE. Ticked: tasks 1-8, 10, 13 (STALE_INPUT trip/alert routed as tasks in S17-P03 and S18-P06). Open: task 9 (wiring into PAPER/LIVE waits for S17-P02's decision_delay_minutes; production keeps AwaitingExecutions, the seam test unchanged), task 11 (Rowan's operator-mark design first), task 12 (Juno's S12-P06 round-2 R2-P3-1..4: risk-engine and entry-rule fixes outside this diff, left for a small follow-up so this review stays on the money source). UNVERIFIED until S17 paper executions: the suffix format, Flex's ibExecID/ibCommission against the API's, a correction's commission."
+            }
           ]
         },
         {
@@ -12055,6 +12068,10 @@
             },
             {
               "t": "Routed from Juno's S13-P14 review, P3-2: test the no-double-sell guard on the fake broker. Before the crash a sale's intent is UNKNOWN or working; after the crash a FLATTEN of the account is ordered; the resumed close sells nothing more (LiveExposure lists the ledger's open intents as working exits; Risk._sellers skips the security)",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P06 review P3-1 (routed by S13-P10): the account-wide stale-data trip: when the daily data refresh fails or is late for the whole account (not one stock), trip STALE_INPUT (velocity.risk.halts, ARCHITECTURE 3.2's row), with a test; its alert is S18-P06's",
               "done": false
             }
           ],
@@ -21026,6 +21043,12 @@
         "by": "nova",
         "item": "S14-P09",
         "did": "Cloud cycle: Kai (Opus xhigh) built R5 leftovers, Juno (Opus xhigh) diff check PASS WITH FOLLOW-UPS; squashed to main; claim released."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S13-P10",
+        "did": "Built executions/commissions/Flex money source (velocity/engine/executions.py), fill.v1 + commission.v1 ledger records, fake partial fills and corrections; 26 new tests; tasks 1-8, 10, 13 ticked; 9, 11, 12 open."
       }
     ],
     "last_weekly": "2026-W50"

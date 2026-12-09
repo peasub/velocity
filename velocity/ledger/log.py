@@ -65,7 +65,9 @@ together with the anchor.
   decision's newest approval (a send-time CONFIRM that shrank or re-priced the REVIEW); that every SELL outside DEV
   and BACKTEST names its read (Park 9: an intent that names one is checked, above, but none is required yet).
 - **Never twice:** a ``decision_id`` already recorded, an ``order_intent`` with an ``intent_id`` already used, an
-  ``exec_id`` seen before, a leg used twice by one approval, more shares of a role than a decision's approvals
+  ``exec_id`` seen before, a ``fill`` that ``supersedes`` anything but the newest recorded row of its execution (or
+  whose id is not its ``exec_id_base`` and a suffix), a second ``commission`` of one ``exec_id`` or one for a fill
+  that has its commission (S13-P10), a leg used twice by one approval, more shares of a role than a decision's approvals
   allow, a second first stop, a stop replaced twice, a ``read_id`` recorded twice or named by two intents, or a second
   ``outcome`` (measured or censored) of a decision at
   one horizon that does not name the current one in ``supersedes`` raises ``LedgerRefused`` before anything is written.
@@ -121,6 +123,9 @@ REQUIRED: dict[str, tuple[str, ...]] = {
                      "quantity", "mode"),
     "order_event": ("intent_id", "state", "known_at"),
     "fill": ("intent_id", "exec_id", "quantity", "price", "commission", "executed_at", "known_at"),
+    # velocity.commission.v1 (S13-P10; DATA_CONTRACTS §4): a commission that came after its fill was recorded without
+    # one (never booked as zero), once per exec_id
+    "commission": ("intent_id", "exec_id", "commission", "commission_currency", "source", "known_at"),
     "config_loaded": ("mode", "config_hash", "git_commit"),
     "config_changed": ("config_hash", "previous_config_hash", "changed_keys"),
     "outcome": OUTCOME_FIELDS,  # velocity.outcome.v1 (S11-P07, DE-3)
@@ -419,6 +424,15 @@ def _holds(lock: Any) -> bool:
     return (at_path.st_dev, at_path.st_ino) == (held.st_dev, held.st_ino)
 
 
+def _suffix_of(exec_id: Any, base: str) -> int:
+    """The correction suffix of ``exec_id`` under ``base`` (``<base>.<digits>``), or -1 when it is not one of its rows
+    (``velocity.broker.types.exec_id_parts``; S13-P10)."""
+    if type(exec_id) is not str or not exec_id.startswith(base + "."):
+        return -1
+    tail = exec_id[len(base) + 1:]
+    return int(tail) if tail.isascii() and tail.isdigit() else -1
+
+
 def _one_time_id(kind: str, field: str, value: Any) -> None:
     if type(value) is not str or not value:
         raise LedgerRefused(f"{kind} {field} must be a non-empty string")
@@ -576,6 +590,9 @@ class AppendLog:
         self._read_by: dict[str, str] = {}  # read_id -> the intent that names it: one read backs one send
         self._newest_read: dict[Any, str] = {}  # con_id -> the read_id of its newest open_orders_read
         self._execs: set[str] = set()
+        self._fills: dict[str, dict[str, Any]] = {}  # exec_id -> its fill (S13-P10)
+        self._newest_row: dict[str, str] = {}  # exec_id_base -> the exec_id of its newest recorded row (S13-P10)
+        self._commissioned: set[str] = set()  # exec_ids with a later commission record (S13-P10)
         self._outcomes: dict[tuple[str, int], Mapping[str, Any]] = {}  # (decision_id, horizon) -> its current outcome
         self._measured: set[tuple[str, int]] = set()  # (decision_id, horizon) with a MEASURED outcome in its chain
         self._configs: dict[str, list[Mapping[str, Any]]] = {}  # config_hash -> its config_loaded records (DE3-5)
@@ -622,8 +639,15 @@ class AppendLog:
                 self._touched[rec["intent_id"]] = seq
         elif kind == "fill":
             self._execs.add(rec["exec_id"])
+            self._fills[rec["exec_id"]] = rec
+            base = rec.get("exec_id_base")
+            if type(base) is str and _suffix_of(rec["exec_id"], base) > _suffix_of(self._newest_row.get(base), base):
+                self._newest_row[base] = rec["exec_id"]
             if type(rec.get("intent_id")) is str:
                 self._touched[rec["intent_id"]] = seq
+        elif kind == "commission":
+            if type(rec.get("exec_id")) is str:
+                self._commissioned.add(rec["exec_id"])
         elif kind == READ_KIND:
             if type(rec.get("read_id")) is str:
                 self._reads[rec["read_id"]] = rec
@@ -764,6 +788,47 @@ class AppendLog:
                 raise LedgerRefused(f"fill for unknown intent {plain['intent_id']} (review F8)")
             if plain["exec_id"] in self._execs:
                 raise LedgerRefused(f"exec_id {plain['exec_id']} is already recorded")
+            self._check_row(plain)
+        if kind == "commission":
+            self._check_commission(plain)
+
+    def _check_row(self, plain: Mapping[str, Any]) -> None:
+        """A fill that names its execution's base (``velocity.fill.v1``, S13-P10): its id is that base, a period and
+        a suffix; ``supersedes``, when it names a row, names the newest recorded row of the same execution and intent,
+        with a lower suffix, so a correction is one chain and never counted twice (DATA_CONTRACTS §4)."""
+        base, supersedes = plain.get("exec_id_base"), plain.get("supersedes")
+        if base is None:
+            if supersedes is not None:
+                raise LedgerRefused("a fill that supersedes a row names its exec_id_base")
+            return
+        if type(base) is not str or not base or _suffix_of(plain["exec_id"], base) < 0:
+            raise LedgerRefused(f"fill {plain['exec_id']}: its id is not its exec_id_base {base!r}, a period and "
+                                "digits")
+        if supersedes is None:
+            return
+        earlier = self._fills.get(supersedes) if type(supersedes) is str else None
+        if earlier is None or earlier.get("exec_id_base") != base or earlier.get("intent_id") != plain["intent_id"]:
+            raise LedgerRefused(f"fill {plain['exec_id']} supersedes {supersedes!r}, which is no recorded row of its "
+                                "execution and intent")
+        if self._newest_row.get(base) != supersedes or _suffix_of(supersedes, base) >= _suffix_of(plain["exec_id"],
+                                                                                                base):
+            raise LedgerRefused(f"fill {plain['exec_id']} supersedes {supersedes}, which is not the newest recorded "
+                                "row of its execution with a lower suffix")
+
+    def _check_commission(self, plain: Mapping[str, Any]) -> None:
+        """A later commission (``velocity.commission.v1``, S13-P10) names a recorded fill of its intent that has none,
+        once."""
+        _one_time_id("commission", "exec_id", plain["exec_id"])
+        fill = self._fills.get(plain["exec_id"])
+        if fill is None or fill.get("intent_id") != plain["intent_id"]:
+            raise LedgerRefused(f"commission for {plain['exec_id']}, which is no recorded fill of intent "
+                                f"{plain['intent_id']}")
+        if fill.get("commission") is not None or plain["exec_id"] in self._commissioned:
+            raise LedgerRefused(f"the commission of {plain['exec_id']} is already recorded")
+        if plain["commission"] is None or plain["commission_currency"] is None:
+            raise LedgerRefused("a commission record carries the commission and its currency")
+        if plain["source"] not in ("API", "FLEX"):
+            raise LedgerRefused("a commission's source is API or FLEX")
 
     def _check_outcome(self, record: Mapping[str, Any], plain: Mapping[str, Any], written_at: dt.datetime) -> None:
         """An outcome needs its recorded decision (review note 13), holds together with it

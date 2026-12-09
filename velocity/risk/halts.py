@@ -21,10 +21,12 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
 - **The money source is named per mode** (``HaltMoney``; every ``risk_review`` record names it): DEV and BACKTEST
   take the cash from the ``SimExecutor``'s fills and costs (``SimMoney``: risk's own exposure is the simulated
   portfolio, which ``Portfolio.apply`` charges every commission and fee from ``velocity.engine.costs``). PAPER,
-  LIVE_READ_ONLY and LIVE take it from IBKR's executions and commission reports, a reader S13-P10 builds to this
-  interface. Until it exists, those modes get ``AwaitingExecutions``, whose cash is unknown, so every close is a
-  daily halt that cannot be measured: entries **fail closed** there until S13-P10 (the account snapshot's cash is
-  not used: it does not say whether a commission is still to come).
+  LIVE_READ_ONLY and LIVE take it from IBKR's executions and commission reports: S13-P10's reader
+  (``velocity.engine.executions.ExecutionMoney``), built to this interface. Until the wiring takes it (once S17-P02's
+  decision delay puts each CLOSE event after the data refresh: Juno's S12-P05 round 2, R2-P3-5), those modes get
+  ``AwaitingExecutions``, whose cash is unknown, so every close is a daily halt that cannot be measured: entries
+  **fail closed** there (the account snapshot's cash is not used: it does not say whether a commission is still to
+  come).
 - **Pending results** (V1 lesson 2; Finch's S5 design note and Juno's S12-P08 round 2): an execution whose commission
   and fees are not known yet (no commission report), or an accounting error, is registered with ``pending``: on the
   equity basis that unbooked cost is the only unknown part (Juno's S12-P05 review P2-4). Its halt starts on the
@@ -150,10 +152,12 @@ class SimMoney:
 
 
 class AwaitingExecutions:
-    """PAPER, LIVE_READ_ONLY and LIVE until S13-P10: IBKR's executions and commission reports are their money source,
-    and that reader is not built, so the cash is unknown and every close is a daily halt (fail closed)."""
+    """PAPER, LIVE_READ_ONLY and LIVE until their wiring takes S13-P10's reader (``velocity.engine.executions.
+    ExecutionMoney``): it is built, and wired only once S17-P02's ``decision_delay_minutes`` puts each CLOSE event
+    after the data refresh (Juno's S12-P05 round 2, R2-P3-5). Until then the cash is unknown and every close is a
+    daily halt (fail closed)."""
 
-    source = "IBKR executions and commission reports (S13-P10): not built, so unknown and fail closed"
+    source = "IBKR executions and commission reports (S13-P10): not wired yet, so unknown and fail closed"
     modes = CONNECTED_MODES
 
     def cash(self, session: dt.date, exposure: Exposure) -> Decimal | None:
@@ -162,7 +166,7 @@ class AwaitingExecutions:
 
 def money_for(mode: str) -> HaltMoney:
     """The mode's money source when the wiring names none: the simulator's in DEV and BACKTEST, else the fail-closed
-    stand-in until S13-P10's reader exists."""
+    stand-in until the wiring takes S13-P10's reader (``AwaitingExecutions``)."""
     return SimMoney() if mode in SIM_MODES else AwaitingExecutions()
 
 
@@ -241,7 +245,8 @@ TABLE: Mapping[Trigger, Row] = MappingProxyType({
                                  released_by="reconciliation"),
     Trigger.STALE_INPUT: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.RESOLVED, False,
                              "an account-wide stale input (not wired yet: S12-P06's stale bars and research are vetoes "
-                             "per entry), a broken ledger chain, a missing Telegram or Flex secret",
+                             "per entry), a broken ledger chain, a missing Telegram or Flex secret, a pending result "
+                             "the halt book refused (velocity.engine.executions, S13-P10, R2-P3-6)",
                              "ARCHITECTURE §3.2; ADR-002 rule 7"),
     Trigger.KNOWN_QTY_DIFF: Row(Policy.REDUCE, NAME, Ends.RESOLVED, False, "reconciliation (S14)",
                                 "RK-2, EX-2: a duplicate or over-fill Velocity's own executions explain"),
@@ -882,6 +887,14 @@ class HaltBook:
         """Results registered and not yet resolved."""
         done = {r.key for r in self._book.resolutions}
         return tuple(p for p in self._book.pending if p.key not in done)
+
+    def results(self) -> dict[str, Decimal | None]:
+        """Every registered result, from a fresh read of the store: its real result once resolved, None while it is
+        pending. The connected money source (``velocity.engine.executions``, S13-P10) books a commission exactly when
+        its result's resolution is in the book, never earlier or later (Juno's S12-P05 review P2-4), by reading this."""
+        self._refresh()
+        real = {r.key: r.real for r in self._book.resolutions}
+        return {p.key: real.get(p.key) for p in self._book.pending}
 
     def overdue(self, now: dt.datetime) -> tuple[Pending, ...]:
         """Pending results past their deadline at ``now``: each alerts the operator as urgent."""

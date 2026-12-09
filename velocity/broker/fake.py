@@ -20,7 +20,14 @@ weekly logout, or the Gateway shut) and `log_in` (a new session) move it; the wr
 ``CONNECTED`` and the reader reads only while it is readable, so after `restore_link` or `log_in` sends wait for a
 fresh read (``account.link.fresh_read(reader.open_orders, now)``). Resting orders stay at IBKR through all of it.
 
-S13 extends it further with fills, OCA groups and execution corrections.
+**Fills** (S13-P10; ARCHITECTURE §5.4): ``FakeAccount.fill`` fills part or all of a working order at a price (a stop
+that the price gaps through fills at the gap's price, never at its stop), moving the position and the cash; a partial
+fill leaves the rest working. The execution joins today's with its commission when the report came with it, or with
+none until ``report_commission`` (never booked as zero). ``correct`` publishes a correction: a new execution id that
+differs only in its final suffix, the original kept beside it (whether IBKR's API still lists the original is
+UNVERIFIED, so the fake keeps the harder case). Each id is ``<perm id>.<n>.01.<suffix>``, IBKR's shape (S13-P10).
+
+S13 extends it further with OCA groups.
 """
 
 from __future__ import annotations
@@ -59,6 +66,7 @@ from velocity.broker.types import (
     Rejected,
     Side,
     Unknown,
+    exec_id_parts,
     lookup_id,
     utc,
 )
@@ -82,7 +90,8 @@ class FakeOrder:
     quantity: int
     stop: Decimal | None
     limit: Decimal | None
-    status: str = "Submitted"  # IBKR status text: Submitted, Cancelled
+    status: str = "Submitted"  # IBKR status text: Submitted, Cancelled, Filled
+    filled: int = 0  # shares filled so far (S13-P10)
 
     @property
     def ref(self) -> BrokerRef:
@@ -115,6 +124,8 @@ class FakeAccount:
     market_rules: dict[int, tuple[PriceIncrement, ...]] = field(default_factory=dict)
     _last_order_id: dict[int, int] = field(default_factory=dict)
     _next_perm: int = 1000
+    _next_exec: int = 0
+    _paid: dict[str, Decimal] = field(default_factory=dict)  # execution base -> the USD commission its cash paid
 
     # -- the Gateway's link (S13-P05) ---------------------------------------------------------------------------
     def lose_link(self, at: dt.datetime) -> None:
@@ -151,6 +162,97 @@ class FakeAccount:
     def working(self, con_id: int | None = None) -> list[FakeOrder]:
         return [o for o in self.orders.values()
                 if o.status in OPEN_STATUSES and (con_id is None or o.con_id == con_id)]
+
+    # -- fills, commission reports and corrections (S13-P10) -----------------------------------------------------
+    def fill(self, perm_id: int, quantity: int, price: Decimal, at: dt.datetime, *,
+             commission: Decimal | None = None) -> Execution:
+        """IBKR fills ``quantity`` shares of the working order ``perm_id`` at ``price`` (the real price: a stop the
+        open gaps through fills at the gap's price). The rest keeps working; the last share ends it ``Filled``. The
+        position and the cash move with it, the commission too once known (``commission`` here when the report came
+        with the execution, else ``report_commission`` later)."""
+        order = self.orders[perm_id]
+        if order.status not in OPEN_STATUSES:
+            raise ValueError(f"order {perm_id} is not working ({order.status}): IBKR fills only a working order")
+        if not 0 < quantity <= order.quantity - order.filled:
+            raise ValueError(f"order {perm_id} has {order.quantity - order.filled} shares left to fill")
+        self._filled(order, order.filled + quantity)
+        self._move(order, quantity, price)
+        self._next_exec += 1
+        when = utc(at, "at")
+        execution = Execution(f"{perm_id:08x}.{self._next_exec:08x}.01.01", order.order_ref, order.ref, order.con_id,
+                              "BOT" if order.side is Side.BUY else "SLD", quantity, price, "USD", when, when, "API")
+        self.executions.append(execution)
+        return execution if commission is None else self.report_commission(execution.exec_id, commission, when)
+
+    def report_commission(self, exec_id: str, commission: Decimal, at: dt.datetime, *,
+                          currency: str = "USD") -> Execution:
+        """IBKR's commission report for ``exec_id`` arrives: today's executions show it from now on (ib_async keeps it
+        on the fill). The cash pays the execution's newest row's USD commission, in place of an earlier row's (the
+        fake's choice, as Velocity books it; how IBKR charges a correction is UNVERIFIED until S17); a superseded
+        row's report changes no cash."""
+        index = next(i for i, e in enumerate(self.executions) if e.exec_id == exec_id)
+        old = self.executions[index]
+        if old.commission is not None:
+            raise ValueError(f"execution {exec_id} already has its commission report")
+        self.executions[index] = replace(old, commission=commission, commission_currency=currency,
+                                         known_at=utc(at, "at"))
+        base, suffix = exec_id_parts(exec_id)
+        newest = max(n for b, n in (exec_id_parts(e.exec_id) for e in self.executions) if b == base)
+        if currency == "USD" and suffix == newest:
+            charged = commission - self._paid.get(base, Decimal(0))
+            self._paid[base] = commission
+            self.cash -= charged
+            self.settled_cash -= charged
+        return self.executions[index]
+
+    def correct(self, exec_id: str, at: dt.datetime, *, quantity: int | None = None, price: Decimal | None = None,
+                commission: Decimal | None = None) -> Execution:
+        """IBKR corrects the newest row of ``exec_id``'s execution: a new row whose id differs only in its final
+        suffix (+1), with the corrected quantity or price; the position, the order's filled shares and status, and the
+        cash move by the difference. The commission comes with it or later (``report_commission``); the earlier row's
+        stays paid until then."""
+        base = exec_id_parts(exec_id)[0]
+        old = max((e for e in self.executions if exec_id_parts(e.exec_id)[0] == base),
+                  key=lambda e: exec_id_parts(e.exec_id)[1])
+        new_qty = old.quantity if quantity is None else quantity
+        new_price = old.price if price is None else price
+        order = next(o for o in self.orders.values() if o.perm_id == old.broker_ref.perm_id)
+        filled = order.filled - old.quantity + new_qty
+        if not 0 <= filled <= order.quantity:
+            raise ValueError("a correction cannot fill more than the order's quantity")
+        self._filled(order, filled)
+        self._move(order, -old.quantity, old.price)
+        self._move(order, new_qty, new_price)
+        suffix = exec_id_parts(old.exec_id)[1] + 1
+        when = utc(at, "at")
+        execution = replace(old, exec_id=f"{base}.{suffix:02d}", quantity=new_qty, price=new_price, known_at=when,
+                            commission=None, commission_currency=None)
+        self.executions.append(execution)
+        return execution if commission is None else self.report_commission(execution.exec_id, commission, when)
+
+    def _filled(self, order: FakeOrder, filled: int) -> None:
+        """The order's filled shares, and its status from them: ``Filled`` at its quantity, else still working."""
+        status = "Filled" if filled == order.quantity else ("Submitted" if order.status == "Filled" else order.status)
+        self.orders[order.perm_id] = replace(order, filled=filled, status=status)
+
+    def _move(self, order: FakeOrder, quantity: int, price: Decimal) -> None:
+        """The position and the cash after ``quantity`` shares of ``order`` at ``price`` (negative: undone). A buy
+        blends the position's average cost (an undone buy takes its shares back out of it)."""
+        symbol, held, cost = self.positions.get(order.con_id, (self._symbol(order.con_id), 0, Decimal(0)))
+        signed = quantity if order.side is Side.BUY else -quantity
+        now_held = held + signed
+        if order.side is Side.BUY:
+            cost = (Decimal(held) * cost + Decimal(quantity) * price) / Decimal(now_held) if now_held > 0 else \
+                Decimal(0)
+        self.positions[order.con_id] = (symbol, now_held, cost)
+        flow = Decimal(signed) * price
+        self.cash -= flow
+        if order.side is Side.BUY:
+            self.settled_cash -= flow  # a sale's proceeds settle later (ADR-007 rule 2)
+
+    def _symbol(self, con_id: int) -> str:
+        found = self.contracts.get(con_id)
+        return found.symbol if found is not None else f"C{con_id}"
 
     def _accept(self, intent: OrderIntent) -> FakeOrder | str:
         if intent.order_id <= self._last_order_id.get(intent.client_id, 0):
@@ -264,8 +366,8 @@ class FakeReader:
 
     ``session_start`` is today's regular-session open; ``executions(since)`` before it raises `OutsideApiWindow`, as
     the IBKR reader does. Without the link (``link_up=False``, or a link state that is not readable) every read
-    raises `ConnectionError`: a read never answers from a stale copy. Order types read as IBKR writes them (``MKT`` for a market-on-open), as `IbkrReader`
-    does. The fake has no fills yet, so ``filled`` is 0 (S13-P10 adds fills)."""
+    raises `ConnectionError`: a read never answers from a stale copy. Order types read as IBKR writes them (``MKT`` for
+    a market-on-open), as `IbkrReader` does. ``filled`` and ``remaining`` follow `FakeAccount.fill` (S13-P10)."""
 
     book: FakeAccount
     now: Callable[[], dt.datetime] = lambda: _EPOCH
@@ -287,8 +389,9 @@ class FakeReader:
 
     def _orders(self, open_: bool) -> list[BrokerOrder]:
         at = self._up()
-        return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, IBKR_ORDER_TYPES[o.order_type], o.quantity, 0,
-                            o.quantity if o.status in OPEN_STATUSES else 0, o.status, at, o.limit, o.stop)
+        return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, IBKR_ORDER_TYPES[o.order_type], o.quantity,
+                            o.filled, o.quantity - o.filled if o.status in OPEN_STATUSES else 0, o.status, at, o.limit,
+                            o.stop)
                 for o in self.book.orders.values() if (o.status in OPEN_STATUSES) is open_]
 
     def open_orders(self) -> list[BrokerOrder]:

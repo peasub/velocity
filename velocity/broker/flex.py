@@ -1,5 +1,6 @@
 """Execution history for the days before today, from IBKR's Flex Web Service (S13-P04; ARCHITECTURE §4.2, EX-2;
-ADR-016 rule 6, ADR-002 rule 7). Read by `velocity.reconcile` (S14); S13-P10 builds the counting on top.
+ADR-016 rule 6, ADR-002 rule 7). Read by `velocity.reconcile` (S14) and by the halts' money source, which resolves an
+earlier day's pending commission from it (`velocity.engine.executions`, S13-P10).
 
 - ``ExecutionHistory.executions(start, end)`` fetches the account's Flex statement and returns its stock executions
   on those trade dates as the same `Execution` records the API reader gives (``source="FLEX"``). It never answers
@@ -17,7 +18,8 @@ ADR-016 rule 6, ADR-002 rule 7). Read by `velocity.reconcile` (S14); S13-P10 bui
   ``interactivebrokers.com`` are fetched.
 - Untrusted XML: a document with a DOCTYPE or an entity declaration is refused before parsing.
 
-IBKR facts used, all UNVERIFIED until S13-P10 checks them against IBKR's Flex guide and a real paper statement:
+IBKR facts used, all UNVERIFIED until checked against IBKR's Flex guide and a real paper statement (S17; S13-P10, a
+cloud session, had neither):
 the two-step SendRequest / GetStatement protocol (version 3) and its ``Status``, ``ReferenceCode`` and ``ErrorCode``
 elements; the ``Trade`` attributes read below; Flex times in New York time in the default ``yyyyMMdd;HHmmss``
 format; ``ibCommission`` negative for a cost; sells with a negative ``quantity``; ``levelOfDetail="EXECUTION"`` for
@@ -43,9 +45,9 @@ from velocity.reporting.redact import redact
 FLEX_TOKEN = "velocity-flex-token"  # the Keychain service (ADR-002 rule 7; velocity.config.loader.SAFETY_SECRETS)
 SEND_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/SendRequest"
 FLEX_VERSION = "3"
-FLEX_ZONE = ZoneInfo("America/New_York")  # UNVERIFIED: Flex's default time zone (S13-P10)
+FLEX_ZONE = ZoneInfo("America/New_York")  # UNVERIFIED: Flex's default time zone (S17's paper statement)
 SIDES = {"BUY": "BOT", "SELL": "SLD"}  # as the API's Execution.side, so both sources read alike
-# Flex asset categories that are not stocks (UNVERIFIED names until S13-P10 reads IBKR's Flex guide): never Velocity's
+# Flex asset categories that are not stocks (UNVERIFIED names until IBKR's Flex guide is read, S17): never Velocity's
 # trades (equities only, SC-1, SC-6), so their rows are counted, never read as stock and never a block.
 NON_STOCK = frozenset({"CASH", "OPT", "FUT", "FOP", "WAR", "IOPT", "BOND", "BILL", "CFD", "FUND", "CMDTY"})
 
@@ -79,7 +81,7 @@ def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
     a = row.attrib
     side = SIDES.get(a.get("buySell", ""))
     if side is None:
-        raise BrokerDataError(f"buySell {a.get('buySell')!r} (a cancellation or correction row: S13-P10)")
+        raise BrokerDataError(f"buySell {a.get('buySell')!r} (a cancellation or correction row: UNVERIFIED, S17)")
     if a.get("assetCategory") != "STK":
         raise BrokerDataError(f"assetCategory {a.get('assetCategory')!r}: not a stock, nor a known other category")
     quantity = abs(whole_shares(a.get("quantity"), "quantity"))  # Flex writes a sale as a negative quantity

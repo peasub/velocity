@@ -374,9 +374,11 @@ class BrokerOrder:
 @dataclass(frozen=True)
 class Execution:
     """One execution (DATA_CONTRACTS §4, ``velocity.fill.v1``'s source fields). ``currency`` is the trade's (the
-    contract's); ``commission`` is None until IBKR's commission report arrives, never booked as zero (S13-P10), and
-    then comes with its own ``commission_currency``, which on a CAD-base account may differ from the trade's
-    (UNVERIFIED until S17 paper executions). ``source`` is ``API`` (today) or ``FLEX``."""
+    contract's); ``commission`` is None until IBKR's commission report arrives, never booked as zero (S13-P10,
+    `velocity.engine.executions`), and then comes with its own ``commission_currency``, which on a CAD-base account
+    may differ from the trade's (UNVERIFIED until S17 paper executions). ``commission`` is a cost when positive, as
+    IBKR's commission report gives it (Flex's negative ``ibCommission`` is turned round, `velocity.broker.flex`).
+    ``source`` is ``API`` (today) or ``FLEX``."""
 
     exec_id: str
     order_ref: str
@@ -409,6 +411,29 @@ class Execution:
             raise ValueError("source must be API or FLEX")
         object.__setattr__(self, "executed_at", utc(self.executed_at, "executed_at"))
         object.__setattr__(self, "known_at", utc(self.known_at, "known_at"))
+
+
+EXEC_ID = re.compile(r"(?P<base>\S+)\.(?P<suffix>[0-9]+)")  # IBKR's ``ExecId``: a correction changes the final digits
+
+
+def exec_id_parts(exec_id: object) -> tuple[str, int]:
+    """IBKR's execution id as its base and its correction suffix (S13-P10; DATA_CONTRACTS §4, ``velocity.fill.v1``).
+    IBKR changes only the digits after the final period when it corrects an execution (research 10 §2.6, [T-EXECOBJ]):
+    ``0000e0d5.6576b9d3.01.02`` corrects ``0000e0d5.6576b9d3.01.01``, and the higher suffix is the newer row. The exact
+    format is UNVERIFIED until S17's paper executions, so an id without a final period and digits raises
+    `BrokerDataError`, never taken whole: a correction of it could not be told from a new execution (fail closed)."""
+    found = EXEC_ID.fullmatch(exec_id) if isinstance(exec_id, str) else None
+    if found is None:
+        raise BrokerDataError(f"execution id {exec_id!r} has no correction suffix (<base>.<digits>): it cannot be "
+                              "counted once (S13-P10)")
+    return found["base"], int(found["suffix"])
+
+
+def exec_base(exec_id: str) -> str:
+    """``exec_id``'s base (`exec_id_parts`), or the id itself when it has no suffix: for counts where a second row of
+    one execution is the safe side (an exposure's sales), never for the halts' money, which refuses such an id."""
+    found = EXEC_ID.fullmatch(exec_id)
+    return found["base"] if found else exec_id
 
 
 DELAYED_SOURCE = "IBKR:DELAYED"  # the one price source a reader gives (D5, D6: free delayed data only)
