@@ -1,5 +1,5 @@
 {
- "module_count": 104,
+ "module_count": 105,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -1538,7 +1538,8 @@
     "tests/velocity/test_research_requests.py",
     "tests/velocity/test_research_s06_p02.py",
     "tests/velocity/test_s05_p11.py",
-    "tests/velocity/test_s05_p12.py"
+    "tests/velocity/test_s05_p12.py",
+    "tests/velocity/test_ticker_repository.py"
    ]
   },
   "velocity.research.archive": {
@@ -1738,6 +1739,14 @@
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_research_requests.py"
+   ]
+  },
+  "velocity.research.ticker_repository": {
+   "file": "velocity/research/ticker_repository.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_ticker_repository.py"
    ]
   },
   "velocity.risk": {
