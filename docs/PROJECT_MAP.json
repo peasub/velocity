@@ -1854,6 +1854,7 @@
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },

@@ -17,8 +17,8 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
 - **a close already recorded** (S13-P14): in PAPER, LIVE_READ_ONLY and LIVE, a close an earlier process recorded in the
   mode's ledger is resumed, never decided again: the Orchestrator is not asked and nothing recorded is recorded,
   reviewed or sent again; its cancels, ``observe_close``, the kill switch's sales not yet recorded and the executor's
-  ratchet run, and an alert names the approvals not sent and the decisions not reviewed, which wait (``_resume``;
-  ``velocity.engine.resume``).
+  ratchet run, and an alert names the approvals not sent and the decisions not reviewed, and what happens next to
+  each (``_resume``; ``velocity.engine.resume``).
 
 The clock is ``SimClock`` or ``RealClock``: on both, now is the current event's time, so every view reads what was
 known at the decision event (Juno's S11-P01 review, F11). The journal's lines are the ledger's records in its stored
@@ -782,30 +782,48 @@ def _cancel_halted(risk: RiskEngine, executor: Executor, writer: DecisionWriter,
     Each cancel made gets its own line, a repeated one too; the executor's ``cancel`` says whether a request left, and
     sends none again while the order's cancel is pending (``Executor.cancel``; Juno's S13-P03 review, P3-5). Anything
     else risk names (a bare id, S12-P05's old contract) stops the run, but only after the cancels and their lines: a
-    bare text id is cancelled too, after every ``HaltCancel``, so no valid cancel waits on a malformed one (P3-2), and
-    a bare cancel that raises is held until the lines are written, then named in the ``SeamError`` (round 2,
-    R2-P3-2)."""
+    bare text id is cancelled too, after every ``HaltCancel``, so no valid cancel waits on a malformed one (P3-2).
+
+    A cancel that raises (an executor that breaks its contract, or S13-P08's map of a text id to its ``BrokerRef``)
+    never holds another up: each cancel, a ``HaltCancel``'s or a bare id's, is tried on its own, and the first failure
+    is kept until every other cancel has gone out and each cancel made has its line. Then the run stops with a
+    ``SeamError`` that names the order ids whose cancel raised, raised from that first failure (Juno's S13-P14 review,
+    P2-1; round 2 of S13-P03, R2-P3-2, for a bare id). A ``HaltCancel`` whose cancel raised gets no line: whether its
+    request left is unknown, and the error names it."""
     cancels = tuple(risk.cancels())  # type: ignore[attr-defined]
     odd = [cancel for cancel in cancels if type(cancel) is not HaltCancel]
-    made = [cancel for cancel in cancels if type(cancel) is HaltCancel and executor.cancel(cancel.order_id)]
-    for cancel in made:
-        log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
-                    ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
-    failed: Exception | None = None
+    made: list[HaltCancel] = []
+    raised: list[str] = []  # the order ids whose cancel raised, in the order tried
+    failed: Exception | None = None  # the first of those failures
+
+    def attempt(order_id: str) -> bool:
+        nonlocal failed
+        try:
+            return bool(executor.cancel(order_id))
+        except Exception as exc:  # the run stops below, after every other cancel and the lines (P2-1, R2-P3-2)
+            log.error("cancelling working order %s raised %s: %s; the other cancels go out first, then the run stops",
+                      order_id, type(exc).__name__, exc)
+            raised.append(order_id)
+            failed = failed or exc
+            return False
+
+    for cancel in cancels:
+        if type(cancel) is HaltCancel and attempt(cancel.order_id):
+            made.append(cancel)
+            log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
+                        ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
     for bare in odd:
         if type(bare) is str and bare.strip():
             log.warning("cancelling working order %s, named by the kill switch without its halts", bare)
-            try:
-                executor.cancel(bare)
-            except Exception as exc:  # the run stops below, after the valid cancels' lines (R2-P3-2)
-                failed = failed or exc
+            attempt(bare)
     lines = [writer.cancel(cancel, created_at=at) for cancel in made]
-    if odd:
-        raised = f"; cancelling a text id raised {type(failed).__name__}" if failed is not None else ""
-        raise SeamError(f"the kill switch named a {type(odd[0]).__name__} to cancel, not a HaltCancel: every cancel "
-                        "names its order, its halts and their policies (S13-P03). Every HaltCancel, then every text id "
-                        f"it named, went out first, and each HaltCancel's line was written{raised}; the run stops "
-                        "here") from failed
+    if odd or raised:
+        why = [f"the kill switch named a {type(odd[0]).__name__} to cancel, not a HaltCancel: every cancel names its "
+               "order, its halts and their policies (S13-P03)"] if odd else []
+        if raised:
+            why.append(f"cancelling {', '.join(raised)} raised {type(failed).__name__}")
+        raise SeamError(f"{'; '.join(why)}. Every other cancel went out first, and each cancel made has its "
+                        "halt_cancel line; the run stops here") from failed
     return lines
 
 
@@ -827,7 +845,8 @@ def _writer(stamp: RunStamp, risk: RiskEngine, ledger: DecisionLedger | None) ->
 def _recorded_sessions(ledger: DecisionLedger | None) -> frozenset[str]:
     """The sessions (ISO text, as ``as_of`` is stored) whose decisions the mode's ledger already holds, read once
     before the first event (S13-P14): an earlier process recorded them, so a close among them is resumed, never
-    decided again. Empty in DEV and BACKTEST (no ledger). A ledger that cannot be read stops the run before anything is decided."""
+    decided again. Empty in DEV and BACKTEST (no ledger). A ledger that cannot be read stops the run before anything
+    is decided."""
     if ledger is None:
         return frozenset()
     if not callable(getattr(ledger, "records", None)):
@@ -841,10 +860,12 @@ def _resume(ledger: DecisionLedger, alerts: object | None, event: Event) -> Reco
     the ledger holds of it (``resume.recorded_close``), and the operator's alert when anything of it waits: approvals
     no intent names and decisions never reviewed. They are not sent: an earlier process's approval cannot be, since
     only risk issues one in its own process, until S17-P03 sends it through risk's send-time confirm (S13-P07) after
-    S14-P07's startup reconciliation. The loop then runs the close without the Orchestrator and without any decision
-    already recorded: the kill switch's cancels, ``observe_close``, the sales the halts ask for that the ledger does not
-    hold yet, and the executor's ratchet (a stop only rises, from the session's close, so a second ratchet changes
-    nothing the first made). The alert is telemetry: it never stops the run."""
+    S14-P07's startup reconciliation. The alert says what happens next to each (``RecordedClose.alert_text``; Juno's
+    S13-P14 review, P2-2): a FLATTEN's sale is proposed again at the next close, a REDUCE's approved sale is not (risk
+    counts it as sold), and the Orchestrator decides again. The loop then runs the close without the Orchestrator and
+    without any decision already recorded: the kill switch's cancels, ``observe_close``, the sales the halts ask for
+    that the ledger does not hold yet, and the executor's ratchet (a stop only rises, from the session's close, so a
+    second ratchet changes nothing the first made). The alert is telemetry: it never stops the run."""
     found = recorded_close(ledger.records(), event.session)
     if found is None:
         raise SeamError(f"the ledger no longer shows the close of {event.session}, which it held at the start")
@@ -929,7 +950,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     the run starts (an earlier process recorded them and died inside the close; ``RealClock`` lets a CLOSE run until
     the next session's open) is resumed, not decided again: the Orchestrator is not asked, and only the kill switch's
     sales the ledger does not hold yet (a FLATTEN ordered since the crash) are recorded, reviewed and submitted, beside
-    the cancels, ``observe_close`` and the executor's ratchet; the operator is alerted about what waits (``_resume``).
+    the cancels, ``observe_close`` and the executor's ratchet; the operator is told what happens next to each approval
+    not sent and each decision not reviewed (``_resume``).
     Nothing recorded is recorded, reviewed or submitted twice. A second event of a close this run already met is
     decided as usual, so the writer refuses it; a decision id recorded at an earlier close and proposed again stops
     the run at the ledger."""

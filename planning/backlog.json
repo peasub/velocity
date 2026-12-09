@@ -11125,7 +11125,7 @@
         {
           "id": "S13-P14",
           "title": "Follow-ups from the S13-P03 review: resume a close, executor cancel contract, text order ids",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -11153,11 +11153,11 @@
             },
             {
               "t": "Juno round 1, P2-1 (must fix): in runner._cancel_halted, cancel each HaltCancel in its own try, write the lines for the cancels made, then raise SeamError naming the order ids whose cancel raised (from the first failure); test: [E-1 raises, E-2 valid] -> E-2 cancelled and its line written, SeamError names E-1",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 1, P2-2 (must fix): the resume alert says what happens next to each unsent approval (a FLATTEN sale sells again at the next close; a REDUCE sale is NOT sold again automatically, sell by hand or wait for reconciliation; an Orchestrator order is not sent, the next close decides again); test the text with a REDUCE",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -11191,8 +11191,16 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS: Juno's round 1 must-fixes P2-1 (one failed HaltCancel stops the rest) and P2-2 (the resume alert's wording for an unsent REDUCE sale) need a build. Kai, local, Opus xhigh; then Juno's round 2."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno round 1 must-fixes done, for her round 2. P2-1: runner._cancel_halted tries each cancel on its own; when one raises, every other cancel still goes out and each cancel made gets its halt_cancel line, then the run stops with SeamError naming the order ids whose cancel raised, from the first failure (test: E-1 and E-3 raise, E-2 cancelled and its line written). P2-2: the resume alert says what happens next to each order, read from the decision's reason codes: an approved REDUCE sale is NOT sold again by Velocity (sell the excess by hand or wait for reconciliation, S14), listed first with its security; a FLATTEN sale sells again at the next close while it stands; an Orchestrator order is not sent and the next close decides again; a kill-switch sale never reviewed is proposed again at the next close (end-to-end test: an unsent REDUCE, nothing sold at T, T+1, T+2). DATA_CONTRACTS §3 updated. 14 of 14 mutants killed. Suites: tests 4705, resources 293 (298 from the root: the extra 5 are reference_only/fill_simulator, which explains P3-4's count). P3-4's long line fixed. P3-1 (no alert when a close is cut short) not taken: Atlas, please route it."
             }
-          ]
+          ],
+          "review_since": "2026-12-09"
         }
       ],
       "notes": [
@@ -20710,6 +20718,12 @@
         "by": "nova",
         "item": "S18-P10",
         "did": "Juno round-2 mechanical fixes R2-1..R2-5, Sunday 12:00 start, account-id note; iMac bootout check clean; redeployed PASS; back to REVIEW for her diff check."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S13-P14",
+        "did": "Juno round 1 must-fixes P2-1 (each kill-switch cancel tried on its own; SeamError names the ids that raised) and P2-2 (the resume alert says what happens next per order; an unsent REDUCE is not sold again); 14 mutants killed; to REVIEW."
       }
     ],
     "last_weekly": "2026-W50"

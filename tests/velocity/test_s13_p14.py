@@ -7,6 +7,9 @@
 - P3-5, the executor's cancel contract: a cancel counts as made only when a request left, and none is sent again while
   the order's cancel is pending, so the loop writes one ``halt_cancel`` line per request.
 - Round 2, R2-P3-2: a bare id whose cancel raises never costs the valid cancels their lines.
+- Juno's S13-P14 review, round 1: P2-1, a HaltCancel whose cancel raises never holds back the later cancels or the
+  lines of those made; P2-2, the resume alert says what happens next to each unsent approval (a REDUCE's sale is not
+  sold again).
 
 Nothing connects to anything: the desks and the IBKR client are fakes, the account ids obvious fakes, and no order is
 placed.
@@ -31,7 +34,7 @@ from velocity.engine import clock as clock_module
 from velocity.engine.clock import Event, EventTooLate, Phase, RealClock
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.engine.journal import CANCEL_KIND
-from velocity.engine.resume import RecordedApproval, recorded_close
+from velocity.engine.resume import FLATTEN, REDUCE, SALE_POLICIES, RecordedApproval, recorded_close
 from velocity.engine.runner import SeamError, run
 from velocity.engine.view import MarketView
 from velocity.ledger import AppendLog
@@ -39,6 +42,7 @@ from velocity.ledger.log import LedgerRefused
 from velocity.orchestrator import DecisionContext, Proposal
 from velocity.orchestrator.types import WorkingOrder
 from velocity.reporting.alerts import Alerts
+from velocity.risk.engine import KILL_CODES
 from velocity.risk.halts import HaltCancel, Policy, Trigger
 
 S = SESSIONS
@@ -124,6 +128,8 @@ def test_a_restart_inside_a_recorded_close_records_nothing_twice_sends_nothing_a
     assert all(j.get("as_of") != T.isoformat() for j in journal)  # the resumed close adds no line
     (alert,) = [a for a in Alerts("PAPER", tmp_path / "alerts.jsonl").all() if a.alert_id == f"resume:{T}"]
     assert alert.urgent and sale in alert.text and "never sent" in alert.text and "next close" in alert.text
+    assert "1 FLATTEN sale approved but never sent: the FLATTEN sells again at the next close while it stands" \
+        in alert.text  # and it did, at T+1 (Juno's S13-P14 review, P2-2)
 
 
 def test_a_flatten_ordered_after_the_crash_sells_at_the_resumed_close_and_no_sale_is_recorded_twice(
@@ -235,9 +241,9 @@ def test_a_restart_after_the_closes_window_never_acts_on_it(monkeypatch: pytest.
         assert desk.closed == [] and desk.submitted == {}
 
 
-def stored_decision(decision_id: str, day: dt.date, legs: bool = True) -> dict[str, Any]:
+def stored_decision(decision_id: str, day: dt.date, legs: bool = True, codes: tuple[str, ...] = ()) -> dict[str, Any]:
     return {"kind": "decision", "decision_id": decision_id, "as_of": day.isoformat(), "security_id": SID,
-            "legs": [{"leg": "entry"}] if legs else []}
+            "legs": [{"leg": "entry"}] if legs else [], "reasons": [{"code": c, "text": "t"} for c in codes]}
 
 
 def stored_review(decision_id: str, verdict: str, approval_id: str | None = None,
@@ -279,13 +285,92 @@ def test_the_recorded_close_sorts_what_waits_and_what_the_executor_holds() -> No
     assert found.waiting and recorded_close(records, S[5]) is None
     assert found.alert_text() == (
         f"Velocity restarted inside the close of {T}, after 8 recorded decisions: none was decided, reviewed or sent "
-        "again, and the Orchestrator was not asked again. 2 approved orders never sent, waiting for the next close: "
-        "d2, d5. 1 order never reviewed by risk, waiting for the next close: d3. 2 approved orders with intents: "
-        "reconciliation settles them.")
+        "again, and the Orchestrator was not asked again. 2 Orchestrator orders approved but never sent, and not sent "
+        "later: the next close decides again: d2, d5. 1 Orchestrator order never reviewed by risk, so never sent: the "
+        "next close decides again: d3. 2 approved orders with intents: reconciliation settles them.")
     many = recorded_close([x for n in range(5) for x in (stored_decision(f"b{n}", T),)], T)
     assert many is not None and "b0, b1, b2 and 2 more." in many.alert_text()
     quiet = recorded_close([stored_decision("w", T, legs=False)], T)
     assert quiet is not None and not quiet.waiting
+
+
+def test_the_resume_alert_says_what_happens_next_to_each_kind_of_order() -> None:
+    """Juno's S13-P14 review, P2-2, known answers: whose decision it is comes from its reason codes (the kill
+    switch's ``KILL_REDUCE`` and ``KILL_FLATTEN``, ``Risk._sale_reason``; any other is the Orchestrator's). An
+    approved REDUCE sale never sent is not sold again (risk counts it as sold), so the operator is told to sell by
+    hand, first, whatever its place in the ledger; an approved FLATTEN sale sells again at the next close; an
+    approved Orchestrator order is never sent and the next close decides again; a kill-switch sale never reviewed
+    is proposed again at the next close; an Orchestrator order never reviewed is decided again. An approval an
+    intent names is reconciliation's, a REDUCE's too."""
+    assert set(SALE_POLICIES) == KILL_CODES  # the codes risk gives its sales
+    records = [
+        stored_decision("b1", T, codes=("ENTRY_OK",)), stored_review("b1", "APPROVED", "AB"),
+        stored_decision("kill/F1/T/SID", T, codes=("KILL_FLATTEN",)), stored_review("kill/F1/T/SID", "APPROVED", "AF",
+                                                                                    legs=("exit",)),
+        stored_decision("kill/F2/T/SID", T, codes=("KILL_FLATTEN",)),
+        stored_decision("b2", T),
+        stored_decision("kill/R2/T", T, codes=("KILL_REDUCE",)),
+        stored_decision("kill/R3/T", T, codes=("KILL_REDUCE",)), stored_review("kill/R3/T", "APPROVED", "AR3",
+                                                                               legs=("exit",)), intent_of("AR3"),
+        stored_decision("kill/R1/T", T, codes=("KILL_REDUCE",)), stored_review("kill/R1/T", "APPROVED", "AR",
+                                                                               legs=("exit",)),
+    ]
+    found = recorded_close(records, T)
+    assert found is not None
+    assert [(a.decision_id, a.policy) for a in found.unsent] == [("b1", None), ("kill/F1/T/SID", FLATTEN),
+                                                                 ("kill/R1/T", REDUCE)]
+    assert [(a.decision_id, a.policy) for a in found.intended] == [("kill/R3/T", REDUCE)]
+    assert found.unreviewed == ("kill/F2/T/SID", "b2", "kill/R2/T")
+    assert found.sales == {"kill/F1/T/SID", "kill/F2/T/SID", "kill/R2/T", "kill/R3/T", "kill/R1/T"}
+    assert found.alert_text() == (
+        f"Velocity restarted inside the close of {T}, after 7 recorded decisions: none was decided, reviewed or sent "
+        "again, and the Orchestrator was not asked again. 1 REDUCE sale approved but never sent, which Velocity will "
+        "not sell again by itself (risk counts a REDUCE as sold once reviewed): sell the excess by hand, or wait for "
+        f"the daily reconciliation (S14): {SID} (kill/R1/T). 1 FLATTEN sale approved but never sent: the FLATTEN "
+        "sells again at the next close while it stands: kill/F1/T/SID. 1 Orchestrator order approved but never sent, "
+        "and not sent later: the next close decides again: b1. 2 kill-switch sales never reviewed by risk, so never "
+        "sent: proposed again at the next close while their halts stand: kill/F2/T/SID, kill/R2/T. 1 Orchestrator "
+        "order never reviewed by risk, so never sent: the next close decides again: b2. 1 approved order with intents: "
+        "reconciliation settles them.")
+    odd = recorded_close([{**stored_decision("odd", T), "reasons": [{"code": ["KILL_REDUCE"]}, "KILL_REDUCE", None]}],
+                         T)  # a malformed reason is no kill code, and never stops the resume
+    assert odd is not None and odd.unreviewed == ("odd",) and odd.sales == frozenset()
+
+
+def test_an_unsent_reduce_sale_is_never_sold_again_and_the_alert_says_so(monkeypatch: pytest.MonkeyPatch,
+                                                                        tmp_path: Path) -> None:
+    """Juno's S13-P14 review, P2-2 (her probe 2): the operator's REDUCE of 3 SID is in force. At T's close the first
+    process records the sale, risk approves it, and the process dies before sending. The restart resumes T and runs
+    T+1 and T+2: nothing is submitted at any of them, since ``Risk._sold`` counts the REDUCE as sold once its review
+    is recorded. So the urgent alert must not say the sale waits for the next close: it says Velocity will not sell
+    it again by itself and names the security to sell by hand."""
+    t2 = S[4]
+    path = tmp_path / "paper.jsonl"
+    ledger = AppendLog.open(path, mode="PAPER")
+    real, r, _, wall = holding(monkeypatch, tmp_path, ledger)
+    opening(r.halts, S[1], "300000", PAPER_LIMITS)
+    halt = r.halts.kill(Policy.REDUCE, words="the operator: sell 3 SID", at=close(S[1]), security_id=SID, quantity=3)
+    with pytest.raises(Crash):
+        run(closes(wall, (T,)), real, MarketView(bars_at_close(), real), Seen(), Desk(dies=True), r, ledger=ledger,
+            **CODE)
+    sale = f"kill/{halt.halt_id}/{T}"
+    assert [(x["decision_id"], x["verdict"]) for x in ledger.records("risk_review")] == [(sale, "APPROVED")]
+    ledger.close()
+
+    ledger = AppendLog.open(path, mode="PAPER")
+    real, r, _, wall = holding(monkeypatch, tmp_path, ledger)
+    desk = Desk()
+    run(closes(wall, (T, T1, t2)), real, MarketView(bars_at_close(), real), Seen(), desk, r, ledger=ledger, **CODE)
+    assert desk.submitted == {T: [], T1: [], t2: []}  # the REDUCE is never sold again
+    assert not any(str(x["decision_id"]).startswith("kill/") for x in ledger.records("decision")
+                   if x["as_of"] != T.isoformat())
+    (alert,) = [a for a in Alerts("PAPER", tmp_path / "alerts.jsonl").all() if a.alert_id == f"resume:{T}"]
+    assert alert.urgent and alert.text == (
+        f"Velocity restarted inside the close of {T}, after 2 recorded decisions: none was decided, reviewed or sent "
+        "again, and the Orchestrator was not asked again. 1 REDUCE sale approved but never sent, which Velocity will "
+        "not sell again by itself (risk counts a REDUCE as sold once reviewed): sell the excess by hand, or wait for "
+        f"the daily reconciliation (S14): {SID} ({sale}).")
+    assert "waiting for the next close" not in alert.text and "sells again" not in alert.text
 
 
 # --------------------------------------------------------------------------- P3-5: the executor's cancel contract
@@ -399,3 +484,41 @@ def test_a_bare_cancel_that_raises_never_costs_the_valid_cancels_their_lines(mon
     assert isinstance(stopped.value.__cause__, ConnectionError)
     assert desk.cancelled == ["E-1"] and [x["order_id"] for x in ledger.records(CANCEL_KIND)] == ["E-1"]
     assert list(ledger.records("decision")) == [] and kill.reviews == 0
+
+
+# --------------------------------------------------------------------------- Juno's S13-P14 round 1, P2-1
+
+
+def test_a_halt_cancel_that_raises_never_holds_back_the_other_cancels_or_their_lines(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Juno's S13-P14 review, P2-1 (her probe 4): risk names E-1, E-2 and E-3 under a halt, each a HaltCancel.
+    Cancelling E-1 raises (S13-P08's map of a text id to its BrokerRef can), and so does E-3's. E-2 is still cancelled
+    and its line written; E-1 and E-3 get no line (whether a request left is unknown). Then the run stops with a
+    ``SeamError`` naming both, raised from the first failure, before anything is decided or reviewed."""
+    halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
+    entries = tuple(WorkingOrder(f"E-{n}", f"d{n}", BBB, "entry", Side.BUY, Kind.LIMIT, 1, None, None, None,
+                                 TimeInForce.GTC) for n in (1, 2, 3))
+    first = ConnectionError("the client broke")
+
+    class Breaks(RestingDesk):
+        def cancel(self, order_id: str) -> bool:
+            if order_id == "E-1":
+                raise first
+            if order_id == "E-3":
+                raise TimeoutError("no answer")
+            return super().cancel(order_id)
+
+    ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
+    desk = Breaks("PAPER", entries)
+    kill = Kill("PAPER", ledger, tuple(HaltCancel(f"E-{n}", f"d{n}", BBB, "entry", T, (halt,)) for n in (1, 2, 3)))
+    rules = Seen()
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close(T) + dt.timedelta(hours=1))
+    real = RealClock(CAL)
+    with pytest.raises(SeamError, match="cancelling E-1, E-3 raised ConnectionError") as stopped:
+        run([Event(close(T) + dt.timedelta(minutes=5), Phase.CLOSE, T)], real, MarketView(bars_at_close(), real),
+            rules, desk, kill, alerts=MemoryOutbox("PAPER"), ledger=ledger, **CODE)
+    assert stopped.value.__cause__ is first
+    assert "HaltCancel" not in str(stopped.value)  # every cancel named was a HaltCancel
+    assert desk.cancelled == ["E-2"] and [o.order_id for o in desk.resting] == ["E-1", "E-3"]
+    assert [x["order_id"] for x in ledger.records(CANCEL_KIND)] == ["E-2"]
+    assert rules.asked == [] and kill.reviews == 0 and list(ledger.records("decision")) == []
