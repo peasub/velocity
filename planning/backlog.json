@@ -9993,7 +9993,7 @@
         {
           "id": "S18-P10",
           "title": "The iMac's paper Gateway logs itself in: IBC, the Keychain and a LaunchAgent (local)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (developer) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -10073,7 +10073,7 @@
             },
             {
               "t": "Juno's short diff check of the round-2 fixes and of the new Sunday 12:00 start (Opus, at the author's effort); then the package closes",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -10140,9 +10140,15 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Round-2 fixes: R2-1 a test with a fake ibcstart.sh that ignores TERM and SIGPIPE and has a Java-like child (kills the KILL->TERM and no-pkill mutants); R2-2 installer PASS check without grep -q, every guard pinned with its exit; R2-3 read-only checks on the iMac: no autorestart file in ~/Jts (22:48 iMac time), and after launchctl bootout no Gateway Java left at 5 to 30 s (PROVEN); runbook 'Stop it' check added; R2-4 winter-only wording; R2-5 '1.ok also stored' quoted, ACCEPTED for paper only, recovery reads the log first. New: a Sunday 12:00 start (the Saturday-night restart ended the session on 2026-12-05; down until Monday 05:00), and the runbook says the log holds the paper account id (window titles), so it stays on the iMac. Redeployed: PASS. 26 tests."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check of Nova's c2f7974 (Opus xhigh): PASS, so DONE. Review: docs/reviews/S18-P10_REVIEW_R3_2026-12-09.md. R2-1 to R2-5 match my asks. The new test kills the KILL-to-TERM and no-pkill mutants. The installer's PASS check now passes with 869 KB of log after the read-only line (6 of 6; grep -q gave 0 of 6), and every guard is pinned with its exit. The runbook's stop step checks for a leftover Java. The winter-only wording is in. ADR-017's change quotes '1.ok also stored' and is ACCEPTED for paper only. The Sunday 12:00 start is safe: once a week, no KeepAlive, refused while LOGIN_FAILED exists, no second copy (the launcher's own check), Weekday 0 is Sunday (man launchd.plist), and the same pinned paper settings. 12 of 13 mutants killed (the one left does not matter). Nova's iMac facts are UNVERIFIED by me (no iMac access). Three P3s go to S17-P05's ops/imac change (task added): the runbook's takeover line should name the Sunday start; 'weekend loads work' is unseen until the first Sunday start on 2026-12-13, so check the log then; call /usr/bin/grep, since GNU grep would stop early. S18-P11 (R2-6) is separate."
             }
-          ],
-          "review_since": "2026-12-09"
+          ]
         },
         {
           "id": "S18-P11",
@@ -10834,6 +10840,10 @@
             {
               "t": "From S11-P08 (Juno M1, P1; Remy's playbook): every entry is a limit order in PAPER and LIVE, capped at the decision close plus a set ATR multiple and sized from that limit; risk's ENTRY_UNBOUNDED veto is already in (S12-P02), and this package sends only priced entries; the cost of skipped gap-ups is measured from paper days (S11-P06)",
               "done": false
+            },
+            {
+              "t": "Routed from Juno's S13-P14 review, P3-3: FakeWriter gets IbkrWriter's pending-cancel state (Refused(CANCEL_PENDING) while a cancel is pending; velocity/broker/writer.py:17-19 says S13-P08 brings it in line), with a test",
+              "done": false
             }
           ],
           "acceptance": [
@@ -11135,7 +11145,7 @@
         {
           "id": "S13-P14",
           "title": "Follow-ups from the S13-P03 review: resume a close, executor cancel contract, text order ids",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -11167,6 +11177,10 @@
             },
             {
               "t": "Juno round 1, P2-2 (must fix): the resume alert says what happens next to each unsent approval (a FLATTEN sale sells again at the next close; a REDUCE sale is NOT sold again automatically, sell by hand or wait for reconciliation; an Orchestrator order is not sent, the next close decides again); test the text with a REDUCE",
+              "done": true
+            },
+            {
+              "t": "Juno round 2 (diff only, Opus xhigh): P2-1 and P2-2 rechecked, PASS (docs/reviews/S13-P14_REVIEW_R2_2026-12-09.md)",
               "done": true
             }
           ],
@@ -11208,9 +11222,15 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno round 1 must-fixes done, for her round 2. P2-1: runner._cancel_halted tries each cancel on its own; when one raises, every other cancel still goes out and each cancel made gets its halt_cancel line, then the run stops with SeamError naming the order ids whose cancel raised, from the first failure (test: E-1 and E-3 raise, E-2 cancelled and its line written). P2-2: the resume alert says what happens next to each order, read from the decision's reason codes: an approved REDUCE sale is NOT sold again by Velocity (sell the excess by hand or wait for reconciliation, S14), listed first with its security; a FLATTEN sale sells again at the next close while it stands; an Orchestrator order is not sent and the next close decides again; a kill-switch sale never reviewed is proposed again at the next close (end-to-end test: an unsent REDUCE, nothing sold at T, T+1, T+2). DATA_CONTRACTS §3 updated. 14 of 14 mutants killed. Suites: tests 4705, resources 293 (298 from the root: the extra 5 are reference_only/fill_simulator, which explains P3-4's count). P3-4's long line fixed. P3-1 (no alert when a close is cut short) not taken: Atlas, please route it."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2, diff only (Opus xhigh): PASS, so DONE. Review: docs/reviews/S13-P14_REVIEW_R2_2026-12-09.md. P2-1 closed: each kill-switch cancel is tried on its own; when one raises, every other cancel still goes out, each cancel made gets its line, and SeamError names the ids that raised, from the first failure (my probe: E-1 and a bare id raise; E-2 and E-3 are cancelled with lines). P2-2 closed: the resume alert's words match the code for each kind (an unsent REDUCE is not sold again; an unsent FLATTEN sells at the next close; an Orchestrator order is never sent and the next close decides again; a kill sale never reviewed is proposed again). Each is checked by a run, two of them my own probes. The REDUCE line comes first: with three REDUCE sales under 62-character halt ids, all three securities fit in the outbox's 600 characters. 18 of 18 of my mutants killed. Suites: tests 4705 passed, 0 failed; resources 298 from the root (293 from resources/, as Kai said). Three new P3s, none holds DONE: SeamError gives only the first failure's type; the REDUCE line gives no share count; the words must change when S17-P03 sends unsent approvals. Round 1's open routes and P3-1 are now tasks. S17-P03: the REDUCE case and the alert words; P3-1, alert on every resume; P3-2, the no-double-sell test. S13-P08: P3-3, FakeWriter's pending cancel."
             }
-          ],
-          "review_since": "2026-12-09"
+          ]
         }
       ],
       "notes": [
@@ -11926,6 +11946,18 @@
             {
               "t": "P3-4 from Juno's S13-P03 review (R8-2): one research digest per close in the mode's ledger, covering risk's read, with a test showing a doubted run's file named there",
               "done": false
+            },
+            {
+              "t": "Routed from Juno's S13-P14 review (round 1 P2-2; round 2 R2-P3-2, R2-P3-3): an approved REDUCE sale a dead process never sent counts as sold (Risk._sold), so nothing sells it today. The sending half sends it once, at the pre-open within its valid_for_session, or _sold counts an earlier process's approval only once an order_intent names it; test it. In the same change, update RecordedClose.alert_text and its known-answer tests: today's 'not sent later' and 'will not sell again by itself' stop being true. The REDUCE line also names the share count to sell",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S13-P14 review, P3-1 (Kai left it for routing): a close cut short before all its decisions were recorded alerts nobody (runner._resume only logs a warning when nothing waits), so an Orchestrator EXIT the dead process never reached is delayed a session unseen. Alert on every resume, saying decisions the dead process did not reach are not made, and key the alert id on its content, so a second restart inside the close tells what is new; test it",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S13-P14 review, P3-2: test the no-double-sell guard on the fake broker. Before the crash a sale's intent is UNKNOWN or working; after the crash a FLATTEN of the account is ordered; the resumed close sells nothing more (LiveExposure lists the ledger's open intents as working exits; Risk._sellers skips the security)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -12031,6 +12063,10 @@
             },
             {
               "t": "With the ops/imac change for paper orders (Juno S18-P10 R2-3, R2-4): the launcher's TERM/INT trap ends IBC like the failed-login path (kill -KILL ibcstart.sh, pkill -TERM its Java) with a test that sends TERM to the launcher, and the settings' time-zone comment says Java is one hour behind only from November to mid-March; re-pin, test, redeploy",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S18-P10 diff check (R3-1 to R3-3): with the ops/imac change, call /usr/bin/grep (or awk) in the installer's PASS check, since GNU grep stops at the first match when writing to /dev/null; the runbook's takeover bullet names the Sunday 12:00 start beside 05:00; after the first Sunday start (2026-12-13), read the log and record whether it logged in. If it ended in LOGIN_FAILED, move or remove the Sunday start. Until then, label 'weekend price loads work' UNVERIFIED",
               "done": false
             }
           ],
@@ -20747,6 +20783,18 @@
         "by": "kai",
         "item": "S18-P02",
         "did": "Built velocity/runtime (layout, lock, restarts, service, research_job), 3 launchd templates in ops/imac, ARCHITECTURE §6.1-6.3 and DATA_CONTRACTS §5 restart record; 55 tests, code-review fixes in; on wip/S18-P02, REVIEW for Juno."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S13-P14",
+        "did": "Round 2 diff review of Kai's fc45798: P2-1 and P2-2 closed, PASS, DONE; 18 of 18 mutants killed, 4 probes; round 1's routes and P3-1 placed on S17-P03 and S13-P08."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S18-P10",
+        "did": "Diff check of Nova's c2f7974: R2-1 to R2-5 closed and the Sunday 12:00 start safe, PASS, DONE; 12 of 13 mutants killed; three P3s routed to S17-P05."
       }
     ],
     "last_weekly": "2026-W50"
