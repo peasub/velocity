@@ -1,8 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- none
+## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- S06-P10 · Switch on report requests, and S06-P02's follow-ups (Juno's round 2) (asked 2026-12-09)
 
 ## Inbox ideas (0)
 - none
