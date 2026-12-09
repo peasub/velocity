@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 120 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 257 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 183 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 258 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 134 · Vera 27 · Juno 183 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-09 · S00-P11: Atlas board check (by Nova): board and backlog match; 12 packages ready for cloud cycles, at least 3 with owners, no PLAN NEEDED. |
+| 🧭 Nova | Scrum master | 2026-12-09 · S13-P14: Moved back to IN PROGRESS for Juno's round 1 must-fixes; Kai claims it locally. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |

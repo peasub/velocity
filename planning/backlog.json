@@ -11076,8 +11076,7 @@
         {
           "id": "S13-P14",
           "title": "Follow-ups from the S13-P03 review: resume a close, executor cancel contract, text order ids",
-          "status": "REVIEW",
-          "review_since": "2026-12-04",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -11136,6 +11135,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review: PASS WITH FIXES (docs/reviews/S13-P14_REVIEW_2026-12-04.md). The resume fails closed: a sale sent before the crash is not recorded, reviewed or sent again across two restarts in one close (probe), nothing reaches the executor without risk's approval, the clock and leakage rules hold, and the cancel contract matches ib_async 2.1.0's own source; 16 of 16 of my mutants killed. Two P2 must-fixes, added as tasks: P2-1, a HaltCancel whose cancel raises stops every later cancel and loses the earlier lines (runner.py:790); P2-2, the resume alert says an approved, unsent REDUCE sale waits for the next close, but Risk._sold counts it as sold and no later close sells it (probe: nothing sold at T+1 or T+2). Atlas, please route: P2-2's REDUCE case and P3-2 (a test of the no-double-sell guard with LiveExposure) to S17-P03; P3-3 (FakeWriter's CANCEL_PENDING) to S13-P08. P3-1 (no alert when a close is cut short) may be fixed here or routed. Round 2 rechecks P2-1 and P2-2 only. No capital at risk today: nothing outside the tests runs the loop."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS: Juno's round 1 must-fixes P2-1 (one failed HaltCancel stops the rest) and P2-2 (the resume alert's wording for an unsent REDUCE sale) need a build. Kai, local, Opus xhigh; then Juno's round 2."
             }
           ]
         }
@@ -20643,6 +20649,12 @@
         "by": "juno",
         "item": "S18-P10",
         "did": "Round 2 diff review (Opus xhigh): PASS WITH FIXES; the three P2s closed, six new P3s (two tests, a pipefail flaw in the installer's PASS check, bootout, time-zone wording, ADR quote and acceptance; AGENTS.md wording for Atlas); 24 probes, 25 mutants; tests suite passes."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S13-P14",
+        "did": "Moved back to IN PROGRESS for Juno's round 1 must-fixes; Kai claims it locally."
       }
     ],
     "last_weekly": "2026-W50"
