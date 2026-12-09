@@ -15,6 +15,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Mapping, Protocol
 
+from velocity.data.bars import to_decimal
 from velocity.engine.fills import Kind, Side, TimeInForce
 
 if TYPE_CHECKING:
@@ -114,6 +115,28 @@ class Leg:
             elif type(value) is not Decimal or not value.is_finite() or value <= 0:
                 raise ValueError(f"a {kind.value} leg needs its {name} as a finite Decimal above zero")
 
+    @classmethod
+    def from_record(cls, record: object) -> "Leg":
+        """A leg as ``velocity.engine.journal.decision_record`` writes it (``leg``, ``side``, ``kind``, ``quantity``,
+        ``limit``, ``stop``, ``trail``, ``tif``), in the ledger's stored form (prices as decimal text) or as built
+        (Decimals), checked as any ``Leg`` is built. The one reader of a recorded leg: the decision ledger runs it on
+        append, so a leg a reader would refuse is refused at write time (S14-P02; Juno's S11-P12 build review,
+        P3-R2-1), and the outcome reader reads with it. Anything it cannot read raises ``ValueError``."""
+        if not isinstance(record, AbcMapping):
+            raise ValueError("a recorded leg is a mapping of its fields")
+        try:
+            tif = record.get("tif")
+            return cls(record["leg"], Side(record["side"]), Kind(record["kind"]), record["quantity"],
+                       limit=_price(record.get("limit")), stop=_price(record.get("stop")),
+                       trail=_price(record.get("trail")), tif=None if tif is None else TimeInForce(tif))
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"a recorded leg cannot be read: {type(exc).__name__}: {exc}") from None
+
+
+def _price(value: object) -> Decimal | None:
+    """A recorded price: None, or exact decimal text or a Decimal (``to_decimal``: never a float)."""
+    return None if value is None else to_decimal(value)
+
 
 MAX_HOLD_SESSIONS = 252  # a sanity bound on a plan's time limit (one year of sessions); the plan sets the real one
 
@@ -140,6 +163,20 @@ class ExitPlan:
             raise ValueError(f"an exit plan's time limit is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
         if type(self.exit_before_release) is not bool:
             raise ValueError("exit_before_release is True or False")
+
+    @classmethod
+    def from_record(cls, record: object) -> "ExitPlan":
+        """The plan exactly as ``velocity.engine.journal.decision_record`` writes it (S14-P02; DATA_CONTRACTS §3
+        ``plan``): a mapping of ``version``, ``hold_sessions`` and ``exit_before_release`` and nothing else, each of
+        the type the plan holds, the same in the stored form. Anything else raises ``ValueError``: a reader never
+        guesses a plan, and never fills one in from today's settings."""
+        if not isinstance(record, AbcMapping) or set(record) != set(PLAN_FIELDS):
+            found = sorted(map(str, record)) if isinstance(record, AbcMapping) else type(record).__name__
+            raise ValueError(f"a recorded plan holds exactly {', '.join(PLAN_FIELDS)}, not {found}")
+        return cls(record["version"], record["hold_sessions"], record["exit_before_release"])
+
+
+PLAN_FIELDS = ("version", "hold_sessions", "exit_before_release")  # a recorded plan's fields (decision_record)
 
 
 @dataclass(frozen=True)

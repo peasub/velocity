@@ -53,7 +53,7 @@ import re
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import Enum
-from typing import Iterable, Protocol
+from typing import Any, Iterable, Mapping, Protocol
 
 from velocity.data.bars import Bar
 from velocity.data.store import BarStore
@@ -62,6 +62,7 @@ from velocity.engine.costs import Schedule, cheaper_fields, cost, outlay
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, at_open, match, trail_after_close
 from velocity.engine.journal import (DecisionLedger, DecisionWriter, DuplicateDecision, RunStamp, portfolio_state_ref,
                                      position_of)
+from velocity.engine.plans import EarlierDecisions, PlanUnreadable
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.resume import RecordedClose, recorded_close
 from velocity.engine.view import EventsView, MarketView, ResearchView
@@ -677,12 +678,12 @@ class SimExposure:
                         self.executor.sales(session))
 
 
-def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, ExitPlan], clock: EventClock,
-               session: dt.date) -> dict[str, Held]:
+def _positions(opened: dict[str, tuple[str, dt.date]], holdings: dict[str, int], plans: dict[str, ExitPlan | None],
+               clock: EventClock, session: dt.date) -> dict[str, Held]:
     """Each held position with the BUY that opened it, its age in sessions and that BUY's exit plan (S11-P04). The
-    executor names the opening decision and the first fill's session; the plan is the one the BUY carried when risk approved it. A
-    position the executor cannot place gets no entry here, and the exit rules hold it under its stop and say so."""
-    opened = executor.opened()
+    executor names the opening decision and the first fill's session (``opened``); the plan is the one the BUY carried
+    when risk approved it, or the one rebuilt from its record after a restart (``_rebuild_plans``). A position the
+    executor cannot place gets no entry here, and the exit rules hold it under its stop and say so."""
     out: dict[str, Held] = {}
     for sid, quantity in holdings.items():
         if quantity <= 0 or sid not in opened:
@@ -691,6 +692,42 @@ def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, Ex
         sessions = len(clock.calendar.sessions(first, session))
         out[sid] = Held(sid, quantity, decision_id, first, sessions, plans.get(decision_id))
     return out
+
+
+def _rebuild_plans(plans: dict[str, ExitPlan | None], earlier: EarlierDecisions,
+                   opened: dict[str, tuple[str, dt.date]], holdings: dict[str, int], alerts: object | None,
+                   at: dt.datetime) -> None:
+    """Exit plans across a restart (S14-P02; DATA_CONTRACTS §3 ``plan``): each held position opened by a BUY this run
+    did not approve (``plans`` holds every BUY it approved, None for one with no plan) gets the plan rebuilt from that
+    BUY's decision record in an earlier run's records (``EarlierDecisions.plan``), once, before its first decision of
+    this run: at the run's first close for a position held when it started, or at the close after the first fill of an
+    entry that was working across the restart. Nothing here touches an order: a working stop stays where it rests.
+
+    A record that cannot be found or read leaves the position with no plan (``NO_EXIT_PLAN``: the exit rules hold it
+    under its protective stop and say so at each close, which in PAPER and LIVE alerts at each close, ``_alert_holds``)
+    and is logged as an error, with one urgent alert per lost plan (``plan:<decision id>``) in the run's outbox when it
+    has one. Fail closed: never a guessed plan. The alert is telemetry: it never stops the run."""
+    for sid, (decision_id, first) in sorted(opened.items()):
+        if holdings.get(sid, 0) <= 0 or decision_id in plans:
+            continue
+        try:
+            plans[decision_id] = earlier.plan(decision_id, sid, first)
+        except PlanUnreadable as exc:
+            plans[decision_id] = None  # held under its stop with NO_EXIT_PLAN, and never looked up again in this run
+            _plan_lost(sid, decision_id, str(exc), alerts, at)
+
+
+def _plan_lost(sid: str, decision_id: str, why: str, alerts: object | None, at: dt.datetime) -> None:
+    """The error log and the operator's urgent alert for a plan the restart could not rebuild (``_rebuild_plans``)."""
+    text = mask_accounts(f"{sid} is held without its exit plan after a restart: {why}. It is held under its protective "
+                         "stop with NO_EXIT_PLAN, so it is not sold at its time limit or before an earnings release; "
+                         "check the ledger, and sell by hand if the plan says so")
+    log.error("%s", text)
+    try:
+        if alerts is not None:
+            alerts.add(f"plan:{mask_accounts(decision_id)}", text, urgent=True, at=at)  # type: ignore[attr-defined]
+    except Exception as exc:  # telemetry never stops the run
+        log.error("the lost-plan alert for %s failed: %s: %s", sid, type(exc).__name__, exc)
 
 
 def _same_order(proposed: object, approved: object) -> bool:
@@ -842,17 +879,26 @@ def _writer(stamp: RunStamp, risk: RiskEngine, ledger: DecisionLedger | None) ->
     return writer
 
 
-def _recorded_sessions(ledger: DecisionLedger | None) -> frozenset[str]:
-    """The sessions (ISO text, as ``as_of`` is stored) whose decisions the mode's ledger already holds, read once
-    before the first event (S13-P14): an earlier process recorded them, so a close among them is resumed, never
-    decided again. Empty in DEV and BACKTEST (no ledger). A ledger that cannot be read stops the run before anything
-    is decided."""
+def _decided_earlier(ledger: DecisionLedger | None, earlier: Iterable[Mapping[str, Any]] | None,
+                     mode: str) -> list[Mapping[str, Any]]:
+    """The decision records of earlier runs, read once before the first event: in PAPER, LIVE_READ_ONLY and LIVE the
+    mode's ledger's (S13-P14: a close among their sessions is resumed, never decided again; S14-P02: a held
+    position's exit plan is rebuilt from its BUY's); in DEV and BACKTEST the lines of ``earlier``, the journal of the
+    run this one continues (none: no earlier run). A connected run reads only its ledger, so a journal given beside it
+    is refused, and a ledger that cannot be read stops the run before anything is decided."""
     if ledger is None:
-        return frozenset()
+        if earlier is None:
+            return []
+        if isinstance(earlier, (str, bytes, Mapping)):
+            raise SeamError("earlier is the journal of the run this one continues: its lines, as run() returned them")
+        return [line for line in earlier if isinstance(line, Mapping) and line.get("kind") == "decision"]
+    if earlier is not None:
+        raise SeamError(f"a {mode} run reads its earlier runs' decisions from its mode's ledger only, never from a "
+                        "journal given beside it (S14-P02)")
     if not callable(getattr(ledger, "records", None)):
         raise SeamError("a connected run reads its mode's ledger (records) before the first event, so a close an "
                         "earlier process recorded is resumed, never decided twice (S13-P14)")
-    return frozenset(str(r.get("as_of")) for r in ledger.records("decision"))
+    return list(ledger.records("decision"))
 
 
 def _resume(ledger: DecisionLedger, alerts: object | None, event: Event) -> RecordedClose:
@@ -900,7 +946,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
         earnings: EventsView | None = None, requests: ReportRequester | None = None, *,
         engine_version: str | None = None, config_hash: str | None = None,
-        alerts: object | None = None, ledger: DecisionLedger | None = None) -> list[dict[str, object]]:
+        alerts: object | None = None, ledger: DecisionLedger | None = None,
+        earlier: Iterable[Mapping[str, Any]] | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included), one ``risk_review`` line per proposal
     with legs and one ``halt_cancel`` line per kill-switch cancel, in the order they happened, each in the ledger's
@@ -954,7 +1001,16 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     not sent and each decision not reviewed (``_resume``).
     Nothing recorded is recorded, reviewed or submitted twice. A second event of a close this run already met is
     decided as usual, so the writer refuses it; a decision id recorded at an earlier close and proposed again stops
-    the run at the ledger."""
+    the run at the ledger.
+
+    **Exit plans across a restart** (S14-P02; DATA_CONTRACTS §3 ``plan``): a position opened by a BUY this run did not
+    approve (the executor's ``opened()`` names it) gets the plan that BUY carried, rebuilt from its decision record as
+    ``journal.decision_record`` wrote it (``velocity.engine.plans``), never recomputed; the rebuild sends nothing, so a
+    working stop stays where it rests. The records are the mode's ledger's in PAPER, LIVE_READ_ONLY and LIVE, and in
+    DEV and BACKTEST ``earlier``, the journal of the run this one continues (refused beside a ledger). A record that
+    cannot be found or read leaves the position ``NO_EXIT_PLAN`` with an urgent alert (``_rebuild_plans``). So a
+    replay stopped and run on from the same executor with its journal as ``earlier`` decides and exits as the run
+    without the stop (ADR-006)."""
     if alerts is None:
         alerts = getattr(risk, "alerts", None)
     if alerts is not None and getattr(alerts, "mode", None) != getattr(executor, "mode", None):
@@ -1003,11 +1059,16 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError(f"a {stamp.mode} run tells the operator about a HOLD without earnings data or an exit plan "
                         "(D19; Juno's S11-P04 review, P2-3): give it the alert outbox, or a risk engine that has one")
     writer = _writer(stamp, risk, ledger)
-    recorded = _recorded_sessions(ledger)  # closes an earlier process recorded: resumed, never decided again (S13-P14)
+    decided = _decided_earlier(ledger, earlier, stamp.mode)
+    # closes an earlier process recorded: resumed, never decided again (S13-P14); a replay resumes none
+    recorded = frozenset(str(r.get("as_of")) for r in decided) if ledger is not None else frozenset()
+    before = EarlierDecisions.of(decided, stamp.mode)  # the BUYs a held position's plan is rebuilt from (S14-P02)
     handled: set[dt.date] = set()  # closes this run met: a second event of one is never a resume
     risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []
-    plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
+    # decision_id -> the exit plan of a BUY risk approved in this run (S11-P04), None for one that carried none; or the
+    # plan rebuilt from an earlier run's record of the BUY (S14-P02), None when it could not be
+    plans: dict[str, ExitPlan | None] = {}
     for event in events:
         clock.advance(event)
         if kill_switch:  # before anything works or is decided (ARCHITECTURE §3.2); at a close also before the figure,
@@ -1028,8 +1089,11 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         resumed = _resume(ledger, alerts, event) if resume else None  # type: ignore[arg-type]  # only with a ledger
         handled.add(event.session)
         holdings = executor.holdings()
-        positions = _positions(executor, holdings, plans, clock, event.session) \
-            if any(q > 0 for q in holdings.values()) else {}
+        positions: dict[str, Held] = {}
+        if any(q > 0 for q in holdings.values()):
+            opened = executor.opened()
+            _rebuild_plans(plans, before, opened, holdings, alerts, event.at)  # S14-P02: before any decision reads one
+            positions = _positions(opened, holdings, plans, clock, event.session)
         ctx = DecisionContext(event.session, event.at, view, research, holdings, executor.cash(),
                               executor.working_orders(), earnings, positions=positions)
         state = portfolio_state_ref(ctx)  # what this close's decisions saw of the portfolio
@@ -1065,8 +1129,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                                               mode=stamp.mode, risk_hash=risk_hash, created_at=ctx.now)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
-                if proposal.plan is not None:  # the plan made at entry, followed until the position is flat (OR-3)
-                    plans[proposal.decision_id] = proposal.plan
+                if proposal.action is Action.BUY:  # the plan made at entry, followed until the position is flat (OR-3);
+                    plans[proposal.decision_id] = proposal.plan  # None kept too: decided here, nothing to rebuild
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
         if stamp.mode in ("PAPER", "LIVE"):

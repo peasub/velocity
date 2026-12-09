@@ -439,10 +439,7 @@ def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str, Any]:
     if plain.get("mode") not in MODES:
         raise OutcomeRefused(f"the decision's mode must be one of {list(MODES)}")
     try:
-        legs = tuple(Leg(g["leg"], Side(g["side"]), Kind(g["kind"]), g["quantity"], limit=_price(g.get("limit")),
-                         stop=_price(g.get("stop")), trail=_price(g.get("trail")),
-                         tif=None if g.get("tif") is None else TimeInForce(g["tif"]))
-                     for g in plain.get("legs") or ())
+        legs = tuple(Leg.from_record(g) for g in plain.get("legs") or ())  # the ledger's own check on append
         plan = plain.get("plan")
         proposal = Proposal(plain["decision_id"], dt.date.fromisoformat(plain["as_of"]), plain["security_id"],
                             Action(plain["action"]), tuple(Reason(r["code"], r["text"]) for r in plain["reasons"]),

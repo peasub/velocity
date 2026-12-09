@@ -64,7 +64,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # tick: the quoting step at a price (Rule 612), rule P's min_tick (S13-P07 task 6; pure: a price in, a step out)
     "velocity.engine.costs": {"Schedule", "cost", "minimum_always", "outlay", "tick"},
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
-    "velocity.data.bars": {"Bar", "as_utc"},
+    # to_decimal: the strict conversion of a recorded price (str, int or Decimal; a float refused), which Leg.from_record
+    # reads a stored leg with (S14-P02): a pure function of its argument, no data, no clock
+    "velocity.data.bars": {"Bar", "as_utc", "to_decimal"},
     # US_VENUES: risk's venue veto (S12-P02). MIN_PRICE, MIN_DOLLAR_VOLUME_20D: the liquidity floor's two knobs, read
     # by the entry rules so the floor has one definition (S11-P03; constants, no data, no time)
     "velocity.data.universe": {"_same_name", "ticker_of", "US_VENUES", "MIN_PRICE", "MIN_DOLLAR_VOLUME_20D"},

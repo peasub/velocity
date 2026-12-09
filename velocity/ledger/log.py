@@ -107,6 +107,7 @@ from typing import Any, Iterator, Mapping
 from velocity.ledger.outcome import FIELDS as OUTCOME_FIELDS
 from velocity.ledger.outcome import OutcomeInvalid, check_outcome, run_schedule
 from velocity.ledger.reads import IN_DOUBT, READ_FIELDS, READ_KIND, ReadInvalid, check_read, lift_refusal, parse_time
+from velocity.orchestrator.types import ExitPlan, Leg  # a decision's legs and plan, read as their readers read them
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
 from velocity_resources.persistence.durable_json import full_fsync  # F_FULLFSYNC on macOS (should-fix 7)
@@ -506,6 +507,30 @@ def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None
                                 "(velocity.orchestrator.Leg)")
 
 
+def _check_decision_orders(plain: Mapping[str, Any]) -> None:
+    """A decision's ``legs`` and ``plan``, read by the readers that read them later (S14-P02; root fix of Juno's
+    S11-P12 build review, P3-R2-1): each leg through ``Leg.from_record`` (role, side, kind, a whole number of shares,
+    exactly the price its kind uses, time in force), and a plan through ``ExitPlan.from_record`` (exactly the shape
+    ``journal.decision_record`` writes). So a bad leg or plan is refused at write time, not first by the outcome
+    reader or by the restart that rebuilds a held position's plan from its BUY. Both are optional fields: a record
+    without them, or with null, is not refused here (the outcome reader reads null legs as none)."""
+    legs = plain.get("legs")
+    if legs is not None and not isinstance(legs, list):
+        raise LedgerRefused("a decision's legs are a list of legs (velocity.orchestrator.Leg)")
+    for index, leg in enumerate(legs or ()):
+        try:
+            Leg.from_record(leg)
+        except ValueError as exc:
+            raise LedgerRefused(f"decision {plain['decision_id']} leg {index} is not a leg velocity.orchestrator.Leg "
+                                f"builds: {exc}") from None
+    if plain.get("plan") is not None:
+        try:
+            ExitPlan.from_record(plain["plan"])
+        except ValueError as exc:
+            raise LedgerRefused(f"decision {plain['decision_id']}'s plan is not the exit plan "
+                                f"journal.decision_record writes: {exc}") from None
+
+
 def _blank(value: Any) -> bool:
     return type(value) is not str or not value.strip()
 
@@ -763,6 +788,7 @@ class AppendLog:
                 raise LedgerRefused(f"decision action must be one of {sorted(ACTIONS)}")
             if not record["reasons"]:
                 raise LedgerRefused("every decision, NO_TRADE included, carries its reasons (OR-6)")
+            _check_decision_orders(plain)
         if kind == "halt_cancel":
             self._check_cancel(record, plain)
         if kind == "halt_event":
