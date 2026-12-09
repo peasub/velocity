@@ -11468,27 +11468,27 @@
           "tasks": [
             {
               "t": "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent old/new values per changed key, and the old and new masked allow-list forms on an allow-list change (DATA_CONTRACTS.md §3) (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "The records are built in velocity.config from the loaded Settings; S14-P07's start sequence is their one caller. Until then a test builds them and appends them to a test ledger",
-              "done": false
+              "done": true
             },
             {
               "t": "Whether knob_values lists the RISK knobs or only risk_hash follows ADR-002 rule 3 (the risk section stays outside the config_loaded receipt): Kai and Juno settle it here, in a signed note",
-              "done": false
+              "done": true
             },
             {
               "t": "The allow-list appears only as its masked form (redact.mask_account) and its HMAC-SHA256 keyed by velocity-receipt-key, never as a full id; a non-empty allow-list without that key refuses to start (ADR-002 rules 2 and 7); tests use made-up ids and a fake Keychain",
-              "done": false
+              "done": true
             },
             {
               "t": "An allow-list change sends a Telegram alert through velocity.reporting.notify and alert_sent records whether the send returned; a failed send is logged and never changes a decision (ARCHITECTURE §6)",
-              "done": false
+              "done": true
             },
             {
               "t": "Close DATA_CONTRACTS.md §3's 'Still to come with the startup wiring' line once the fields exist",
-              "done": false
+              "done": true
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
@@ -11513,6 +11513,15 @@
           ],
           "depends": [
             "S12-P01"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built tasks 1-6: velocity.config.startup.startup_records writes config_loaded and config_changed with every DATA_CONTRACTS §3 field (mode_file, engine_version, knob_values, created_at, old/new values, old/new masked allow-list and HMACs, alert_sent). An allow-list change sends a Telegram alert; a failed send is logged and changes nothing else. Decision for Juno (ADR-002 rule 3): knob_values lists every knob except the RISK ones (the live_* limits and pending_result_alert_minutes); those enter risk_hash, so a change shows as risk_hash_changed, never as values. This widens risk_hash and updates your S-R2-5 test; please check. tests/ 4802 pass. Left: outcome writer, position snapshot, splits."
+            }
           ]
         },
         {
@@ -20937,6 +20946,12 @@
         "by": "nova",
         "item": "S18-P03",
         "did": "Claimed review for Juno, closed package DONE, follow-ups added as tasks; model sonnet."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S14-P01",
+        "did": "Built complete config_loaded/config_changed records (tasks 1-6), RISK knobs in risk_hash; tests/ 4802 pass."
       }
     ],
     "last_weekly": "2026-W50"

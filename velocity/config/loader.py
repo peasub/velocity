@@ -3,7 +3,9 @@
 Every failure is a ``ConfigError`` naming the file and key (ADR-002 rule 1). The ``risk`` section and the account
 allow-list live in a ``RiskContract`` that only ``velocity.risk`` may take (ADR-002 rule 3); they are never in
 ``Settings.sections`` or the ``config_loaded`` receipt. The receipt masks accounts with ``redact.mask_account`` and
-fingerprints the allow-list with an HMAC keyed by a machine-local secret (rule 7), never a plain hash.
+fingerprints the allow-list with an HMAC keyed by a machine-local secret (rule 7), never a plain hash. Since S14-P01
+the receipt also names the mode file and ``knob_values``; the RISK knobs enter ``risk_hash`` instead (rule 3), and
+``changed_record`` gives each changed key's old and new value (``velocity.config.startup`` adds the start's fields).
 
 Rowan's rules (2026-10-28; PROPOSED until Juno reviews; Juno's S12-P01 review round 2, data_dir and S2):
 - rule 1: ``environment.data_dir`` is one value in all five committed mode files, checked at every start
@@ -118,6 +120,8 @@ LOOPBACK_MODES = frozenset({Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE})
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
 RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
 RECEIPT_KEY_MIN = 32
+RISK_SECTIONS = ("risk", "portfolio")  # what risk_hash covers (ADR-002 rules 3 and 5)
+RISK_OWNER = "RISK"  # entries of this owner or in RISK_SECTIONS enter risk_hash only (S14-P01)
 NON_LIVE_MAX_POSITION_PCT = SECTION_7_MAX_POSITION_PCT  # requirements §7: DEV, BACKTEST and PAPER
 RISK_CALLERS = frozenset({"velocity.risk"})  # exact match, never a prefix (ADR-002 rule 3)
 
@@ -198,6 +202,34 @@ def _allow_list_hmac(accounts: tuple[str, ...], key: str) -> str:
     return hmac.new(key.encode(), ",".join(sorted(accounts)).encode(), hashlib.sha256).hexdigest()
 
 
+def _is_risk_knob(knob: Mapping[str, Any]) -> bool:
+    return knob.get("owner") == RISK_OWNER or knob.get("section") in RISK_SECTIONS
+
+
+def _knob_values(knobs: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Every registered knob's value, split in two (S14-P01; ADR-002 rules 3 and 6): the knobs ``config_loaded`` lists
+    in ``knob_values``, and the RISK knobs (owner RISK, or the risk or portfolio section), which enter only ``risk_hash``. A float
+    is kept as its text, as ``_sections`` keeps a knob default; a knob that is not a table with a ``value``, or whose
+    value is not text, a whole number, true/false or a float, refuses to start, naming the knob."""
+    listed: dict[str, Any] = {}
+    risk: dict[str, Any] = {}
+    for name, knob in knobs.items():
+        if not isinstance(knob, dict) or "value" not in knob:
+            raise ConfigError(f"knobs.toml: knobs.{name} must be a table with a value")
+        raw = knob["value"]
+        if not isinstance(raw, (str, int, bool, float)):
+            raise ConfigError(f"knobs.toml: knobs.{name}: a value must be text, a number or true/false, "
+                              f"got a {type(raw).__name__}")
+        (risk if _is_risk_knob(knob) else listed)[name] = str(raw) if isinstance(raw, float) else raw
+    return listed, risk
+
+
+def _risk_hash(sections: Mapping[str, Mapping[str, Any]], risk_knobs: Mapping[str, Any]) -> str:
+    """SHA-256 of the risk and portfolio sections and the RISK knobs (ADR-002 rules 3 and 5; S14-P01): every risk
+    value stays out of the receipt, and a change to any of them shows as ``risk_hash_changed``."""
+    return _sha({**{name: sections[name] for name in RISK_SECTIONS}, "risk_knobs": risk_knobs})
+
+
 @dataclass(frozen=True)
 class RiskContract:
     """The risk section and the mode's own account allow-list (full ids): handed only to ``velocity.risk`` (ADR-002
@@ -217,6 +249,8 @@ class Settings:
     entries_allowed: bool
     missing_secrets: tuple[str, ...]
     allow_list_hmac: str | None
+    mode_file: str  # the mode file read, as an absolute path (DATA_CONTRACTS §3; S14-P01)
+    knob_values: Mapping[str, Any]  # the registry's values but the RISK ones, which are in risk_hash (S14-P01)
     _risk: RiskContract = field(repr=False)
 
     def get(self, section: str, key: str) -> Any:
@@ -234,38 +268,58 @@ class Settings:
         return self._risk
 
     def loaded_record(self) -> dict[str, Any]:
-        """The ``config_loaded`` record (docs/DATA_CONTRACTS.md §3; ADR-002 rule 5): mode, hashes, git commit and the
-        non-risk values, under the field names the ledger requires (``velocity.ledger.log.REQUIRED``; review R2-M1).
+        """The settings part of the ``config_loaded`` record (docs/DATA_CONTRACTS.md §3; ADR-002 rule 5): mode, the
+        mode file, hashes, git commit, the non-risk values and ``knob_values``, under the field names the ledger
+        requires (``velocity.ledger.log.REQUIRED``; review R2-M1). The start adds ``engine_version`` and
+        ``created_at``: ``velocity.config.startup.startup_records`` builds the whole record (S14-P01).
 
-        The risk values are not here (``risk_hash`` is); accounts are masked by ``redact.mask_account`` and the list
-        is fingerprinted with a keyed HMAC, so the record cannot be brute-forced back to an id (ADR-002 rule 7)."""
-        return {"kind": "config_loaded", "mode": self.mode.value, "config_hash": self.config_hash,
-                "risk_hash": self.risk_hash, "git_commit": self.git_commit, "entries_allowed": self.entries_allowed,
-                "missing_secrets": list(self.missing_secrets),
+        The risk values are not here (``risk_hash`` is, the RISK knobs included); accounts are masked by
+        ``redact.mask_account`` and the list is fingerprinted with a keyed HMAC, so the record cannot be brute-forced
+        back to an id (ADR-002 rule 7)."""
+        return {"kind": "config_loaded", "mode": self.mode.value, "mode_file": self.mode_file,
+                "config_hash": self.config_hash, "risk_hash": self.risk_hash, "git_commit": self.git_commit,
+                "entries_allowed": self.entries_allowed, "missing_secrets": list(self.missing_secrets),
                 "allow_list_masked": [mask_account(a) for a in self._risk.allow_list],
                 "allow_list_hmac": self.allow_list_hmac,
-                "values": json.loads(_canonical(self.sections))}
+                "values": json.loads(_canonical(self.sections)),
+                "knob_values": json.loads(_canonical(self.knob_values))}
+
+
+def _flat(record: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``config_loaded`` record's comparable settings by name: ``section.key`` for ``values``, ``knobs.<name>`` for
+    ``knob_values``."""
+    flat = {f"{s}.{k}": v for s, body in (record.get("values") or {}).items() for k, v in (body or {}).items()}
+    flat.update({f"knobs.{k}": v for k, v in (record.get("knob_values") or {}).items()})
+    return flat
 
 
 def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The ``config_changed`` record against the previous start's ``config_loaded`` (DATA_CONTRACTS §3), or None.
+    """The ``config_changed`` record against the previous start's ``config_loaded`` (DATA_CONTRACTS §3), or None, less
+    the two fields the start adds (``alert_sent`` and ``created_at``; ``velocity.config.startup``, S14-P01).
 
-    Field names are the ledger's (``velocity.ledger.log.REQUIRED``; review R2-M1). ``changed_keys`` lists only the
-    non-risk ``section.key`` names that differ; the risk section and the allow-list show only as the booleans
-    ``risk_hash_changed`` and ``allow_list_changed`` (ADR-002 rules 3 and 7). A change of commit alone reads as
-    ``changed_keys == []`` with two different commits (review S4)."""
+    Field names are the ledger's (``velocity.ledger.log.REQUIRED``; review R2-M1). ``changed_keys`` lists the
+    ``section.key`` and ``knobs.<name>`` names that differ, and ``changed_values`` each one's ``old`` and ``new``
+    value (null where a side has none): neither ever names a ``risk.*`` key, a RISK knob or the allow-list, which
+    show only as the booleans ``risk_hash_changed`` and ``allow_list_changed`` (ADR-002 rules 3 and 7). On an
+    allow-list change the record carries the old and new masked forms and HMACs (``previous_allow_list_masked``,
+    ``allow_list_masked``, ``previous_allow_list_hmac``, ``allow_list_hmac``; all four null when it did not change),
+    never an id. A change of commit alone reads as ``changed_keys == []`` with two different commits (review S4)."""
     if not previous or previous.get("config_hash") == current.get("config_hash"):
         return None
-    before, after = previous.get("values", {}), current.get("values", {})
-    keys = sorted({f"{s}.{k}" for s in set(before) | set(after)
-                   for k in set(before.get(s, {})) | set(after.get(s, {}))
-                   if before.get(s, {}).get(k) != after.get(s, {}).get(k)})
+    before, after = _flat(previous), _flat(current)
+    keys = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    allow_changed = previous.get("allow_list_hmac") != current.get("allow_list_hmac")
     return {"kind": "config_changed", "mode": current["mode"],
             "previous_config_hash": previous.get("config_hash"), "config_hash": current["config_hash"],
             "previous_git_commit": previous.get("git_commit"), "git_commit": current["git_commit"],
             "changed_keys": keys,
+            "changed_values": {k: {"old": before.get(k), "new": after.get(k)} for k in keys},
             "risk_hash_changed": previous.get("risk_hash") != current.get("risk_hash"),
-            "allow_list_changed": previous.get("allow_list_hmac") != current.get("allow_list_hmac")}
+            "allow_list_changed": allow_changed,
+            "previous_allow_list_masked": list(previous.get("allow_list_masked") or []) if allow_changed else None,
+            "allow_list_masked": list(current.get("allow_list_masked") or []) if allow_changed else None,
+            "previous_allow_list_hmac": previous.get("allow_list_hmac") if allow_changed else None,
+            "allow_list_hmac": current.get("allow_list_hmac") if allow_changed else None}
 
 
 def _parse(path: Path) -> tuple[str, dict[str, Any]]:
@@ -531,11 +585,12 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     if mode in (Mode.PAPER, Mode.LIVE) and not sections["notify"]["telegram"]:
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
     _check_risk(mode, sections, knobs, path.name)
-    risk_hash = _sha({"risk": sections["risk"], "portfolio": sections["portfolio"]})
+    knob_values, risk_knobs = _knob_values(knobs)
+    risk_hash = _risk_hash(sections, risk_knobs)
     if mode is Mode.LIVE_READ_ONLY:
         _, live_data = _parse(config_dir / Mode.LIVE.file)
         live = _sections(Mode.LIVE, live_data, knobs, Mode.LIVE.file)
-        if _sha({"risk": live["risk"], "portfolio": live["portfolio"]}) != risk_hash:
+        if _risk_hash(live, risk_knobs) != risk_hash:
             raise ConfigError("live_read_only.toml: the risk and portfolio sections must equal live.toml's")
     _shared(mode, sections, config_dir)
     allow = _local(mode, local_path)
@@ -551,6 +606,8 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     risk = RiskContract(MappingProxyType(dict(sections.pop("risk"))), allow)
     frozen = MappingProxyType({k: MappingProxyType(dict(v)) for k, v in sections.items()})
     commit = _git_commit()
-    effective = {"sections": sections, "risk_hash": risk_hash, "allow_list_hmac": digest}
+    # every knob's effective value goes into config_hash (ADR-002 rule 6): the RISK knobs through risk_hash
+    effective = {"sections": sections, "risk_hash": risk_hash, "allow_list_hmac": digest, "knob_values": knob_values}
     return _sealed(Settings(mode, frozen, _sha({"effective": effective, "commit": commit}), risk_hash, commit,
-                            entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest, _risk=risk))
+                            entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest,
+                            mode_file=str(path.resolve()), knob_values=MappingProxyType(knob_values), _risk=risk))

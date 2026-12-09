@@ -104,6 +104,8 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
    - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit. The allow-list enters it only as its keyed HMAC (rule 2), never as the ids or their plain hash.
    - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the non-risk keys that changed, with true/false flags for the risk section and the allow-list (field names in `docs/DATA_CONTRACTS.md` §3, which the ledger requires).
    - `risk_review` carries `risk_hash`: the SHA-256 of the risk and portfolio sections together, the same value as in `config_loaded`.
+     - S14-P01 (Kai's decision on rule 3; PROPOSED until Juno's check): `risk_hash` also covers the RISK knobs in `config/knobs.toml` (owner RISK, or the risk or portfolio section: the `live_*` limits and `pending_result_alert_minutes`). They are risk values, so they stay out of `config_loaded`'s `knob_values`, and a change to one shows as `risk_hash_changed` (`docs/DATA_CONTRACTS.md` §3).
+     - Each start's records are built by `velocity.config.startup.startup_records` with every field §3 names; an allow-list change sends a Telegram alert, and a failed send is logged and changes nothing else (ARCHITECTURE §6).
 6. **The knob registry and its budget** (review F5): `config/knobs.toml`.
    - Each knob records: name, section, owner, unit, value, status, evidence, code location, review date, and from S12 the previous value with its commit.
    - The budget is at most 25 tunable knobs before S19.

@@ -493,7 +493,10 @@ def test_the_records_use_the_contract_field_names(cfg: Path, local: Path, tmp_pa
     assert change == {"kind": "config_changed", "mode": "LIVE",
                       "previous_config_hash": first["config_hash"], "config_hash": second["config_hash"],
                       "previous_git_commit": "a" * 40, "git_commit": "b" * 40, "changed_keys": [],
-                      "risk_hash_changed": False, "allow_list_changed": False}
+                      "changed_values": {}, "risk_hash_changed": False, "allow_list_changed": False,
+                      # S14-P01: the old and new allow-list forms, null when the list did not change
+                      "previous_allow_list_masked": None, "allow_list_masked": None,
+                      "previous_allow_list_hmac": None, "allow_list_hmac": None}
     assert first["config_hash"] != second["config_hash"]
 
 
@@ -531,7 +534,13 @@ def test_the_risk_hash_is_made_by_config_as_the_contract_says(cfg: Path, local: 
     assert "`velocity.config` loads, checks and hashes them" in loaded and "written by `velocity.risk`" not in loaded
     s = load_mode("LIVE", cfg, local)
     section = s.risk_contract_for_risk("velocity.risk").section
-    assert s.risk_hash == loader._sha({"risk": dict(section), "portfolio": dict(s.sections["portfolio"])})
+    # S14-P01 (Kai's note for Juno): the RISK knobs enter risk_hash, never knob_values (ADR-002 rule 3)
+    knobs = tomllib.loads((cfg / "knobs.toml").read_text(encoding="utf-8"))["knobs"]
+    risk_knobs = {name: k["value"] for name, k in knobs.items() if k["owner"] == "RISK" or k["section"] in ("risk", "portfolio")}
+    assert set(risk_knobs) == {f"live_{name}" for name in D18_TEAM} | {"pending_result_alert_minutes"}
+    assert s.risk_hash == loader._sha({"risk": dict(section), "portfolio": dict(s.sections["portfolio"]),
+                                       "risk_knobs": risk_knobs})
+    assert "the RISK knobs" in loaded and not set(risk_knobs) & set(s.loaded_record()["knob_values"])
 
 
 # --- M2: captured logs and messages hold no account or token ------------------------------------------------------

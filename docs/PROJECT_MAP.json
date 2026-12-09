@@ -1,5 +1,5 @@
 {
- "module_count": 105,
+ "module_count": 106,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -221,6 +221,7 @@
     "tests/velocity/test_config.py",
     "tests/velocity/test_config_review_r2.py",
     "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -239,6 +240,7 @@
     "velocity.reporting.redact"
    ],
    "tests": [
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_notify.py"
    ]
   },
@@ -249,6 +251,7 @@
     "velocity.broker.ibkr",
     "velocity.broker.wiring",
     "velocity.config",
+    "velocity.config.startup",
     "velocity.runtime.layout",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
@@ -265,12 +268,25 @@
     "tests/velocity/test_config.py",
     "tests/velocity/test_config_review_r2.py",
     "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.config.startup": {
+   "file": "velocity/config/startup.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.config.loader",
+    "velocity.reporting.notify",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_config_startup_s14p01.py"
    ]
   },
   "velocity.data": {
@@ -1241,6 +1257,7 @@
    "tests": [
     "tests/velocity/test_config.py",
     "tests/velocity/test_config_review_r2.py",
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
@@ -1461,6 +1478,7 @@
   "velocity.reporting.notify": {
    "file": "velocity/reporting/notify.py",
    "imported_by": [
+    "velocity.config.startup",
     "velocity.reporting.alerts",
     "velocity.reporting.login",
     "velocity.research.requests"
@@ -1471,6 +1489,7 @@
    ],
    "tests": [
     "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_research_requests.py"
@@ -1485,6 +1504,7 @@
     "velocity.broker.types",
     "velocity.config.keychain",
     "velocity.config.loader",
+    "velocity.config.startup",
     "velocity.engine.journal",
     "velocity.engine.runner",
     "velocity.ledger.log",
@@ -1504,6 +1524,7 @@
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_config.py",
     "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_ledger.py",

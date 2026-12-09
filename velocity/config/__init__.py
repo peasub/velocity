@@ -21,6 +21,13 @@ returns frozen ``Settings`` or raises ``ConfigError`` naming the problem:
 - an account allow-list without the machine-local receipt key ``velocity-receipt-key``, or a secret that is not
   text. A blank safety secret counts as missing and blocks new entries.
 
+A knob in ``config/knobs.toml`` that is not a table with a value, or whose value is not text, a whole number,
+true/false or a float, refuses to start too (S14-P01).
+
+Each start's ``config_loaded`` and ``config_changed`` records, with every field of DATA_CONTRACTS §3, are built by
+``velocity.config.startup.startup_records`` (S14-P01), imported from there so that loading settings never imports the
+notifier. ``knob_values`` lists every knob but the RISK ones, which enter ``risk_hash`` only (ADR-002 rule 3).
+
 The Gateway port, the account kind at connect and the allow-list match are checked again by risk after connecting
 (ARCHITECTURE §2.1). The ``risk`` section and the allow-list are not in ``Settings.sections`` or the receipt; they
 are handed only to ``velocity.risk`` through ``Settings.risk_contract_for_risk("velocity.risk")`` (ADR-002 rule 3,
