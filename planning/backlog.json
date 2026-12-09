@@ -11580,37 +11580,41 @@
         {
           "id": "S14-P02",
           "title": "Exit plans across a restart: each held position's plan rebuilt from its BUY's decision record",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "goal": "A restart in the middle of a hold keeps every position's exit plan, so it still sells at its time limit and before an earnings release instead of holding with NO_EXIT_PLAN.",
           "tasks": [
             {
               "t": "Exit plans across a restart (Juno S11-P04 review, P2-4; Quinn + Kai): at start, rebuild each held position's exit plan from the ledger's decision record of the BUY that opened it (DATA_CONTRACTS §3 `plan`; the decision id Executor.opened() names), e.g. run(..., plans=...) or a ledger read; test: a restart in the middle of a hold still sells at the time limit and before a release. Until then a restart leaves positions NO_EXIT_PLAN",
-              "done": false
+              "done": true
             },
             {
               "t": "The plan is read exactly as velocity.engine.journal.decision_record wrote it (the shape S13-P03's writer appends), never recomputed from today's settings or bars",
-              "done": false
+              "done": true
             },
             {
               "t": "The rebuild never loosens a working stop: a working stop above the plan's first stop (a raise already made by amend) stands; risk may only tighten (ARCHITECTURE §3.2)",
-              "done": false
+              "done": true
             },
             {
               "t": "A BUY decision record that cannot be found or read leaves that position NO_EXIT_PLAN, which alerts the operator (Telegram; S12-P05's task from Juno's S11-P04 review, P2-3): fail closed, never a guessed plan",
-              "done": false
+              "done": true
             },
             {
               "t": "One engine (ADR-006): a BACKTEST replay stopped and restarted mid-hold gives the same exits as the same run without the restart",
-              "done": false
+              "done": true
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "Root fix (routed from S11-P12, Juno build review P3-R2-1): the decision ledger checks each leg through Leg on append, so a bad leg is refused at write time, not only in the outcome position reader (owner Kai; Juno reviews)",
+              "done": true
+            },
+            {
+              "t": "Juno's review (docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md) follow-ups, routed by Atlas: P3-1 the ledger checks the whole decision through Proposal.from_record (9 records the ledger takes but the outcome reader refuses); P3-2 a test that a BUY approved in this run is never rebuilt; P3-3 reword `earlier` and add a two-restart test; P3-4 stale docs (DATA_CONTRACTS.md:163, §3 leg check, exits.py:96); P3-5 service.py:149 PAPER start step, to S14-P07; P3-6 outcomes.py ExitPlan.from_record",
               "done": false
             }
           ],
@@ -15267,6 +15271,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Kai built S13-P10 (each IBKR execution counted once, a missing commission stays pending and never counts as zero, corrections replace the earlier row). Juno checked: no serious issues, 8 small follow-ups added as a task. Package stays in progress: wiring into paper/live waits for S17-P02, and two other tasks need a design or a small follow-up."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai's S14-P02 is finished and Juno passed it with small follow-ups. A restart in the middle of a hold now rebuilds each position's exit plan from its buy record, never loosens a stop, and fails closed with an urgent alert if the record is missing. The ledger now refuses a bad leg when it is written. I fixed the one alert wording Juno flagged (do not sell by hand while the engine runs). Six small follow-ups are one open task. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21079,6 +21090,24 @@
         "by": "nova",
         "item": "S13-P10",
         "did": "Cloud cycle: claimed, ran Kai (Opus xhigh) then Juno (Opus xhigh), merged wip/S13-P10, released claim."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S14-P02",
+        "did": "Built S14-P02 (earlier cloud cycle, wip/S14-P02): exit plans rebuilt across a restart; ledger checks each leg through Leg; 64 new tests."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S14-P02",
+        "did": "Round 1 review of S14-P02: PASS WITH FOLLOW-UPS, 0 P0/P1, 1 P2 (alert wording, fixed), 6 P3 (docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md); 20/23 mutants killed."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S14-P02",
+        "did": "Cloud cycle: took over Kai's S14-P02 branch, ran Juno (Opus xhigh), fixed P2-1 wording, routed P3s as a task, merged, released claim."
       }
     ],
     "last_weekly": "2026-W50"
