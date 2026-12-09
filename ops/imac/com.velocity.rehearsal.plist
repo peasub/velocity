@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Velocity: the BACKTEST rehearsal service (S18-P02 template; S18-P08 installs it, S18-P09 drills it).
+  It proves the service, its restarts, logs and alerts with no broker object at all, until Gates F and G pass and
+  S17-P05 switches the PAPER job on instead. The two jobs never run together: they share the runtime lock.
+  A template: S18-P08's install steps replace __HOME__ with the iMac user's home folder and install it in
+  ~/Library/LaunchAgents (the logged-in session).
+  The one entry point, the same as the PAPER job's but for the mode: python -m velocity.runtime with the mode named.
+  KeepAlive: restarted after a crash or a failed start, never after a clean exit (0); at least 60 seconds between
+  starts; after 5 restarts within an hour the service stops itself and logs the alert (velocity.runtime.restarts).
+  Its own label; it never touches another job or process. Paths are outside the protected home folders.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.velocity.rehearsal</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/velocity-runtime/venv/bin/python</string>
+		<string>-m</string>
+		<string>velocity.runtime</string>
+		<string>--mode</string>
+		<string>BACKTEST</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__HOME__/velocity-runtime/app</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+		<key>Crashed</key>
+		<true/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+	<key>ExitTimeOut</key>
+	<integer>30</integer>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>__HOME__/velocity-runtime/logs/rehearsal.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/velocity-runtime/logs/rehearsal.log</string>
+</dict>
+</plist>

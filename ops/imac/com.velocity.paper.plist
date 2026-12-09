@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Velocity: the PAPER service (S18-P02; docs/ARCHITECTURE.md section 6).
+  A template: S18-P08's install steps replace __HOME__ with the iMac user's home folder and install it in
+  ~/Library/LaunchAgents, so it runs in the logged-in session where the login Keychain is open (ADR-002 rule 7).
+  Switched on only in S17-P05, after Gates F and G; until then the rehearsal job (BACKTEST) runs instead.
+  The one entry point, the same for the first start and every restart: python -m velocity.runtime with the mode named.
+  Every start takes the runtime lock, passes the crash-loop guard and runs the whole start sequence before the day.
+  KeepAlive: launchd restarts it after a crash or a failed start (a non-zero exit or a crash signal), never after a
+  clean exit (0). ThrottleInterval: at least 60 seconds between starts. After 5 restarts within an hour the
+  service stops itself, alerts the operator and exits 0, so launchd stops too (velocity.runtime.restarts).
+  Its own label; it never touches another job or process. Paths are outside the protected home folders.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.velocity.paper</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/velocity-runtime/venv/bin/python</string>
+		<string>-m</string>
+		<string>velocity.runtime</string>
+		<string>--mode</string>
+		<string>PAPER</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__HOME__/velocity-runtime/app</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+		<key>Crashed</key>
+		<true/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+	<key>ExitTimeOut</key>
+	<integer>30</integer>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>__HOME__/velocity-runtime/logs/paper.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/velocity-runtime/logs/paper.log</string>
+</dict>
+</plist>

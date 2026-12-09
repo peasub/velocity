@@ -1,5 +1,5 @@
 {
- "module_count": 97,
+ "module_count": 104,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -207,7 +207,9 @@
   },
   "velocity.config": {
    "file": "velocity/config/__init__.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.runtime.service"
+   ],
    "imports": [
     "velocity.config.loader"
    ],
@@ -246,7 +248,10 @@
     "velocity.broker.gateway",
     "velocity.broker.ibkr",
     "velocity.broker.wiring",
-    "velocity.config"
+    "velocity.config",
+    "velocity.runtime.layout",
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
    ],
    "imports": [
     "velocity.reporting.redact",
@@ -264,6 +269,7 @@
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },
@@ -317,6 +323,8 @@
     "velocity.risk.engine",
     "velocity.risk.halts",
     "velocity.risk.stop_price",
+    "velocity.runtime.research_job",
+    "velocity.runtime.restarts",
     "velocity.studies.baselines",
     "velocity.studies.panel",
     "velocity.studies.vh",
@@ -1219,7 +1227,8 @@
     "velocity.engine.resume",
     "velocity.engine.runner",
     "velocity.ledger",
-    "velocity.ledger.outcome"
+    "velocity.ledger.outcome",
+    "velocity.runtime.service"
    ],
    "imports": [
     "velocity.ledger.outcome",
@@ -1237,6 +1246,7 @@
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p14.py"
    ]
@@ -1402,7 +1412,8 @@
   "velocity.reporting.alerts": {
    "file": "velocity/reporting/alerts.py",
    "imported_by": [
-    "velocity.reporting.login"
+    "velocity.reporting.login",
+    "velocity.runtime.service"
    ],
    "imports": [
     "velocity.data.bars",
@@ -1415,6 +1426,7 @@
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_s13_p14.py"
    ]
   },
@@ -1478,7 +1490,10 @@
     "velocity.research.provider",
     "velocity.research.requests",
     "velocity.risk.engine",
-    "velocity.risk.halt_history"
+    "velocity.risk.halt_history",
+    "velocity.runtime.research_job",
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
    ],
    "imports": [],
    "tests": [
@@ -1491,7 +1506,8 @@
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
     "tests/velocity/test_notify.py",
-    "tests/velocity/test_redact.py"
+    "tests/velocity/test_redact.py",
+    "tests/velocity/test_runtime_s18p02.py"
    ]
   },
   "velocity.research": {
@@ -1625,7 +1641,8 @@
     "velocity.reporting.alerts",
     "velocity.research.archive",
     "velocity.research.drive_match",
-    "velocity.research.requests"
+    "velocity.research.requests",
+    "velocity.runtime.restarts"
    ],
    "imports": [
     "velocity.data.bars"
@@ -2026,6 +2043,97 @@
     "tests/velocity/test_sim_orders.py",
     "tests/velocity/test_sizing_s12p03.py",
     "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.runtime": {
+   "file": "velocity/runtime/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.__main__": {
+   "file": "velocity/runtime/__main__.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.runtime.service"
+   ],
+   "tests": []
+  },
+  "velocity.runtime.layout": {
+   "file": "velocity/runtime/layout.py",
+   "imported_by": [
+    "velocity.runtime.research_job",
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
+   ],
+   "imports": [
+    "velocity.config.loader"
+   ],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.lock": {
+   "file": "velocity/runtime/lock.py",
+   "imported_by": [
+    "velocity.runtime.research_job",
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.research_job": {
+   "file": "velocity/runtime/research_job.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.reporting.redact",
+    "velocity.runtime.layout",
+    "velocity.runtime.lock"
+   ],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.restarts": {
+   "file": "velocity/runtime/restarts.py",
+   "imported_by": [
+    "velocity.runtime.service"
+   ],
+   "imports": [
+    "velocity.config.loader",
+    "velocity.data.bars",
+    "velocity.reporting.redact",
+    "velocity.research.jsonl",
+    "velocity.runtime.layout",
+    "velocity.runtime.lock"
+   ],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.service": {
+   "file": "velocity/runtime/service.py",
+   "imported_by": [
+    "velocity.runtime.__main__"
+   ],
+   "imports": [
+    "velocity.config",
+    "velocity.config.loader",
+    "velocity.ledger.log",
+    "velocity.reporting.alerts",
+    "velocity.reporting.redact",
+    "velocity.runtime.layout",
+    "velocity.runtime.lock",
+    "velocity.runtime.restarts"
+   ],
+   "tests": [
+    "tests/velocity/test_runtime_s18p02.py"
    ]
   },
   "velocity.studies": {

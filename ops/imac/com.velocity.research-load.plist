@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Velocity: the research loads' own job (S18-P02 template; ADR-014 rule 4: from S17 research loads share the paper
+  Gateway's request pacing, so they run on the iMac outside the daily decision window).
+  Starts at 19:00 on the iMac's clock, Monday to Friday: 21:00 to 22:00 US/Eastern whether the iMac's zone is UTC-7
+  or UTC-8, hours after the decision window (07:00 to 20:00 US/Eastern) closes and before the paper Gateway's nightly
+  restart (about 00:45 on the iMac's clock). Not at load and no KeepAlive: a start at login could fall inside the
+  window, and the job itself refuses to run there and stops each load before the next window opens
+  (velocity.runtime.research_job). PAPER names the Gateway its loads read, read-only; it never sends an order.
+  A template: S18-P08's install steps replace __HOME__ and install it in ~/Library/LaunchAgents.
+  Its own label; it never touches another job or process. Paths are outside the protected home folders.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.velocity.research-load</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/velocity-runtime/venv/bin/python</string>
+		<string>-m</string>
+		<string>velocity.runtime.research_job</string>
+		<string>--mode</string>
+		<string>PAPER</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__HOME__/velocity-runtime/app</string>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+		<dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+	</array>
+	<key>StandardOutPath</key>
+	<string>__HOME__/velocity-runtime/logs/research-load.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/velocity-runtime/logs/research-load.log</string>
+</dict>
+</plist>
