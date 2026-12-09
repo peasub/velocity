@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-12-09 (cloud, Nova):** Daily loop and W50 weekly review done. S18-P02 built by Kai (Opus xhigh; `velocity/runtime`, `ops/imac/` plists, ARCHITECTURE §6; tests/velocity 4,340 pass) and merged; status REVIEW for Juno (Opus xhigh). Juno to check Kai's choices: one lock for all modes, restart counting across clean stops, 07:00-20:00 ET window, 5 restarts/hour. Atlas: reword the task line "nobody logs in to the iMac remotely" (reversed 2026-12-05). Follow-ups: S17-P03 bounded Gateway wait, S18-P08 rehearsal alert proof, S17 name research loads. Claim released.
 - **2026-12-09 (local, Nova):** The operator: "where are wes tanding on the project lets push". Juno's S18-P10 round 2: PASS WITH FIXES (no P0-P2); Nova made the mechanical fixes R2-1..R2-5, added a Sunday 12:00 start (the Saturday-night restart had ended the session 12-05 until Monday 05:00), redeployed (PASS); back to REVIEW for Juno's short diff check. R2-6 (AGENTS.md and role-file iMac wording) placed as S18-P11 for Ari. Kai (local, Opus xhigh) is fixing S13-P14's round-1 must-fixes P2-1/P2-2. Asked the operator to create Velocity's second IBKR username (S13-P13) and a Telegram bot (S18-P04). The IBC log holds the paper account id in window titles: it stays on the iMac.
 
 - **2026-12-05 (cloud, Nova):** S14-P09: Juno's diff check of Kai's fixes PASS (no P0-P2; `docs/reviews/S14-P09_REVIEW_2026-12-05.md`). Five new P3s and Atlas's P2-5 routing are one open task; package stays IN PROGRESS. Claim released.

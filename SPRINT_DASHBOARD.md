@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-09:** Cloud cycle: Kai built S18-P02 (runtime folder outside ~/Documents, three launchd templates, restarts that always go through the start sequence, crash-loop stop with an alert). Tests pass (tests/velocity 4,340). Waits for Juno's review (Opus). Nothing needed from you.
 - **2026-12-05:** S12-P07 (Gate F risk tests) closed after Juno's final review. Gate F is still NOT passable: spread check, foreign-order rule, link_halt review and halt-file residuals are open (listed on the Gate F card). Nothing needed from you.
 - **2026-12-05:** The iMac's paper Gateway now logs itself in (it was stuck at its login screen). Your Keychain had the password in both items; fixed. Paper only, no orders through the API, and it stops after one failed login instead of retrying. The laptop's price loader reaches it again. AGENTS.md now says the iMac is Velocity's machine, in your words. macOS auto-install is off. Nothing needed from you.
-- **2026-12-05:** Juno's second check of S13-P06 passed with only small fixes left (no serious problems). Still to do: wire the new code into the engine and a rename's effect on a held stock's stop (Atlas routes). Nothing needed from you.
 
 ## Breakthroughs
 
@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 8 of 21 sprints · 120 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 257 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 135 · Vera 27 · Juno 182 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
+- **Done:** 8 of 21 sprints · 120 of 168 planned packages
+- **Activity** (finished steps in team.log): Nova 259 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 136 · Vera 27 · Juno 183 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-09 · S00-P11: Atlas board check (by Nova): board and backlog match; 12 packages ready for cloud cycles, at least 3 with owners, no PLAN NEEDED. |
+| 🧭 Nova | Scrum master | 2026-12-09 · S18-P10: Juno round-2 mechanical fixes R2-1..R2-5, Sunday 12:00 start, account-id note; iMac bootout check clean; redeployed PASS; back to REVIEW for her diff check. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-09 · S18-P02: Built velocity/runtime (layout, lock, restarts, service, research_job), 3 launchd templates in ops/imac, ARCHITECTURE §6.1-6.3 and DATA_CONTRACTS §5 restart record; 55 tests, code-review fixes in; on wip/S18-P02, REVIEW for Juno. |
 | 🧪 Vera | Tester | 2026-12-04 · S12-P07: Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed. |
-| ✅ Juno | Reviewer | 2026-12-05 · S18-P10: Round 1 review (Opus xhigh): PASS WITH FIXES, no P0/P1; 3 P2 must-fixes (ADR record, duplicate-key bypass, IBC login retry and user=password) and 6 P3s; 24 mutants (15 killed), 9 probes. |
+| ✅ Juno | Reviewer | 2026-12-09 · S18-P10: Round 2 diff review (Opus xhigh): PASS WITH FIXES; the three P2s closed, six new P3s (two tests, a pipefail flaw in the installer's PASS check, bootout, time-zone wording, ADR quote and acceptance; AGENTS.md wording for Atlas); 24 probes, 25 mutants; tests suite passes. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |
@@ -103,7 +103,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 11/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | DONE | 8/8 done |
-| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 1/10 done |
+| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 1/11 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 4/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | IN PROGRESS | 0/9 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |

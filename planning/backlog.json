@@ -15042,6 +15042,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S12-P07 (Gate F risk tests) closed after Juno's final review. Gate F is still NOT passable: spread check, foreign-order rule, link_halt review and halt-file residuals are open (listed on the Gate F card). Nothing needed from you."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai built S18-P02 (runtime folder outside ~/Documents, three launchd templates, restarts that always go through the start sequence, crash-loop stop with an alert). Tests pass (tests/velocity 4,340). Waits for Juno's review (Opus). Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20736,7 +20743,7 @@
         "did": "Juno round 1 must-fixes P2-1 (each kill-switch cancel tried on its own; SeamError names the ids that raised) and P2-2 (the resume alert says what happens next per order; an unsent REDUCE is not sold again); 14 mutants killed; to REVIEW."
       },
       {
-        \"date\": \"2026-12-09\",
+        "date": "2026-12-09",
         "by": "kai",
         "item": "S18-P02",
         "did": "Built velocity/runtime (layout, lock, restarts, service, research_job), 3 launchd templates in ops/imac, ARCHITECTURE §6.1-6.3 and DATA_CONTRACTS §5 restart record; 55 tests, code-review fixes in; on wip/S18-P02, REVIEW for Juno."
