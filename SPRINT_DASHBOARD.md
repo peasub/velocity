@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 123 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 261 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 49 · Kai 137 · Vera 27 · Juno 186 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 262 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 49 · Kai 138 · Vera 27 · Juno 186 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-09 · S18-P02: Claimed Juno's review, ran it, recorded the verdict and closed the package; model sonnet. |
+| 🧭 Nova | Scrum master | 2026-12-09 · S18-P03: Claimed and ran the package, set REVIEW for Juno; model sonnet. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
-| 🔧 Kai | Senior developer | 2026-12-09 · S06-P13: Built the read-only watch-list reader and CLI with 32 tests (e9b912f): 144 admitted, 13 refused, 60 aliases folded; model sonnet, effort high. |
+| 🔧 Kai | Senior developer | 2026-12-09 · S18-P03: Chose runtime Python 3.14 from S18-P01's facts, wrote it into ADR-015 rule 1, added the daily 'runtime' CI job; 3.14 suites unverified here (no 3.14 on the cloud host); model sonnet. |
 | 🧪 Vera | Tester | 2026-12-04 · S12-P07: Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed. |
 | ✅ Juno | Reviewer | 2026-12-09 · S18-P02: Reviewed the runtime and launchd service: PASS WITH FOLLOW-UPS (4 P2, 4 P3), 58 runtime tests and 4,376 in tests/velocity pass, 15 mutants (5 survived); model opus, effort xhigh. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |

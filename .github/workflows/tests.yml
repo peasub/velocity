@@ -4,6 +4,8 @@ name: tests
 # counts at least one minute; the team pushes about 80 times a day and every session runs the suites before it
 # commits. Every 4 hours: 2 jobs; the daily 06:05 run has only the Python 3.11 resources job (about 13 jobs a day, about
 # 390 minutes a month at under a minute each). GitHub may run scheduled jobs late or skip them.
+# S18-P03: the runtime host's Python (3.14, ADR-015 rule 1) runs tests/velocity once a day (the 06:05 run), on pull
+# requests and by hand, so it adds about one job a day, not six.
 on:
   schedule:
     - cron: "23 */4 * * *"
@@ -112,3 +114,22 @@ jobs:
           python -c "import ib_async"
           python -m pytest tests/velocity/test_broker_ibkr.py tests/velocity/test_contracts_s13p06.py -q \
             -k "ib_async_s_own_classes"
+
+  runtime:
+    name: velocity package on the runtime Python (3.14)
+    if: github.event.schedule != '23 */4 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements/data.txt
+      - name: Install (pinned by hash)
+        run: |
+          python -m pip install --require-hashes -r requirements/data.txt
+          python -m pip install -e resources pytest
+      - name: Test (the velocity package on the iMac's Python)
+        run: python -m pytest tests/velocity -q

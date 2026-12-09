@@ -9677,22 +9677,22 @@
         {
           "id": "S18-P03",
           "title": "Runtime Python fixed (3.12 to 3.14) and added to CI",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The iMac's Python version is chosen from its facts and pinned, and CI tests Velocity on that same version.",
           "tasks": [
             {
               "t": "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)",
-              "done": false
+              "done": true
             },
             {
               "t": "Chosen from S18-P01's facts: the version with macOS x86_64 wheels for every pinned package, with its reason in ADR-015 (rule 1)",
-              "done": false
+              "done": true
             },
             {
               "t": "CI runs tests/velocity on it inside the free Actions minutes (S00-P16)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9701,7 +9701,17 @@
           ],
           "depends": [
             "S18-P01"
-          ]
+          ],
+          "notes": [
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Runtime Python chosen: 3.14 (already on the iMac, wheels for all 43 pins; ADR-015 rule 1). CI job 'runtime' runs tests/velocity on 3.14 once a day, on PRs and by hand. UNVERIFIED until its first green run: this cloud host has no 3.14. Juno to review."
+            }
+          ],
+          "review_since": "2026-12-09"
         },
         {
           "id": "S18-P04",
@@ -13558,6 +13568,13 @@
   ],
   "comments_read_through": "2026-11-29T18:04:17.858Z",
   "session_notes": [
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the iMac will run Python 3.14 (it is already installed there and every pinned package has a wheel). CI now tests Velocity on 3.14 once a day. Not proven yet: it needs its first green CI run. Juno reviews next. Nothing needed from you."
+    },
     {
       "date": "2026-12-04",
       "from": "Claude",
@@ -20871,6 +20888,18 @@
         "by": "nova",
         "item": "S18-P02",
         "did": "Claimed Juno's review, ran it, recorded the verdict and closed the package; model sonnet."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S18-P03",
+        "did": "Chose runtime Python 3.14 from S18-P01's facts, wrote it into ADR-015 rule 1, added the daily 'runtime' CI job; 3.14 suites unverified here (no 3.14 on the cloud host); model sonnet."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S18-P03",
+        "did": "Claimed and ran the package, set REVIEW for Juno; model sonnet."
       }
     ],
     "last_weekly": "2026-W50"
