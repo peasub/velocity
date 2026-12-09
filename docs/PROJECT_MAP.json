@@ -627,7 +627,10 @@
    "imported_by": [
     "velocity.engine.runner",
     "velocity.engine.view",
-    "velocity.engine.wiring"
+    "velocity.engine.wiring",
+    "velocity.runtime.research_job",
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
    ],
    "imports": [
     "velocity.data.bars",
@@ -1642,7 +1645,8 @@
     "velocity.research.archive",
     "velocity.research.drive_match",
     "velocity.research.requests",
-    "velocity.runtime.restarts"
+    "velocity.runtime.restarts",
+    "velocity.runtime.service"
    ],
    "imports": [
     "velocity.data.bars"
@@ -2091,6 +2095,7 @@
    "imported_by": [],
    "imports": [
     "velocity.data.bars",
+    "velocity.engine.clock",
     "velocity.reporting.redact",
     "velocity.runtime.layout",
     "velocity.runtime.lock"
@@ -2107,6 +2112,7 @@
    "imports": [
     "velocity.config.loader",
     "velocity.data.bars",
+    "velocity.engine.clock",
     "velocity.reporting.redact",
     "velocity.research.jsonl",
     "velocity.runtime.layout",
@@ -2124,9 +2130,11 @@
    "imports": [
     "velocity.config",
     "velocity.config.loader",
+    "velocity.engine.clock",
     "velocity.ledger.log",
     "velocity.reporting.alerts",
     "velocity.reporting.redact",
+    "velocity.research.jsonl",
     "velocity.runtime.layout",
     "velocity.runtime.lock",
     "velocity.runtime.restarts"

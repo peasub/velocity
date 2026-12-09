@@ -393,8 +393,8 @@ def test_an_alert_that_fails_never_changes_the_stop(tmp_path):
 
 # --- the service: the one entry point ----------------------------------------------------------------------------
 
-STEP_NAMES = ["mode agreement", "single-instance lock", "ledger chain", "settings records", "account and mode",
-              "reconciliation STARTUP", "exit plans"]
+STEP_NAMES = ["mode agreement", "runtime layout", "single-instance lock", "ledger chain", "settings records",
+              "account and mode", "reconciliation STARTUP", "exit plans"]
 
 
 def _steps(calls: list, fail: str | None = None) -> list:
@@ -408,18 +408,20 @@ def _steps(calls: list, fail: str | None = None) -> list:
     return [(n, make(n)) for n in STEP_NAMES]
 
 
-def _day(calls: list, crash: bool = True):
+def _day(calls: list, end: str = "crash"):
     def day(ctx):
         calls.append("day")  # the only place a send can happen
-        if crash:
+        if end == "crash":
             raise RuntimeError("the day crashed")
+        if end == "stop":
+            ctx.stop.set()  # as SIGTERM does
     return day
 
 
-def _run(tmp_path, clock, calls, *, mode="PAPER", fail=None, crash=True, policy=SMALL, alert=None, **kw) -> int:
+def _run(tmp_path, clock, calls, *, mode="PAPER", fail=None, end="crash", policy=SMALL, alert=None, **kw) -> int:
     seen = kw.pop("seen", [])
     return service.main(["--mode", mode], layout=_layout(tmp_path), steps=kw.pop("steps", _steps(calls, fail)),
-                        day=kw.pop("day", _day(calls, crash)), clock=clock, policy=policy,
+                        day=kw.pop("day", _day(calls, end)), clock=clock, policy=policy,
                         alert=alert or (lambda i, t, at: seen.append(i)), handle_signals=kw.pop("signals", False))
 
 
@@ -472,18 +474,20 @@ def test_a_crash_loop_stops_the_service_and_alerts_the_operator_once(tmp_path, c
                          now=clock) == 0
     assert "launchctl kickstart gui/$(id -u)/com.velocity.paper" in capsys.readouterr().out
     calls = []
-    assert _run(tmp_path, clock, calls, crash=False, alert=alert) == service.EXIT_STOPPED
+    assert _run(tmp_path, clock, calls, end="stop", alert=alert) == service.EXIT_STOPPED
     assert calls == STEP_NAMES + ["day"]
 
 
-def test_the_rehearsal_logs_its_alert_and_writes_no_outbox(tmp_path, caplog):
+def test_the_rehearsal_logs_its_alert_once_and_writes_no_outbox(tmp_path, caplog):
     clock = Clock()
     alert = service.default_alert(Mode.BACKTEST, tmp_path / "alerts")
-    for _ in range(5):
+    for _ in range(7):  # 4 starts, the stop, then 2 refused starts
         _run(tmp_path, clock, [], mode="BACKTEST", alert=alert)
         clock.tick(61)
     assert _record(tmp_path, "backtest")["stopped"]
-    assert any("ALERT service-stopped:BACKTEST" in r.getMessage() for r in caplog.records)
+    messages = [r.getMessage() for r in caplog.records]
+    assert sum("ALERT service-stopped:BACKTEST" in m for m in messages) == 1  # later refusals raise no new alert
+    assert sum("refused: the BACKTEST service is stopped" in m for m in messages) == 2
     assert not (tmp_path / "alerts").exists()  # a replay never writes an outbox
 
 
@@ -531,32 +535,57 @@ def test_sigterm_is_a_clean_stop_and_the_next_start_is_a_first_start(tmp_path):
     assert signal.getsignal(signal.SIGTERM) is before
     assert _record(tmp_path)["running_since"] is None and _record(tmp_path)["last_clean_stop"]
     calls: list = []
-    _run(tmp_path, clock, calls, crash=False)
+    _run(tmp_path, clock, calls, end="stop")
     assert _record(tmp_path)["restarts"] == []
 
 
-def test_sigterm_during_the_start_sequence_stops_before_the_next_step_and_the_day(tmp_path):
+def test_a_stop_before_the_lock_is_a_clean_stop(tmp_path):
+    fired = []
+
+    def clock():  # the first reading is taken for the lock: SIGTERM arrives then
+        if not fired:
+            fired.append(True)
+            os.kill(os.getpid(), signal.SIGTERM)
+        return T0
+
+    calls: list = []
+    assert _run(tmp_path, clock, calls, signals=True) == service.EXIT_STOPPED
+    assert calls == [] and _record(tmp_path)["running_since"] is None  # never counted as a crash
+
+
+def test_a_day_that_ends_without_a_stop_request_is_a_failure(tmp_path):
+    clock = Clock()
+    calls: list = []
+    assert _run(tmp_path, clock, calls, end="return") == service.EXIT_RESTART  # launchd restarts it, counted
+    assert calls[-1] == "day" and _record(tmp_path)["running_since"] is not None
+    clock.tick(61)
+    _run(tmp_path, clock, [], end="return")
+    assert len(_record(tmp_path)["restarts"]) == 1
+
+
+@pytest.mark.parametrize("at", ["ledger chain", "exit plans"])
+def test_sigterm_during_the_start_sequence_stops_before_the_next_step_and_the_day(tmp_path, at):
     calls: list = []
 
     def interrupted(ctx):
-        calls.append("ledger chain")
+        calls.append(at)
         os.kill(os.getpid(), signal.SIGTERM)
         assert ctx.stop.wait(10)
 
-    steps = [(n, s) if n != "ledger chain" else (n, interrupted) for n, s in _steps(calls)]
+    steps = [(n, s) if n != at else (n, interrupted) for n, s in _steps(calls)]
     assert _run(tmp_path, Clock(), calls, steps=steps, signals=True) == service.EXIT_STOPPED
-    assert calls == STEP_NAMES[:3]  # nothing after the stop request, and no day
+    assert calls == STEP_NAMES[:STEP_NAMES.index(at) + 1]  # nothing after the stop request, and no day
     assert _record(tmp_path)["running_since"] is None  # a clean stop
 
 
 def test_the_default_sequence_is_s14_p07_s_order_and_fails_closed():
     assert [n for n, _ in service.default_steps(Mode.PAPER)] == STEP_NAMES
-    assert [n for n, _ in service.default_steps(Mode.BACKTEST)] == STEP_NAMES[:2]  # no broker, no ledger
+    assert [n for n, _ in service.default_steps(Mode.BACKTEST)] == STEP_NAMES[:3]  # no broker, no ledger
     for mode in (Mode.LIVE, Mode.LIVE_READ_ONLY, Mode.DEV):
         with pytest.raises(ValueError):
             service.default_steps(mode)
     ctx = SimpleNamespace(mode=Mode.PAPER)
-    for name, step in service.default_steps(Mode.PAPER)[3:]:
+    for name, step in service.default_steps(Mode.PAPER)[4:]:
         with pytest.raises(service.NotBuilt):
             step(ctx)
     for mode in service.SERVICE_MODES:
@@ -575,7 +604,7 @@ def test_the_ledger_chain_step_stops_a_broken_ledger_before_the_day(tmp_path):
              ("ledger chain", service._ledger_chain)]
     calls: list = []
     clock = Clock()
-    assert _run(tmp_path, clock, calls, steps=steps, crash=False) == service.EXIT_STOPPED
+    assert _run(tmp_path, clock, calls, steps=steps, end="stop") == service.EXIT_STOPPED
     AppendLog.open(ledger, mode="PAPER").close()  # the service closed its copy: one writer per file
     with open(ledger, "ab") as f:
         f.write(b'{"garbage": 1}\n')
@@ -586,12 +615,24 @@ def test_the_ledger_chain_step_stops_a_broken_ledger_before_the_day(tmp_path):
     assert calls == []  # the day never ran
 
 
+def test_the_layout_step_refuses_a_ledger_under_documents_before_the_day(tmp_path):
+    def settings(ctx):
+        paths = {"ledger_path": Path.home() / "Documents" / "velocity-ledger" / "paper",
+                 "data_dir": tmp_path / "velocity-data"}
+        ctx.settings = SimpleNamespace(get=lambda section, key: paths[key])
+
+    calls: list = []
+    steps = [("mode agreement", settings), ("runtime layout", service._runtime_layout)]
+    assert _run(tmp_path, Clock(), calls, steps=steps) == service.EXIT_RESTART
+    assert calls == []  # the day never ran
+
+
 def test_the_real_entry_point_runs_as_a_process_and_fails_closed(tmp_path):
     env = {**os.environ, "HOME": str(tmp_path)}
     run = subprocess.run([sys.executable, "-m", "velocity.runtime", "--mode", "PAPER"], cwd=ROOT, env=env,
                          capture_output=True, text=True, timeout=120)
     assert run.returncode == service.EXIT_RESTART, run.stderr
-    for name in ("mode agreement", "single-instance lock", "ledger chain"):
+    for name in ("mode agreement", "runtime layout", "single-instance lock", "ledger chain"):
         assert f"start step: {name}" in run.stderr
     assert "not built yet: the settings records (S14-P01)" in run.stderr
     assert (tmp_path / "velocity-runtime" / "run" / "velocity.lock").exists()

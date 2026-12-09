@@ -32,6 +32,7 @@ from typing import Any, Callable, Sequence
 from zoneinfo import ZoneInfo
 
 from velocity.data.bars import as_utc
+from velocity.engine.clock import utc_now
 from velocity.reporting.redact import redact
 from velocity.runtime.layout import RuntimeLayout
 from velocity.runtime.lock import AlreadyRunning, RuntimeLock
@@ -65,12 +66,8 @@ def next_window_opens(at: dt.datetime) -> dt.datetime:
     raise AssertionError("a weekday comes within 8 days")
 
 
-def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
-
-
 def main(argv: Sequence[str] | None = None, *, layout: RuntimeLayout | None = None,
-         loads: Sequence[Sequence[str]] = RESEARCH_LOADS, clock: Callable[[], dt.datetime] = _now,
+         loads: Sequence[Sequence[str]] = RESEARCH_LOADS, clock: Callable[[], dt.datetime] = utc_now,
          run: Callable[..., Any] = subprocess.run) -> int:
     """Run the night's loads; always exit 0 (the job has no restart: launchd starts it again the next evening)."""
     parser = argparse.ArgumentParser(prog="python -m velocity.runtime.research_job", add_help=False,
@@ -103,7 +100,8 @@ def main(argv: Sequence[str] | None = None, *, layout: RuntimeLayout | None = No
             return 0
         done = failed = 0
         for index, load in enumerate(loads):
-            left = next_window_opens(clock()) - MARGIN - clock()
+            now = clock()
+            left = next_window_opens(now) - MARGIN - now
             if left <= dt.timedelta(0):
                 log.warning("deadline: %d load(s) wait for the next night", len(loads) - index)
                 break
