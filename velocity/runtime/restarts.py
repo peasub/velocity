@@ -5,7 +5,9 @@ restarts forever, so every start of the one entry point (``velocity.runtime.serv
 the runtime lock:
 
 - **A restart** is a start whose previous run never recorded a clean stop (a crash, a failed start step, a signal).
-  The first start after a clean stop, or ever, is not one.
+  The first start after a clean stop, or ever, is not one. Restarts are counted across clean stops while they are
+  inside the window (the stricter choice: stopping the service by hand between crashes does not reset the count);
+  only the operator's ``clear`` resets it.
 - **More than** ``max_restarts`` **restarts inside** ``restart_window_s`` and the guard stops the service: it writes
   ``stopped`` into the record, records one urgent alert, and the service exits 0, which launchd does not restart.
   Every later start is refused, with no new alert, until the operator clears the stop (``clear``). Fail closed: a
@@ -42,6 +44,7 @@ from typing import Any, Callable, Mapping
 
 from velocity.config.loader import Mode
 from velocity.data.bars import as_utc
+from velocity.engine.clock import utc_now
 from velocity.reporting.redact import redact
 from velocity.research.jsonl import iso_z
 from velocity.runtime.layout import JOB_NAMES, RuntimeLayout
@@ -88,7 +91,8 @@ def _validate(data: Mapping[str, Any]) -> None:
     restarts = data.get("restarts")
     if not isinstance(restarts, list) or not all(isinstance(t, str) for t in restarts):
         raise ValueError("restarts must be a list of times")
-    for t in restarts + [data.get("running_since") or "2000-01-01T00:00:00Z"]:
+    running = data.get("running_since")
+    for t in restarts + ([running] if running is not None else []):
         _time(t)
     stopped = data.get("stopped")
     if stopped is not None and not (isinstance(stopped, dict) and isinstance(stopped.get("alert_id"), str)
@@ -112,8 +116,13 @@ class RestartGuard:
         return {"schema": SCHEMA, "mode": self.mode.value, "running_since": None, "restarts": [], "stopped": None,
                 "starts": 0, "last_clean_stop": None, "clears": []}
 
-    def _warn(self, alert_id: str, text: str, at: dt.datetime) -> None:
-        log.error("ALERT %s: %s", alert_id, text)
+    def _warn(self, alert_id: str, text: str, at: dt.datetime, *, again: bool = False) -> None:
+        """Log the alert and record it in the outbox. ``again``: an alert already raised (the outbox keeps one per
+        id, so the operator is told once); the log then says the start was refused, not a new alert."""
+        if again:
+            log.error("refused: the %s service is stopped (alert %s raised at the stop)", self.mode.value, alert_id)
+        else:
+            log.error("ALERT %s: %s", alert_id, text)
         try:
             self._alert(alert_id, text, at)
         except Exception as exc:  # telemetry never changes what the guard decided (ARCHITECTURE §6)
@@ -138,7 +147,7 @@ class RestartGuard:
         data = data if data is not None else self._fresh()
         stopped = data.get("stopped")
         if stopped:
-            self._warn(stopped["alert_id"], stopped["text"], now)  # the outbox keeps one alert per id
+            self._warn(stopped["alert_id"], stopped["text"], now, again=True)  # re-recorded if the first try failed
             return Begin(Verdict.STOPPED, len(data["restarts"]), "stopped after a crash loop; the operator clears it")
         window = dt.timedelta(seconds=self.policy.restart_window_s)
         restarts = [t for t in data["restarts"] if now - _time(t) <= window]
@@ -211,7 +220,7 @@ class RestartGuard:
 
 
 def main(argv: list[str] | None = None, *, layout: RuntimeLayout | None = None,
-         now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc)) -> int:
+         now: Callable[[], dt.datetime] = utc_now) -> int:
     """``status`` prints the record; ``clear`` ends a stop, only while the service is not running (it takes the
     runtime lock). Exit 0 done, 1 refused or not recorded."""
     parser = argparse.ArgumentParser(prog="python -m velocity.runtime.restarts", description=__doc__.splitlines()[0])
