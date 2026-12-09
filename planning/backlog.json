@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-12-04",
+  "updated": "2026-12-09",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -4905,6 +4905,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Parked to 2027-01-04: SI2601 runs arrive weekly without it, and Kai's time goes to S13 and S14 first (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Question for you: SI2601 has written no new BOT DATA file since 2026-11-09 (the newest is SPWR_BOT_DATA_S2601_v2.0.2_FRESH_2026-11-09.json). The Ticker Repository still updates (2026-12-06), but without fresh BOT DATA runs the paper loop has 0 names it can buy (S06-P13, Sage's count). This package was parked on the belief that runs arrive weekly. Can you restart the weekly BOT DATA export to the BOT DATA folder, or tell us where the new files now go? Reply on this card."
             }
           ],
           "wait_until": "2027-01-04"
@@ -5182,7 +5189,7 @@
         {
           "id": "S06-P13",
           "title": "SI2601's Ticker Repository: a read-only US watch list, the names with levels, and the T3 count (local)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "where": "local",
@@ -5190,15 +5197,15 @@
           "tasks": [
             {
               "t": "A read-only reader for the tab (Kai): US-listed rows only (OTC, Canadian, ETF, ETN and warrant rows refused), aliases folded into one stock, known_at stamped at read time; how it reads the tab without a secret in a file is settled first",
-              "done": false
+              "done": true
             },
             {
               "t": "Count the names that have a research run with entry and exit levels, against the 23 names Velocity uses today (Sage)",
-              "done": false
+              "done": true
             },
             {
               "t": "From S11-P03 (Remy's T3 note, ask 3; Sage, on the Mac, before paper): count the tickers whose runs carry more than one company key; zero means T3 is theory, any hit names the stocks (docs/reviews/S11-P03_REMY_T3_2026-11-05.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "The tab is a watch list, never a source of trade levels, holdings or backtest picks: SI2601 never places an order (ADR-010), IBKR is truth for holdings, and VH-05 keeps its pre-registered source",
@@ -5212,11 +5219,11 @@
           "acceptance": [
             {
               "t": "The watch list lists each US-listed ticker once, with its first-seen date and known_at, and tests show refused rows and folded aliases",
-              "done": false
+              "done": true
             },
             {
               "t": "The counts (names with levels; tickers with more than one company key) are in a signed note",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -5231,8 +5238,16 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from the operator's request of 2026-12-03 (local): \"there is a new tab on s2601 called ticker repository that can help you see all the tickers intirudcued in the sheet study and research that tab.\" Nova's note has the study; this package does its proposed next steps 1 and 3 and Remy's T3 count (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Built (local). Nova read the tab through the Google Sheets connector (read-only, no secret in any file; the Portfolio status column is not read) and saved a snapshot outside the repo (~/velocity-data/si2601/, 157 rows, SHA-256 52d14123...). Kai (Sonnet high) built velocity/research/ticker_repository.py and scripts/si2601_watchlist.py (e9b912f): 144 US names admitted, 13 refused (3 Canadian, 2 OTC, 1 warrant, 7 not in the US reference: GREY, METX, OBI, TELL, UNG, URA, UVIX), 60 aliases folded, 0 merges; 32 new tests. Sage's counts (docs/research/SI2601_LEVELS_AND_T3_COUNT_2026-12-09.md): 15 names have a run with entry and exit levels (11 of the 23), but 0 are fresh today: SI2601 has written no BOT DATA file since 2026-11-09. T3: no ticker carries two companies; AIRO, ARRY and DFLI carry two keys of one company (a run with an ISIN, a later one without), placed on S11-P06. Waits for Juno (Sonnet high)."
             }
-          ]
+          ],
+          "review_since": "2026-12-09"
         }
       ]
     },
@@ -7873,6 +7888,10 @@
             },
             {
               "t": "From S11-P03 (Juno S06-P02 round 2, carried O1, P2): age_days counts from known_at while staleness counts from generated_at; settle it before any rule reads age_days. Nit 11: MarketCalendar built per candidate (115-175 ms at 500 files)",
+              "done": false
+            },
+            {
+              "t": "From S06-P13 (Sage, 2026-12-09): AIRO, ARRY and DFLI each carry two company keys of one company (a run with a valid ISIN, a later run without one); bd.active_runs keeps both, so TICKER_SHARED could veto the company's own BUY while both are fresh. Rowan and Kai (Opus xhigh, floor 1) decide, with Remy, whether an ISIN-less rerun of the same company joins the ISIN run (supersedes links unchecked: UNVERIFIED); a dated ADR-010 change, never a quiet loosening of T3",
               "done": false
             }
           ],
@@ -15085,6 +15104,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Cloud cycle: Kai built S18-P02 (runtime folder outside ~/Documents, three launchd templates, restarts that always go through the start sequence, crash-loop stop with an alert). Tests pass (tests/velocity 4,340). Waits for Juno's review (Opus). Nothing needed from you."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Local cycle: S06-P13 built. Velocity now reads SI2601's Ticker Repository as a US watch list: 144 US names, 13 refused (Canadian, OTC, a warrant, ETFs). 15 names have research with buy and sell levels, but none is fresh: SI2601 has written no BOT DATA file since Nov 9, so paper would have 0 names to buy. Question for you on the S06-P10 card. Juno reviews next."
     }
   ],
   "breakthroughs": [
@@ -20795,6 +20821,24 @@
         "by": "juno",
         "item": "S18-P10",
         "did": "Diff check of Nova's c2f7974: R2-1 to R2-5 closed and the Sunday 12:00 start safe, PASS, DONE; 12 of 13 mutants killed; three P3s routed to S17-P05."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S06-P13",
+        "did": "Read the Ticker Repository tab via the Sheets connector into a snapshot outside the repo; mirrored 25 new BOT DATA files (newest run 2026-11-09); claimed for Kai; started Kai (sonnet, high) and Sage (sonnet, medium)."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S06-P13",
+        "did": "Built the read-only watch-list reader and CLI with 32 tests (e9b912f): 144 admitted, 13 refused, 60 aliases folded; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "sage",
+        "item": "S06-P13",
+        "did": "Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium."
       }
     ],
     "last_weekly": "2026-W50"
