@@ -99,6 +99,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
 from velocity.ledger.outcome import FIELDS as OUTCOME_FIELDS
@@ -144,6 +145,20 @@ HALT_EVENT_FIELDS = {"HALT": ("trigger", "policy", "security_id", "since", "thro
 HALT_TRIGGERS = ("DAILY_LOSS", "TOTAL_LOSS", "UNKNOWN_RESULT", "RECONCILIATION_MISMATCH", "UNEXPLAINED_QTY",
                  "CONNECTION_LOST", "STALE_INPUT", "KNOWN_QTY_DIFF", "PRICE_BREACH", "OPERATOR_KILL")
 HALT_POLICIES = ("STOP_ENTRIES", "CANCEL_PENDING_ENTRIES", "REDUCE", "FLATTEN")
+# who may release a halt of each trigger (velocity.risk.halts.releasers; a test keeps them equal): () nobody, None any
+# maker with recorded evidence, so a RELEASE the halt table forbids is refused (Juno's S14-P09 round 5, R5-P3-2)
+HALT_RELEASERS: Mapping[str, frozenset[str] | None] = MappingProxyType({
+    "DAILY_LOSS": frozenset(),  # it ends after its own session
+    "TOTAL_LOSS": frozenset({"operator"}),
+    "UNKNOWN_RESULT": frozenset({"commissionReport", "flex"}),  # its resolvers, with its resolution
+    "RECONCILIATION_MISMATCH": None,
+    "UNEXPLAINED_QTY": None,
+    "CONNECTION_LOST": frozenset({"reconciliation"}),
+    "STALE_INPUT": None,
+    "KNOWN_QTY_DIFF": None,
+    "PRICE_BREACH": None,
+    "OPERATOR_KILL": frozenset({"operator"}),
+})
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
 ORDER_ACTIONS = frozenset({"BUY", "TRIM", "EXIT"})  # the actions whose proposals carry order legs
 VERDICTS = frozenset({"APPROVED", "SHRUNK", "VETOED"})
@@ -511,6 +526,11 @@ def _check_halt_event(record: Mapping[str, Any], plain: Mapping[str, Any]) -> No
         if type(record["after"]) is not dt.date or record["after"] < since or words is None:
             raise LedgerRefused("a RELEASE halt_event names the last session the halt binds (after, a date no earlier "
                                 "than its since) and the operator's words or the evidence")
+        allowed = HALT_RELEASERS[plain["trigger"]]
+        if allowed is not None and plain["by"] not in allowed:  # round 5, R5-P3-2: the halt table's rule
+            raise LedgerRefused(f"a {plain['trigger']} halt is released only by "
+                                f"{' or '.join(sorted(allowed)) or 'nobody (it ends after its own session)'}, "
+                                f"not by {plain['by']!r}")
         return
     through = record["through"]
     if through is not None and (type(through) is not dt.date or through < since):

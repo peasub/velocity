@@ -10,6 +10,10 @@ read (Vera's S12-P07 finding F1; Juno's S12-P07 review P1-1; ADR-012: ambiguity 
 - **Juno's round 4** (``docs/reviews/S14-P09_REVIEW_2026-12-04.md``): ids unique beyond the file and releases that
   name their halt's facts (P2-1), the problem naming each lacking halt and the TWS steps (P2-2), halts known only from
   ``halt_event``s (P2-4), the history alert urgent (P3-2), trigger and policy values append-only (P3-3).
+- **Juno's round 5** (``docs/reviews/S14-P09_REVIEW_2026-12-05.md``): a pending result registered again has the
+  ledger's facts only with the execution's own time (R5-P3-1); a release by a maker the halt table forbids is refused
+  by the ledger and ends nothing in the history (R5-P3-2); a REDUCE sells once (R5-P3-3 (c)); a ``v1`` and a ``v2``
+  release of one halt keep the longer bind (R5-P3-4, mutant N9).
 
 The command tool's half (it writes the record after the file) is in ``test_kill_command_s14p09.py``. All account ids
 are obvious fakes. Nothing connects to anything, and no order is placed, changed or cancelled.
@@ -30,12 +34,13 @@ from test_risk_engine import (AAA, BBB, CAL, DAY, LIVE_LIMITS, PAPER_ACCOUNT, PA
 from test_risk_s12p07 import approved_reviews, exit_of, live
 from velocity.ledger import AppendLog, LedgerRefused, stored
 from velocity.ledger.halt_file import HaltFile
-from velocity.ledger.log import HALT_POLICIES, HALT_TRIGGERS
+from velocity.ledger.log import HALT_POLICIES, HALT_RELEASERS, HALT_TRIGGERS
 from velocity.reporting.redact import redact
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.halt_history import (EVENT_KIND, EVENT_SCHEMA, V1_SCHEMA, HaltHistory, event_key, event_record,
                                         ref_of)
-from velocity.risk.halts import Halt, HaltBook, HaltState, Policy, Release, Trigger, halt_stamp
+from velocity.risk.halts import (NAME, RESOLVERS, TABLE, Ends, Halt, HaltBook, HaltState, Policy, Release, Resolution,
+                                 Trigger, _Book, _refused, halt_stamp, releasers)
 
 HOUR = dt.timedelta(hours=1)
 AFTER = CAL.next_session(NEXT)  # the session after NEXT
@@ -188,6 +193,62 @@ def test_the_trigger_and_policy_values_a_ledger_names_are_append_only() -> None:
     assert v1_triggers <= {t.value for t in Trigger} and v1_policies <= {p.value for p in Policy}
 
 
+MAKERS = ("operator", "velocity", "reconciliation", "reconnect", "commissionReport", "flex")
+
+
+def halt_for(trigger: Trigger) -> Halt:
+    """One well-formed halt of ``trigger``, as the table shapes it."""
+    row = TABLE[trigger]
+    policy = row.policy or Policy.STOP_ENTRIES
+    reduce = policy is Policy.REDUCE
+    return Halt(f"{trigger.value}-x", trigger, policy, DAY, "a test halt", close(DAY),
+                through=DAY if row.ends is Ends.SESSION else None,
+                security_id=AAA if row.scope == NAME or reduce else None, quantity=3 if reduce else None,
+                words="the operator: stop" if row.policy is None else None)
+
+
+def test_who_may_release_each_halt_is_the_tables_rule_and_the_ledger_keeps_a_copy() -> None:
+    """Round 5, R5-P3-2: a daily halt never; a total halt and a kill only the operator; a lost connection only the
+    reconciliation; a pending result only a resolver; the rest any maker with evidence. ``releasers`` agrees with what
+    the halt file refuses (``_refused``) for every trigger and maker, and the ledger's copy equals it (the ledger does
+    not import the risk engine, as ``HALT_TRIGGERS`` is kept)."""
+    expected = {"DAILY_LOSS": frozenset(), "TOTAL_LOSS": {"operator"}, "OPERATOR_KILL": {"operator"},
+                "CONNECTION_LOST": {"reconciliation"}, "UNKNOWN_RESULT": set(RESOLVERS)}
+    assert {t.value: releasers(t) for t in Trigger} == {t.value: expected.get(t.value) for t in Trigger}
+    assert dict(HALT_RELEASERS) == {t.value: releasers(t) for t in Trigger}
+    for trigger in Trigger:
+        halt, allowed = halt_for(trigger), releasers(trigger)
+        for by in MAKERS:
+            resolved = (Resolution("x", D("-1"), by, "commission 1.00 USD", close(DAY)),) if (
+                trigger is Trigger.UNKNOWN_RESULT and by in RESOLVERS) else ()
+            book = _Book(halts=(halt,), releases=(Release(halt.halt_id, NEXT, by, "evidence", close(NEXT)),),
+                         resolutions=resolved)
+            assert bool(_refused(book, None)) == (allowed is not None and by not in allowed), (trigger, by)
+
+
+def test_the_ledger_refuses_a_release_by_a_maker_the_halt_table_forbids(tmp_path: Path) -> None:
+    """Round 5, R5-P3-2 (Juno's X1): the ledger took a TOTAL_LOSS release by ``velocity``, a DAILY_LOSS release and a
+    CONNECTION_LOST release by ``operator``, which the history then read as ends. Now it refuses every release whose
+    maker the table forbids for the trigger it names, and takes every other."""
+    taken = 0
+    with AppendLog.open(tmp_path / "ledger.jsonl", mode="LIVE") as log:
+        for trigger in Trigger:
+            halt, allowed = halt_for(trigger), releasers(trigger)
+            for by in MAKERS:
+                record = event_record(Release(halt.halt_id, NEXT, by, "evidence", close(NEXT)), mode="LIVE",
+                                      recorded_by="test", halt=halt)
+                if allowed is not None and by not in allowed:
+                    named = " or ".join(sorted(allowed)) or "nobody"
+                    with pytest.raises(LedgerRefused, match=f"{trigger.value} halt is released only by {named}"):
+                        log.append(EVENT_KIND, record)
+                else:
+                    log.append(EVENT_KIND, record)
+                    taken += 1
+        # five rows any maker may release; one maker each for TOTAL_LOSS, OPERATOR_KILL and CONNECTION_LOST; the
+        # resolvers for UNKNOWN_RESULT; nobody for DAILY_LOSS
+        assert len(list(log.records(EVENT_KIND))) == taken == 5 * len(MAKERS) + 3 + len(RESOLVERS)
+
+
 # =========================================================================== the history and its check (pure)
 
 
@@ -281,6 +342,49 @@ def test_two_releases_recorded_for_one_halt_keep_the_longer_bind(facts: bool) ->
     assert history.released[ref_of(kill)] == NEXT and history.lacking([], NEXT) == (kill.halt_id,)
 
 
+@pytest.mark.parametrize("v2_after, v1_after", [(DAY, NEXT), (NEXT, DAY)], ids=["the v1 later", "the v2 later"])
+def test_a_v1_and_a_v2_release_of_one_halt_keep_the_longer_bind(v2_after: dt.date, v1_after: dt.date) -> None:
+    """Round 5, R5-P3-4 (mutant N9, ``max`` to ``min``): one halt released once by a ``v1`` record (its id only, the
+    one halt the ledger knows under it) and once by a ``v2`` record naming its facts, with different last sessions.
+    Whichever is later counts, so the halt is still required on NEXT and ends before AFTER."""
+    kill = kill_of(PREV)
+    history = HaltHistory.read([plain(review_with(kill))],
+                               [released_by(kill, v2_after), released_by(kill, v1_after, facts=False)])
+    assert history.problem is None and history.released == {ref_of(kill): NEXT}
+    assert history.lacking([], NEXT) == (kill.halt_id,) and history.lacking([], AFTER) == ()
+
+
+def released_as(halt: Halt, by: str, *, facts: bool = True) -> dict[str, Any]:
+    """``halt``'s RELEASE record, ending NEXT, by ``by``, as the ledger would read it back if it had taken it."""
+    record = plain(event_record(Release(halt.halt_id, NEXT, by, "evidence", close(NEXT)), mode="LIVE",
+                                recorded_by="test", halt=halt))
+    return record if facts else as_v1(record)
+
+
+@pytest.mark.parametrize("facts", [True, False], ids=["naming its facts", "an id only (before P2-1)"])
+def test_a_release_by_a_maker_the_halt_table_forbids_ends_nothing_and_the_history_is_a_problem(facts: bool) -> None:
+    """Round 5, R5-P3-2 (Juno's X2): a TOTAL_LOSS release by ``velocity`` in the ledger (one written before the ledger
+    refused it) no longer ends the total halt once NEXT has passed: the history cannot be read, so every entry waits
+    (fail closed; exits never wait on the halt state)."""
+    total = halt_for(Trigger.TOTAL_LOSS)
+    history = HaltHistory.read([plain(review_with(total))], [released_as(total, "velocity", facts=facts)])
+    assert history.problem and "cannot be read" in history.problem and "does not allow for TOTAL_LOSS" in \
+        history.problem and history.released == {}
+    state = history.check(HaltState(AFTER, ()), [])
+    assert [r.code for r in state.entry_vetoes(AAA)] == ["HALT_STATE_UNREADABLE"]
+    fine = HaltHistory.read([plain(review_with(total))], [released_as(total, "operator", facts=facts)])
+    assert fine.problem is None and fine.lacking([], AFTER) == ()
+
+
+def test_an_id_only_release_two_known_halts_share_ends_neither_whoever_made_it() -> None:
+    """A ``v1`` release of an id two known halts share ends neither (it is ambiguous), so its maker is not checked
+    against either: the lost one stays lacking, which already fails closed."""
+    lost, reused = kill_of(PREV, policy=Policy.FLATTEN), kill_of(PREV)
+    history = HaltHistory.read([plain(review_with(lost)), plain(review_with(reused))],
+                               [released_as(reused, "velocity", facts=False)])
+    assert history.problem is None and history.released == {} and history.lacking([reused], NEXT) == (lost.halt_id,)
+
+
 V2 = {"schema": EVENT_SCHEMA}
 
 
@@ -328,8 +432,8 @@ def test_the_problem_names_each_lacking_halts_trigger_policy_and_scope_and_says_
     assert (f"lacks 2 halt(s) the ledger records as binding: OPERATOR_KILL-f (OPERATOR_KILL, FLATTEN on {AAA} since "
             f"{PREV}); TOTAL_LOSS-t (TOTAL_LOSS, STOP_ENTRIES on the whole account since {PREV})") in problem
     assert ("Their cancels and sales do not act until the file holds them: cancel Velocity's working entries in TWS "
-            "by hand now, and sell there what a FLATTEN or REDUCE among them would sell "
-            "(docs/runbooks/KILL_COMMAND.md §2)") in problem
+            "by hand now, and sell there what a FLATTEN or REDUCE among them would sell; a REDUCE sells once, so "
+            "first check in TWS whether its sale already went (docs/runbooks/KILL_COMMAND.md §2)") in problem
     for acts in (Policy.CANCEL_PENDING_ENTRIES, Policy.REDUCE):
         one = kill_of(PREV, policy=acts, security_id=AAA, quantity=3 if acts is Policy.REDUCE else None)
         assert "in TWS by hand" in HaltHistory.read([plain(review_with(one))], []).check(HaltState(NEXT, ()), []).problem
@@ -446,6 +550,52 @@ def test_a_kill_sent_after_an_older_copy_is_put_back_never_takes_a_lost_kills_id
     assert step6.halt_id != lost.halt_id and lost.session == step6.session
     assert lost.halt_id == f"OPERATOR_KILL-{PREV}-1-{halt_stamp(lost.set_at)}" and lost.halt_id.endswith(".000000Z")
     assert step6.halt_id.startswith(f"OPERATOR_KILL-{PREV}-1-") and redact(step6.halt_id) == step6.halt_id
+
+
+def test_a_pending_result_registered_again_has_the_ledgers_facts_only_with_the_executions_own_time(
+        tmp_path: Path) -> None:
+    """Round 5, R5-P3-1 (Juno's U1, U2): a fill in DAY's session has no commission report yet, so its result is pending
+    and its halt starts on PREV, the decision session in progress; the ledger knows that halt. An older copy of the file
+    is put back, and S13-P10's restart registers the execution again.
+    - With the execution's own time, its halt has the same facts: nothing lacks, and once resolved and past its
+      release, nothing binds (U1).
+    - With the restart's clock after DAY's close, or with its own time once the book has observed DAY's close (the
+      floor at the newest close), its halt starts on DAY: the halt the ledger knows lacks, and still lacks after the
+      resolve (U2), since the resolve ends only the new one (fail closed: every entry waits until a copy that holds
+      it is back). The contract for S13-P10: replay with IBKR's execution time, before observing a newer close."""
+    path = tmp_path / "live.json"
+    book = HaltBook("LIVE", HaltFile(path), sessions=CAL)
+    book.opening(PREV, D("300"), limits=LIVE_LIMITS, section_7=False, source="test", at=close(PREV))
+    older = path.read_bytes()
+    executed = close(DAY) - 2 * HOUR
+    facts: dict[str, Any] = {"security_id": AAA, "session": DAY, "worst": D("-1"), "counted": D("0"),
+                             "why": "no commission report yet"}
+    lost = book.pending("e1", **facts, at=executed)
+    assert lost.session == PREV
+    known = [plain(event_record(lost, mode="LIVE", recorded_by="velocity.risk"))]
+
+    def again(at: dt.datetime, *, observed: bool = False) -> tuple[HaltBook, Halt]:
+        path.write_bytes(older)  # the older copy, which lacks the pending result
+        restored = HaltBook("LIVE", HaltFile(path), sessions=CAL)
+        if observed:
+            restored.observe(DAY, D("300"), limits=LIVE_LIMITS, section_7=False, quiet=False, at=close(DAY))
+        return restored, restored.pending("e1", **facts, at=at)
+
+    def resolved(restored: HaltBook, halt: Halt) -> HaltHistory:
+        release = restored.resolve("e1", real=D("-1.00"), by="commissionReport", words="commission 1.00 USD",
+                                   at=close(DAY) + 2 * HOUR)
+        assert release.after == DAY
+        return HaltHistory.read([], known + [plain(event_record(release, mode="LIVE", recorded_by="velocity.risk",
+                                                                halt=halt))])
+
+    restored, same = again(executed)  # U1
+    assert ref_of(same) == ref_of(lost) and HaltHistory.read([], known).lacking([same], DAY) == ()
+    assert resolved(restored, same).lacking([], NEXT) == ()
+    for at, observed in ((close(DAY) + HOUR, False), (executed, True)):  # U2; the floor
+        restored, other = again(at, observed=observed)
+        assert other.halt_id == lost.halt_id and other.session == DAY
+        assert HaltHistory.read([], known).lacking([other], DAY) == (lost.halt_id,)
+        assert resolved(restored, other).lacking([other], NEXT) == (lost.halt_id,)
 
 
 def test_after_a_restore_and_step_6_releasing_step_6_and_putting_back_the_copy_that_holds_the_lost_halt_frees_entries(

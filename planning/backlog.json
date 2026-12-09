@@ -11455,6 +11455,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Diff check of Kai's fixes (Opus xhigh): PASS, no P0-P2. Round 4's P2-1..P2-4 and P3-1..P3-3 closed; tests/velocity 4285 pass. Five new P3s (R5-P3-1..5: a pending halt re-registered later gets a new date; ledger should refuse a release by a maker the halt table forbids; runbook/alert wording; one surviving mutant; doc nits). Review: docs/reviews/S14-P09_REVIEW_2026-12-05.md. Package stays open for Atlas: P2-5 routing, P3-4 hygiene, R5 P3s, Rowan's sign-off."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round-5 leftovers (R5-P3-1..5) built on wip/S14-P09: the ledger now refuses a release by a maker the halt table forbids, and the halt history treats an old one as a problem (fail closed); test kills mutant N9; runbook and alert say a REDUCE sells once and cover halts tripped on a restored copy; DATA_CONTRACTS and ARCHITECTURE wording fixed. R5-P3-1 needed no code change: the contract is written down and pinned by a test (S13-P10 must replay with IBKR's execution time). Still open: Atlas's routing and Rowan's runbook sign-off."
             }
           ]
         },
@@ -20983,6 +20990,12 @@
         "by": "juno",
         "item": "S14-P01",
         "did": "Reviewed S14-P01 tasks 1-7: PASS WITH FOLLOW-UPS (P2 alert retry, P2 knob_values vs code constants); agreed RISK knobs in risk_hash; ticked task 7; model opus."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S14-P09",
+        "did": "Built Juno's R5-P3-1..5: ledger refuses forbidden release makers (HALT_RELEASERS = halts.releasers), history fails closed on one, N9 test, pending-replay contract test, runbook/alert/doc text; tests/velocity 4408 pass."
       }
     ],
     "last_weekly": "2026-W50"

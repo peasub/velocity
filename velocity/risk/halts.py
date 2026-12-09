@@ -256,6 +256,23 @@ RISK_OWN = frozenset({Trigger.DAILY_LOSS, Trigger.TOTAL_LOSS, Trigger.UNKNOWN_RE
 CANCELS = frozenset({Policy.CANCEL_PENDING_ENTRIES, Policy.FLATTEN})  # the policies that cancel working entries
 
 
+def releasers(trigger: Trigger) -> frozenset[str] | None:
+    """Who the table lets release a halt of ``trigger`` (``Release.by``), as ``_refused`` and ``HaltBook.release``
+    apply it: nobody for a daily halt (it ends after its session); only the operator for a total halt and a kill
+    command; only ``Row.released_by`` where the row names one (a lost connection: the reconciliation); only a resolver
+    (``RESOLVERS``) for a pending result, with its resolution. None: any maker with recorded evidence. The ledger keeps
+    a copy, so it refuses a release the table forbids (``velocity.ledger.log.HALT_RELEASERS``; a test keeps them equal;
+    Juno's S14-P09 round 5, R5-P3-2)."""
+    row = TABLE[trigger]
+    if row.ends is Ends.SESSION:
+        return frozenset()
+    if row.ends is Ends.OPERATOR:
+        return frozenset({OPERATOR})
+    if trigger is Trigger.UNKNOWN_RESULT:
+        return frozenset(RESOLVERS)
+    return None if row.released_by is None else frozenset({row.released_by})
+
+
 def _text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
@@ -1189,7 +1206,15 @@ class HaltBook:
         comes after T+1's close blocks them, and the send-time check before T+2's open.
 
         Registering the same key again with the same facts changes nothing, so a restart that replays the execution
-        keeps the first registration's time and deadline (Juno's S12-P08 round 2, rule 3)."""
+        keeps the first registration's time and deadline (Juno's S12-P08 round 2, rule 3).
+
+        ``at`` is the execution's own time (IBKR's), never the clock of a restart that replays it (Juno's S14-P09 round
+        5, R5-P3-1): the halt's ``since`` comes from ``at`` and the newest observed close, and its id
+        ``UNKNOWN_RESULT-<key>`` names no time. So after an older halt file is put back, a replay registers the facts
+        the ledger knows only with that time, and before the book observes a close later than the session then in
+        progress (the floor at the newest close moves ``since`` to it). Otherwise its halt has other facts: the halt
+        the ledger knows stays lacking (``velocity.risk.halt_history``; every entry waits) until a copy that holds it
+        is put back, since ``resolve`` ends only the new one. That fails closed; S13-P10's replay must avoid it."""
         _money(worst, "worst", optional=True)
         at = _utc(at, "at")
         estimate = None if worst is None else min(worst, ZERO)  # a rebate counts as 0 until known (round 2, rule 2)
