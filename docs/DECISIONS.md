@@ -682,6 +682,48 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - **The planned hold exists now** (P2-3a): exit.v1 sells at the open after 20 sessions held, so `EARNINGS_BLACKOUT_SESSIONS` (21) is again the longest planned hold + 1, pinned by `tests/velocity/test_exit_plan_s11_p04.py` (P2-3c). The rules as traded are `TradePlan(EntryRules())`; `EntryRules` alone sets no plan, and its backtests hold through releases (its docstring says so).
 - **Status:** PROPOSED: a team rule inside D18 and OR-2 (no operator-reserved subject beyond D18's numbers). VH-06 has decided what it can (a risk rule, not an edge claim); the window and held-name changes wait for Juno's review in S11-P03.
 
+## ADR-020 · Spread on new entries, estimated from closed daily bars (S13-P07, F2) · PROPOSED (team rule inside the requirements and D18; no new knob)
+
+- **Context:**
+  - Master prompt §53 makes "extreme spread" a mandatory risk test, and §25 lists "maximum spread" among the controls. No risk check reads a spread (Juno's S12-P07 review round 2, F2; PROVEN by grep).
+  - The protective stop's sale is priced at `stop_slippage_bps` alone, so a wide market understates the planned loss.
+  - Velocity has free data only (D5, D6): daily `TRADES` bars in regular hours, and IBKR's delayed last trade with no bid or ask (`DelayedPrice`).
+  - Entries go out before T+1's open (ARCHITECTURE §3.2), when any quote is a pre-market one, delayed 15-20 minutes.
+- **Decision** (design: `docs/designs/S13-P07_F2_F3_DESIGN_2026-12-09.md` §2):
+  1. **The measure.** For each BUY, risk estimates the spread from the 21 closed XNYS sessions ending at the decision session:
+     - Abdi and Ranaldo's close-high-low estimator (2017, *Review of Financial Studies*), in Decimal;
+     - floored at one tick over the close (Rule 612);
+     - read only through risk's `MarketView` (known-at rules, no leak);
+     - in a pure module, `velocity/risk/spread.py`.
+  2. **The stop's sale** is priced in the planned loss at the larger of `stop_slippage_bps` and half the estimate.
+  3. **`SPREAD_WIDE`:** the entry is vetoed when the estimate is larger than the entry's own stop distance, `(limit − stop) / limit`: the round trip alone would cost more than a stop-out.
+  4. **`SPREAD_UNKNOWN`:** the entry is vetoed when the window is not whole (a missing session, a bad bar, short history).
+  5. **Scope:** at review and again at `risk.confirm(ENTRY)` (§3.1 check 2), in every mode (DE-4).
+     - Never on an exit, a TRIM, a stop or a kill sale (RK-4).
+     - Not a halt.
+  6. **No new knob.** The window is DE-2's 20-session liquidity window (`liquidity_min_dollar_volume_20d`), one definition moved to `velocity.data.universe`. The threshold is the entry's own stop distance. The budget stays at 24 of 25.
+- **Alternatives:**
+  - a send-time veto on IBKR's delayed bid and ask: rejected for now. The quote at the pre-open send is pre-market and late; a backtest has no quotes (DE-4); its availability is UNVERIFIED (V13-09); and fail closed on "no quote" would block every entry. It is kept as evidence-only recording in S17 paper (PROPOSED);
+  - paid real-time quotes: rejected (D5, D6);
+  - a numeric cap (for example 1%): deferred, because there is no evidence to set it and the knob budget is full;
+  - Corwin and Schultz's high-low estimator, or the newer OHLC "EDGE" estimator: viable, and a later swap is one function;
+  - an Orchestrator filter alone: rejected, because risk must not trust the Orchestrator (RK-1).
+- **Consequences:**
+  - Entries in wide or broken markets are refused or shrunk.
+  - Backtests apply the same rule, while the simulator's fills keep the knob alone; PARITY.md says so.
+  - Short test fixtures need 21 sessions.
+  - The `stop_slippage_bps` knob keeps its value; its evidence text names the new use.
+- **Evidence:**
+  - PROVEN: the code facts above (design §2.1);
+  - PROVEN by citation: the estimator's formula;
+  - INFERRED: that it overstates small spreads (errs strict), and that a spread above the stop distance means costs of at least 1R;
+  - UNVERIFIED: its accuracy on SI2601 names, and whether IBKR's daily bars are split-adjusted (if not, a split inflates the estimate and fails closed).
+- **Rollback:** remove the call in `_size` and the module; the stop's sale returns to `stop_slippage_bps` alone. One reviewed commit; no data migration (only new `spread` checks in `risk_review` records, which stay as history).
+- **Status:** PROPOSED until Juno's review.
+  - It adds no number and only refuses or shrinks, so it is an engineering choice inside the requirements (requirements §8).
+  - In LIVE it tightens inside the D18 ceiling (ADR-002 rule 3). A later numeric cap there would be a RISK knob inside the $300, under the operator's D18 answer of 2026-10-12, quoted in ADR-002 rule 2. Juno checks that reach.
+  - No operator question.
+
 ## Deferred decisions
 
 Each has a package that settles it; until then the "meanwhile" rule holds. None blocks today's work.

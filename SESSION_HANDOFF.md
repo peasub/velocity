@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-09 (cloud, Nova/Rowan), S13-P07:** Rowan (Opus xhigh) designed F2 (spread from 21 closed bars, SPREAD_WIDE/UNKNOWN vetoes, no new knob) and F3 (`Risk.cancels()` skips orders with no Velocity decision, alerts). `docs/designs/S13-P07_F2_F3_DESIGN_2026-12-09.md`, ADR-020 PROPOSED. Next: Juno reviews, Kai builds. Claim released.
+
 - **2026-12-09 (cloud, Nova/Kai/Juno), S14-P02:** Kai (Opus xhigh) built exit plans across a restart (`velocity/engine/plans.py`, runner, ledger leg check through `Leg`); Juno (Opus xhigh): PASS WITH FOLLOW-UPS (no P0/P1; P2-1 alert wording fixed here; six P3s are one open task). Review: `docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md`. Claim released.
 
 - **2026-12-09 (cloud, Nova/Kai/Juno), S13-P10:** Kai (Opus xhigh) built the executions/commissions money source (`velocity/engine/executions.py`; tasks 1-8, 10, 13); Juno (Opus xhigh): PASS WITH FOLLOW-UPS (no P0-P2; 8 P3 added as a task). Still open: task 9 (wiring, waits for S17-P02), 11 (Rowan's design), 12. Status IN PROGRESS. Review: `docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md`. Claim released.

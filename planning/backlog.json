@@ -10842,6 +10842,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "S13-P07 session 3: Kai built the CONNECTION_LOST halt (task 9, done) and the stop price rule (task 6 code; its 3 settings are code constants because the settings budget is 24 of 25, so Atlas/Juno must raise or fold before they register). 52 new tests; tests/ + resources 4854 pass. Open: task 7, F2/F3 (Rowan designs), S13-P08 wiring, Juno review. Nothing needed from you."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "F2/F3 designed: docs/designs/S13-P07_F2_F3_DESIGN_2026-12-09.md and ADR-020 (PROPOSED). Spread estimated from 21 closed bars: prices the stop's sale, vetoes SPREAD_WIDE and SPREAD_UNKNOWN, never on exits or stops; no new knob. Risk.cancels() never names an order with no Velocity decision and alerts once per halt. Next: Juno reviews the design, then Kai builds."
             }
           ]
         },
@@ -15278,6 +15285,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Kai's S14-P02 is finished and Juno passed it with small follow-ups. A restart in the middle of a hold now rebuilds each position's exit plan from its buy record, never loosens a stop, and fails closed with an urgent alert if the record is missing. The ledger now refuses a bad leg when it is written. I fixed the one alert wording Juno flagged (do not sell by hand while the engine runs). Six small follow-ups are one open task. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Rowan designed two open risk rules for S13-P07 (no code yet). Entries get a spread check from closed bars (no new setting), and risk never cancels a hand-placed order, it alerts instead. Needs Juno's review, then Kai builds. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21108,6 +21122,18 @@
         "by": "nova",
         "item": "S14-P02",
         "did": "Cloud cycle: took over Kai's S14-P02 branch, ran Juno (Opus xhigh), fixed P2-1 wording, routed P3s as a task, merged, released claim."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "rowan",
+        "item": "S13-P07",
+        "did": "Designed F2 (spread from closed bars, ADR-020 PROPOSED, no new knob) and F3 (cancels() skips orders with no Velocity decision and alerts; ADR-018 rules 3 and 5); 18 tests specified for Kai; no operator question"
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Cloud cycle: claimed, ran Rowan (Opus xhigh) on the F2/F3 design, recorded notes, released claim."
       }
     ],
     "last_weekly": "2026-W50"
