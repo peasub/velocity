@@ -33,6 +33,7 @@
 | `velocity.reporting` | S15 (`redact` and the Telegram notifier built) | Daily summary, dashboard data, health states, Telegram (D19); notifier calls are fire-and-forget, except that a failed Gateway-down alert is itself a health state | DE-3, EX-4 | influence decisions (telemetry has no side effects) |
 | `velocity.engine` | built | The one daily loop (`runner.py`, ADR-006); clocks and the OPEN/CLOSE timeline (`clock.py`); the look-ahead guard `MarketView` (`view.py`); simulated fills, IBKR Fixed commissions and cash-account accounting for the backtest (`fills.py`, `costs.py`, `portfolio.py`; long only, never short); each decision's outcome after its horizon and the job that writes it after the close (`outcomes.py`, S11-P07; `outcome_writer.py`, S11-P12, not wired into a run until S14; DATA_CONTRACTS §3 `outcome`) | DE-4, SC-4, SC-1 (backtest), DE-3, OR-6 (outcomes) | decide what to trade |
 | `velocity.features` | built | Versioned features known at a session's close, with a registry and a leakage test (S09) | DE-1 | create orders |
+| `velocity.runtime` | built (S18-P02; PROPOSED until Juno's check) | The runtime layout on the iMac, the one entry point launchd starts (`python -m velocity.runtime --mode PAPER`), the single-instance lock, the crash-loop stop and the research loads' job (§6) | EX-1 (every restart reconciles before any order), DE-5 (no secrets in files) | start the engine any other way than the one entry point; list, signal or kill another process; run LIVE or LIVE_READ_ONLY (S18) |
 | `velocity.studies` | built | Controls and baselines, pre-registration records, study panels, statistics (ADR-004); the model registry when models arrive (S10, Gate D promotion) | SC-5 (survivorship statement) | run in the live process |
 
 **Not owned by code:** SC-6 (the operator converts CAD to USD by hand) is enforced as a veto in `velocity.risk`: any FX (`CASH`) or non-USD contract is refused, so Velocity can never convert currency. DE-5 (Keychain secrets, hash-pinned dependencies, owner check) is a runtime and CI rule (§6, ADR-002).
@@ -337,7 +338,7 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 | `money.quantize` | `execution` (tick and lot rounding) |
 | `stats.study_stats`, `stats.signal_combination` | `studies` |
 | `ml.walk_forward_gate` | `studies` (model governance, S10) |
-| `ops.process_supervisor` | runtime on the iMac |
+| `ops.process_supervisor` | `runtime` (S18-P02): its `SupervisorPolicy` for the crash-loop budget; its process management does not fit (§6.3) |
 | `ui` | dashboard |
 
 ## 5. Order and position state machine (S04-P04; revised by S04-P09)
@@ -385,7 +386,7 @@ Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map i
    - `intent_id` = IBKR `orderRef`, from `identity.SequenceAllocator` in a namespace per mode (`velpaper`, `vellive`), so paper and live ids never meet. Before its first `assign`, the allocator `observe()`s every intent id in the ledger.
    - The planned `order_id` (strictly increasing from IBKR's `nextValidId`) and the `client_id` are written in the intent before the send: the second match key if `orderRef` does not round-trip on a retail account (V13-04).
    - The writer uses the mode's one fixed `broker.client_id` (`config/paper.toml` 21, `live.toml` 31; never 0 or 17; ADR-017 rule 7), so a restarted Velocity can still amend its stops. Reconciliation reads all clients' open orders.
-   - **Single instance:** startup takes an exclusive `flock` on `<runtime>/velocity.lock` and refuses to start without it (the ledger's own lock, DATA_CONTRACTS §3, guards one file; this guards the process and the allocator state). The fake broker test shows why: IBKR accepts two orders with one `orderRef`.
+   - **Single instance:** startup takes an exclusive `flock` on `<runtime>/run/velocity.lock` (built in S18-P02: `velocity.runtime.lock`, §6.3) and refuses to start without it (the ledger's own lock, DATA_CONTRACTS §3, guards one file; this guards the process and the allocator state). The fake broker test shows why: IBKR accepts two orders with one `orderRef`.
 5. **Connection** (review F9; research 10 l.98 [T-SYSMSG] and §2.5 [T-RESUB]): sends of any kind, protective amends included, need link state `CONNECTED`. `1100` (link lost: the Gateway would queue the order locally and resubmit it later) and `1101` (restored, data lost) block every send; `1101` is then handled like a restart. After `1102` (restored, data kept), or any reconnect, sends resume only after a fresh read of open orders, and "absent" evidence (rule 2 c, and §5.2's one-seller read) counts only after a settle period: PROPOSED knob `broker.reconnect_settle_seconds` (OPERATOR; 120 s until V13-15 measures it in paper), registered in `config/knobs.toml` by S13 with its evidence and rollback (ADR-002). **The settle period runs from the later of the last reconnect and the last send of the order in question that returned `Unknown`** (a place or a cancel): a timeout with the link up can leave an order queued too (review S04-P09 round 5, R12). Resting stops keep protecting at IBKR meanwhile. The link states are built in S13-P05 (`velocity/broker/link.py`, `gateway.py`; §4.2); the settle period's knob and its use are S13-P08's.
 
 ### 5.2 Position machine and the one-seller invariant (review F2, F3, F5)
@@ -666,10 +667,53 @@ Runs at every start, after every reconnect (rule 5) and daily after the close (m
 
 ## 6. Runtime and operations
 
-- **Daily job on the iMac,** supervised (`ops.process_supervisor`); one instance only, by an exclusive lock on the runtime folder (§5.1 rule 4). Logs and the ledger stay on the iMac and are never committed (AGENTS.md).
+- **One service on the iMac,** started and restarted by launchd (§6.3); one instance only, by an exclusive lock on the runtime folder (§5.1 rule 4). Logs and the ledger stay on the iMac and are never committed (AGENTS.md).
 - **Secrets** live in the macOS Keychain (ADR-002, DE-5). **Dependencies** are pinned by version and hash (`requirements/*.txt`), and a new one needs its owning organization checked and Juno's review (DE-5, `docs/TEAM.md`).
 - **Reporting:** a daily summary to Telegram and the dashboard; planning stays on the Trello board. A notifier failure is logged and never blocks or changes a decision.
 - **Checks:** paper and live use `scripts/ibkr_check.py` for read-only checks.
+
+### 6.1 Runtime layout (S18-P02; Rowan's design, written by Kai; PROPOSED until Juno's check)
+
+Everything lives in the iMac user's home folder, never under `~/Documents`, `~/Desktop`, `~/Downloads` or iCloud: macOS privacy protection stops a background job from reading those unless it is granted disk access (the 2026-10-10 LaunchAgent lesson, AGENTS.md). Built as `velocity.runtime.layout`, which refuses a layout that breaks these rules (`check_layout`).
+
+| What | Where | Written by | Note |
+|---|---|---|---|
+| Code | `~/velocity-runtime/app/` | the operator's install (S18-P08) | a clean checkout; the jobs read it and never write it; launchd runs them from here (`WorkingDirectory`) |
+| Python environment | `~/velocity-runtime/venv/` | the install | from the hash-pinned `requirements/*.txt` (`--require-hashes`) with S18-P03's Python; apart from the code, so a code update never rebuilds it by accident |
+| Committed settings | `~/velocity-runtime/app/config/<mode>.toml` | git | non-sensitive only (ADR-002 rule 8) |
+| Machine-local settings | `~/velocity-data/settings.toml` | the operator | a path fixed in code (`velocity.config.loader.LOCAL_SETTINGS`); the allow-lists; never in git |
+| Ledger | `~/velocity-data/ledger/<mode>` with `.head` and `.lock` | the engine | `persistence.ledger_path`; append-only, hash-chained (DATA_CONTRACTS §3); must lie outside the runtime folder |
+| Halt files, alert outbox | `~/velocity-data/halts/<mode>.json`, `~/velocity-data/alerts/<mode>.jsonl` | the engine, the kill tool, the service | paths fixed in code (`halt_path`, `velocity.runtime.layout.outbox_path`); PAPER, LIVE_READ_ONLY and LIVE only |
+| Logs | `~/velocity-runtime/logs/<job>.log` | launchd (each job's stdout and stderr) | `paper.log`, `rehearsal.log`, `research-load.log`; S18-P05 rotates them, never the ledger |
+| Single-instance lock | `~/velocity-runtime/run/velocity.lock` | the service | §6.3; its text (process id, start time) is for the operator only |
+| Crash-loop record | `~/velocity-runtime/run/<mode>.restarts.json` | the service | `velocity.restarts.v1` (DATA_CONTRACTS §5) |
+| Intent allocator's high-water mark | `~/velocity-runtime/allocator/<mode>.json` | S13-P08's executor | kept apart from the ledger's folder and from `~/velocity-data`, so a ledger restored from a backup never takes the counter back with it (DATA_CONTRACTS §3; Juno's S11-P07 review round 2, R2-3); S18-P05 backs it up apart and never restores it with the ledger |
+| Data stores | `~/velocity-data/` (`bars.duckdb`, `broad.duckdb`, the research archive) | the data refresh, the research loads | `environment.data_dir`, one value in all five mode files |
+| Paper Gateway | `~/velocity-ibc/` | S18-P10's installer | its own job, `com.velocity.paper-gateway` |
+
+### 6.2 The one entry point (S18-P02 names it; S17-P03 builds the day it runs)
+
+```
+~/velocity-runtime/venv/bin/python -m velocity.runtime --mode PAPER        # working directory ~/velocity-runtime/app
+```
+
+- **Arguments:** only `--mode` and `--live` (ADR-002 rule 5). In S18 the service runs PAPER and, for the rehearsal, BACKTEST (`velocity.runtime.service.SERVICE_MODES`); LIVE_READ_ONLY, LIVE, DEV and any `--live` are refused, so no LIVE job exists in S18 and going live stays a deliberate change of several settings and checks, never one switch (ADR-002 rule 4). Adding a mode needs its own package and ADR.
+- **The same command is the first start and every restart.** launchd runs the job's one `ProgramArguments`; nothing in Velocity starts the engine any other way. Every start, in this order, stopping at the first failure:
+  1. the single-instance lock (§6.3);
+  2. the crash-loop guard (§6.3), under the lock and before any step that can fail, so a start that fails at any step, the mode agreement included, counts;
+  3. S14-P07's start sequence: the mode agreement (`velocity.config.load`), the lock again (held, and still the locked file), the ledger's hash chain (`AppendLog.open`), the settings records (S14-P01), the account and mode check, the STARTUP reconciliation (S14-P03 to S14-P07) and the exit plans (S14-P02). Steps not built yet raise `NotBuilt`, so a PAPER start fails closed before the day;
+  4. the day (S17-P03 for PAPER, S18-P08 for the rehearsal), the only part that may send, through risk and `velocity.broker` (§2.2). It runs until SIGTERM, which ends it cleanly.
+- **Open for S17-P03:** a Gateway not up yet at login (the paper Gateway's job starts at the same time) should be a bounded wait inside the start sequence, not a failure, so it does not spend the restart budget.
+
+### 6.3 launchd jobs, restarts and one instance (S18-P02; PROPOSED until Juno's check)
+
+- **Templates** in `ops/imac/` (S18-P08 installs them in `~/Library/LaunchAgents`, replacing `__HOME__`): `com.velocity.paper` (PAPER, switched on in S17-P05 after Gates F and G), `com.velocity.rehearsal` (BACKTEST, until then) and `com.velocity.research-load`. Each has its own `com.velocity.` label, never V1's `com.velocitybot`; names its mode in its arguments; runs in the operator's login session (`LimitLoadToSessionType` Aqua, so the login Keychain is open, ADR-002 rule 7); points only into `~/velocity-runtime`; holds no secret (no environment variables at all). Tests: `tests/velocity/test_runtime_s18p02.py`.
+- **Restarts are launchd's**, not a supervisor process's. The two service jobs have `RunAtLoad`, `KeepAlive` = {`SuccessfulExit`: false, `Crashed`: true} and `ThrottleInterval` 60 s (the throttle): launchd restarts the service after a failed start, an error or a crash signal, at least 60 s apart, and never after exit 0. The service exits 0 for a clean stop (SIGTERM, `launchctl bootout`) and for every refusal a restart cannot change (a second copy, a mode it does not run, the crash-loop stop, a lock or record it cannot use); it exits 1 when a start step or the day fails. `ExitTimeOut` 30 s; when the job ends, launchd ends its process group, so no child keeps the lock.
+- **The crash-loop stop** (`velocity.runtime.restarts`; fail closed): a restart is a start whose previous run recorded no clean stop. More than 5 restarts within 60 minutes (PROPOSED: a loop that fails at once stops in about five minutes, one crash a day never stops it) and the service writes `stopped` into its record, records one urgent alert and exits 0, so launchd stops too. Every later start is refused, with no new alert, until the operator clears it (`python -m velocity.runtime.restarts --mode PAPER clear --words "…"`, which takes the runtime lock, so only while the service is stopped; an agent runs only `status`). A record that cannot be read or written refuses the start with an alert and is never overwritten (renamed aside by a clear, never deleted). Resting stops at IBKR keep protecting open positions meanwhile (RK-4).
+- **Alerts:** PAPER's go to the mode's outbox (`~/velocity-data/alerts/paper.jsonl`), which S18-P06's sender delivers by Telegram (D19); every alert is also logged. The BACKTEST rehearsal's are logged only, because a replay never writes an outbox (S12-P05); S18-P08 decides how the rehearsal proves an alert reaches the operator.
+- **One instance only** (§5.1 rule 4): a non-blocking exclusive `flock` on `~/velocity-runtime/run/velocity.lock`, one for the whole runtime folder, so the PAPER and rehearsal jobs never run together. A second copy exits 0 and touches nothing. The kernel drops the lock when its holder ends, however it ends, so a crash never leaves a stale lock. The descriptor is close-on-exec, a lock path that is a link is refused, and the holder checks that the path still names the file it locked. **Never a sweep of processes by name** (V1's RNA-S07, research 12 §7): no code in `velocity.runtime` lists, signals or kills another process (a test scans it). PROPOSED choice: one lock for every mode, which also keeps a later LIVE process and a PAPER one from running together on one runtime folder; a per-mode lock would need an ADR.
+- **`resources/` `ops.process_supervisor`, where it fits:** its `SupervisorPolicy` validates the restart budget, and its give-up rule is kept (that many restarts inside the window are allowed; the next gives up). Its process management does not fit: its restart count lives in the memory of a parent that can itself die, and its pidfile recovery signals processes by command-line marker, which Velocity never does.
+- **The research loads' job** (`velocity.runtime.research_job`; ADR-014 rule 4): at 19:00 on the iMac's clock, Monday to Friday, which is 21:00 to 22:00 US/Eastern whether the iMac's zone is UTC−7 or UTC−8; not at load and never kept alive. The daily decision window is Monday to Friday, 07:00 to 20:00 US/Eastern (PROPOSED, S17 checks it: the pre-open start sequence and sends, the session, the after-close refresh and decisions; exchange holidays count too). The job refuses to start inside it, takes its own lock (`run/research.lock`, never the engine's), and runs each load as its own child that must end 30 minutes before the next window opens (stopped through its own handle, never by name); a failed load is logged and counted and the next still runs. Which loads move is S17's choice (`RESEARCH_LOADS` is empty until then). **Open for S17:** the paper Gateway restarts each night at about 00:45 on the iMac's clock (`docs/runbooks/IMAC_PAPER_GATEWAY.md`), so a load running then loses its connection.
 
 ## 7. Review closure (S04-P08)
 
