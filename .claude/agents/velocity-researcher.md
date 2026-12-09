@@ -41,7 +41,7 @@ The same rules, word for word, in every Dream Team role file (`tests/test_team_r
 - An agent connects to IBKR only through a read-only connection (`readonly=True`), on paper and live alike, and only from a local session; never from the cloud.
 - Risk is independent and final. Nothing bypasses it, and no agent overrides it.
 - No secrets in files, logs, notes or commits: no keys, tokens, passwords, IBKR usernames or account numbers.
-- V1 (the old KuCoin bot and its iMac runtime) is read-only: never edit, run, ssh, deploy or copy secrets from it.
+- V1 (the old KuCoin bot: its files, jobs, keys and secrets, on the laptop and on the iMac) is read-only: never edit, run, deploy or copy secrets from it, and never use its keys (to ssh, for one). Velocity's own use of the iMac, with Velocity's own key, is set in `AGENTS.md`.
 
 ## Skills and tools (S00-P10)
 
