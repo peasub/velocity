@@ -9600,7 +9600,7 @@
         {
           "id": "S18-P02",
           "title": "Runtime outside ~/Documents, a launchd service, and auto-restart that always restarts through reconciliation",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Velocity's runtime gets its own folder outside ~/Documents and a macOS launchd service that restarts it after a crash, and every restart runs the full start sequence, so a restart can never send an order twice.",
@@ -9650,7 +9650,6 @@
             "Tests: the templates are valid launchd plists that name their mode, point outside ~/Documents and hold no secret; a restarted job runs the same entry point as a first start; a crash loop stops after the throttle and alerts",
             "Checked by Juno"
           ],
-          "review_since": "2026-12-09",
           "notes": [
             {
               "date": "2026-12-09",
@@ -9658,6 +9657,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on wip/S18-P02 (cloud; Rowan's design tasks folded in; PROPOSED until Juno's check). Layout in ARCHITECTURE §6.1: ~/velocity-runtime/ holds app/, venv/, run/ (velocity.lock, <mode>.restarts.json), logs/ and allocator/ (the high-water mark, apart from ~/velocity-data/ledger); nothing under ~/Documents. One entry point (§6.2): venv/bin/python -m velocity.runtime --mode PAPER from app/; S18 runs PAPER and BACKTEST only, LIVE and --live refused. Templates in ops/imac/: com.velocity.paper, com.velocity.rehearsal (BACKTEST) and com.velocity.research-load (19:00 iMac time, weekdays: 21:00-22:00 ET, outside the 07:00-20:00 ET window). Every start takes the lock, counts itself, then runs S14-P07's sequence (mode agreement, layout check, lock, ledger chain; the S14 steps not built yet fail closed) before the day; a day that returns on its own counts as a failure. launchd restarts after a failure (60 s throttle); more than 5 restarts in an hour stops the service with one urgent alert until the operator clears it. One instance by flock; no code lists or kills a process. 55 tests (tests/velocity/test_runtime_s18p02.py), 18 hand mutants killed; my code-review pass found 3 gaps, fixed (layout check wired in, early day end, SIGTERM before the lock). Open: S17-P03 waits for the Gateway at login instead of failing; S18-P08 decides how the rehearsal proves an alert; S17 checks the window and the Gateway's 00:45 nightly restart against the research loads. Ready for Juno (Opus, xhigh)."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1 (Opus xhigh): PASS WITH FOLLOW-UPS, no P0/P1; every gap fails closed and nothing can send an order. tests/velocity 4,376 pass. Checks hold: one lock for all modes, restarts counted across clean stops, 5/hour, 07:00-20:00 ET window, every restart through the start sequence. Follow-ups (docs/reviews/S18-P02_JUNO_REVIEW_2026-12-09.md): P2-1 crash-loop alert must go from a separate launchd job (S18-P06, before S17-P06); P2-2 failure before the guard loops with no count (S18-P08); P2-3 lock released before process exit (S17-P03 or sooner); P2-4 second copy exits 0 silently (S18-P08); P3 comment fix, knobs, test gaps, validate starts/clears, casefold the ~/Documents check."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed S18-P02 as DONE after Juno's PASS WITH FOLLOW-UPS. The four P2 follow-ups are for S18-P06, S18-P08 and S17-P03; they are in Juno's report and note above. Atlas to turn them into tasks on those packages."
             }
           ]
         },
@@ -15111,6 +15124,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Local cycle: S06-P13 built. Velocity now reads SI2601's Ticker Repository as a US watch list: 144 US names, 13 refused (Canadian, OTC, a warrant, ETFs). 15 names have research with buy and sell levels, but none is fresh: SI2601 has written no BOT DATA file since Nov 9, so paper would have 0 names to buy. Question for you on the S06-P10 card. Juno reviews next."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno reviewed the iMac runtime and auto-restart (S18-P02): it passes, and it cannot send an order. She found four gaps where the service could stay down without telling you; they are now follow-ups on S18-P06, S18-P08 and S17-P03. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -20839,6 +20859,18 @@
         "by": "sage",
         "item": "S06-P13",
         "did": "Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S18-P02",
+        "did": "Reviewed the runtime and launchd service: PASS WITH FOLLOW-UPS (4 P2, 4 P3), 58 runtime tests and 4,376 in tests/velocity pass, 15 mutants (5 survived); model opus, effort xhigh."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S18-P02",
+        "did": "Claimed Juno's review, ran it, recorded the verdict and closed the package; model sonnet."
       }
     ],
     "last_weekly": "2026-W50"
