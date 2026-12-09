@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-09:** Cloud cycle: Sage tried the IBKR fact check for S13-P06 but the cloud cannot open IBKR's or the SEC's pages, so nothing is proven; the note is docs/research/S13-P06_IBKR_FACTS_2026-12-09.md. Those tasks stay open for a local session (Mac, read-only paper Gateway). Claim released.
 - **2026-12-09:** Cloud cycle: Kai built S14-P01 tasks 1-6 (complete startup settings records, masked allow-list, alert) and Juno reviewed: PASS WITH FOLLOW-UPS, no blockers. Tasks 8-10 (outcome writer, position snapshot, splits) still open. Claim released.
 - **2026-12-09:** Cloud cycle: Juno reviewed S18-P03 (runtime Python 3.14 + daily CI job): PASS WITH FOLLOW-UPS, package DONE. First green 3.14 CI run still needed before ADR-015 leaves PROPOSED. Follow-ups added as tasks.
-- **2026-12-09:** Cloud cycle: Juno reviewed the iMac runtime and auto-restart (S18-P02): it passes, and it cannot send an order. She found four gaps where the service could stay down without telling you; they are now follow-ups on S18-P06, S18-P08 and S17-P03. Nothing needs you.
 
 ## Breakthroughs
 

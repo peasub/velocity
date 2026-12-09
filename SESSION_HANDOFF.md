@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-09 (cloud, Nova/Sage), S13-P06:** Sage's IBKR fact check was blocked (cloud cannot open IBKR or SEC pages): nothing PROVEN; INFERRED/UNVERIFIED list in `docs/research/S13-P06_IBKR_FACTS_2026-12-09.md`. Open tasks need a local session (Mac, read-only paper). Stale `origin/wip/S13-P06` still to delete (P3-7). Claim released.
+
 - **2026-12-09 (cloud, Nova/Kai/Juno), S14-P01:** Kai (Opus xhigh) built tasks 1-6 (`velocity/config/startup.py`; RISK knobs in `risk_hash`, not `knob_values`); Juno (Opus xhigh): PASS WITH FOLLOW-UPS (no P0/P1; P2-1 failed alert never retried, P2-2 knob_values can show a value the code does not run). Tasks 8-10 still open, status IN PROGRESS. Review: `docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md`. Claim released.
 
 - **2026-12-09 (cloud, Nova/Juno), S18-P03:** Juno (Sonnet high) reviewed: PASS WITH FOLLOW-UPS (no P0/P1); wheels for all pins on 3.14 PROVEN by hash-checked download. Status DONE. Still UNVERIFIED: first green `runtime` CI run on 3.14 (ADR-015 stays PROPOSED until then). Follow-ups are tasks on S18-P03 (add ibkr/ib_async to the job; stale docs; pin test). Review: `docs/reviews/S18-P03_JUNO_REVIEW_2026-12-09.md`. Claim released.
