@@ -9677,7 +9677,7 @@
         {
           "id": "S18-P03",
           "title": "Runtime Python fixed (3.12 to 3.14) and added to CI",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The iMac's Python version is chosen from its facts and pinned, and CI tests Velocity on that same version.",
@@ -9693,6 +9693,18 @@
             {
               "t": "CI runs tests/velocity on it inside the free Actions minutes (S00-P16)",
               "done": true
+            },
+            {
+              "t": "Follow-up (Juno P2-1): add ibkr.txt install and the ib_async test step to the `runtime` CI job; dashboard on 3.14 or deferred to S18-P08",
+              "done": false
+            },
+            {
+              "t": "Follow-up (Juno P2-2): after the first green `runtime` run (workflow_dispatch), record its link in ADR-015 and move it from PROPOSED",
+              "done": false
+            },
+            {
+              "t": "Follow-up (Juno P3): fix stale docs (tests.yml header, AGENTS.md CI line, ADR-015 '43' = union of 3 files); add a test pinning the runtime job's Python to ADR-015 and no push trigger; record the iMac's exact 3.14 patch version at S18-P08",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9709,9 +9721,15 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Runtime Python chosen: 3.14 (already on the iMac, wheels for all 43 pins; ADR-015 rule 1). CI job 'runtime' runs tests/velocity on 3.14 once a day, on PRs and by hand. UNVERIFIED until its first green run: this cloud host has no 3.14. Juno to review."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review PASS WITH FOLLOW-UPS (no P0/P1): wheels for all pins on 3.14 PROVEN by hash-checked download; CI job valid, daily only. 3.14 green run still UNVERIFIED. See docs/reviews/S18-P03_JUNO_REVIEW_2026-12-09.md."
             }
-          ],
-          "review_since": "2026-12-09"
+          ]
         },
         {
           "id": "S18-P04",
@@ -15148,6 +15166,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Cloud cycle: Juno reviewed the iMac runtime and auto-restart (S18-P02): it passes, and it cannot send an order. She found four gaps where the service could stay down without telling you; they are now follow-ups on S18-P06, S18-P08 and S17-P03. Nothing needs you."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno reviewed S18-P03 (runtime Python 3.14 + daily CI job): PASS WITH FOLLOW-UPS, package DONE. First green 3.14 CI run still needed before ADR-015 leaves PROPOSED. Follow-ups added as tasks."
     }
   ],
   "breakthroughs": [
@@ -20900,6 +20925,18 @@
         "by": "nova",
         "item": "S18-P03",
         "did": "Claimed and ran the package, set REVIEW for Juno; model sonnet."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S18-P03",
+        "did": "Reviewed runtime Python 3.14 + CI job: PASS WITH FOLLOW-UPS; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S18-P03",
+        "did": "Claimed review for Juno, closed package DONE, follow-ups added as tasks; model sonnet."
       }
     ],
     "last_weekly": "2026-W50"

@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-09 (cloud, Nova/Juno), S18-P03:** Juno (Sonnet high) reviewed: PASS WITH FOLLOW-UPS (no P0/P1); wheels for all pins on 3.14 PROVEN by hash-checked download. Status DONE. Still UNVERIFIED: first green `runtime` CI run on 3.14 (ADR-015 stays PROPOSED until then). Follow-ups are tasks on S18-P03 (add ibkr/ib_async to the job; stale docs; pin test). Review: `docs/reviews/S18-P03_JUNO_REVIEW_2026-12-09.md`. Claim released.
+
 - **2026-12-09 (cloud, Nova/Kai), S18-P03:** Runtime Python fixed at 3.14 (already on the iMac; all 43 pins have x86_64 wheels; ADR-015 rule 1, PROPOSED). New CI job `runtime` runs `tests/velocity` on 3.14 once a day, on PRs and by hand. UNVERIFIED: no 3.14 on the cloud host, so the first green CI run is the proof. Status REVIEW for Juno (Sonnet/Opus per policy; money path untouched). Claim released.
 
 - **2026-12-09 (cloud, Nova):** Juno (Opus xhigh) reviewed S18-P02: PASS WITH FOLLOW-UPS (no P0/P1; tests/velocity 4,376 pass); status DONE. Follow-ups in `docs/reviews/S18-P02_JUNO_REVIEW_2026-12-09.md`: P2-1 alert from a separate launchd job (S18-P06, before S17-P06); P2-2 pre-guard failure loops uncounted (S18-P08); P2-3 lock released before process exit (S17-P03); P2-4 second copy exits 0 silently (S18-P08). Atlas to turn them into tasks. Claim released.
