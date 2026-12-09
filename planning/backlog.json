@@ -11492,7 +11492,7 @@
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
-              "done": false
+              "done": true
             },
             {
               "t": "Call velocity.engine.outcome_writer.write_outcomes after each close (Juno S11-P12 P2-1): pass no policy (patience 5); a fixed recorded horizon set (Juno proposes 20 sessions plus any Quinn pre-registers); config_loaded written first; Tally records patience used",
@@ -11521,6 +11521,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built tasks 1-6: velocity.config.startup.startup_records writes config_loaded and config_changed with every DATA_CONTRACTS §3 field (mode_file, engine_version, knob_values, created_at, old/new values, old/new masked allow-list and HMACs, alert_sent). An allow-list change sends a Telegram alert; a failed send is logged and changes nothing else. Decision for Juno (ADR-002 rule 3): knob_values lists every knob except the RISK ones (the live_* limits and pending_result_alert_minutes); those enter risk_hash, so a change shows as risk_hash_changed, never as values. This widens risk_hash and updates your S-R2-5 test; please check. tests/ 4802 pass. Left: outcome writer, position snapshot, splits."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review of tasks 1-7 (commit 50bde05): PASS WITH FOLLOW-UPS, no P0/P1. I agree with Kai's rule 3 decision: RISK knobs go into risk_hash, not knob_values (rule 3 keeps them from other modules; rule 6 holds through risk_hash). Hashes recomputed independently in all 5 modes; 18 of 19 mutants killed; tests/ 4802 pass. Task 7 (no secrets) ticked. Follow-ups: P2-1 a failed allow-list alert is never retried (use the outbox, S14-P07); P2-2 knob_values can show a registry value the code does not run (12 knobs are code constants); P3-1..P3-7 hygiene and docs. Tasks 8-10 still open. Review: docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md."
             }
           ]
         },
@@ -20952,6 +20959,12 @@
         "by": "kai",
         "item": "S14-P01",
         "did": "Built complete config_loaded/config_changed records (tasks 1-6), RISK knobs in risk_hash; tests/ 4802 pass."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S14-P01",
+        "did": "Reviewed S14-P01 tasks 1-7: PASS WITH FOLLOW-UPS (P2 alert retry, P2 knob_values vs code constants); agreed RISK knobs in risk_hash; ticked task 7; model opus."
       }
     ],
     "last_weekly": "2026-W50"
