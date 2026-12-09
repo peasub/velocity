@@ -10849,6 +10849,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "F2/F3 designed: docs/designs/S13-P07_F2_F3_DESIGN_2026-12-09.md and ADR-020 (PROPOSED). Spread estimated from 21 closed bars: prices the stop's sale, vetoes SPREAD_WIDE and SPREAD_UNKNOWN, never on exits or stops; no new knob. Risk.cancels() never names an order with no Velocity decision and alerts once per halt. Next: Juno reviews the design, then Kai builds."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "F2/F3 design reviewed: PASS WITH FIXES. F3 passes. F2 has one blocker (the send-time spread check must read fresh), and the spread estimate is noisy on 21 bars (Remy/Quinn to accept the cost). Rowan fixes the text, then round 2, then Kai builds. Review: docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md"
             }
           ]
         },
@@ -15292,6 +15299,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Rowan designed two open risk rules for S13-P07 (no code yet). Entries get a spread check from closed bars (no new setting), and risk never cancels a hand-placed order, it alerts instead. Needs Juno's review, then Kai builds. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno reviewed the new spread-check and no-cancel-of-hand-orders design: pass with fixes. One blocker, a few text fixes. Rowan fixes them, then Kai builds. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21134,6 +21148,18 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Cloud cycle: claimed, ran Rowan (Opus xhigh) on the F2/F3 design, recorded notes, released claim."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S13-P07",
+        "did": "Design review of Rowan's F2/F3 design and ADR-020: PASS WITH FIXES (1 P1: confirm's cached vs fresh spread read; 3 P2; 9 P3); F3 passes; ADR-020 stays PROPOSED pending text fixes; acceptance tests S1-S14, F1-F10 in docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md"
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Cloud cycle: claimed for Juno, ran her design review (Opus xhigh), recorded notes, released claim."
       }
     ],
     "last_weekly": "2026-W50"

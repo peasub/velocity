@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-09:** Cloud cycle: Juno reviewed the new spread-check and no-cancel-of-hand-orders design: pass with fixes. One blocker, a few text fixes. Rowan fixes them, then Kai builds. Nothing needed from you.
 - **2026-12-09:** Cloud cycle: Rowan designed two open risk rules for S13-P07 (no code yet). Entries get a spread check from closed bars (no new setting), and risk never cancels a hand-placed order, it alerts instead. Needs Juno's review, then Kai builds. Nothing needed from you.
 - **2026-12-09:** Cloud cycle: Kai's S14-P02 is finished and Juno passed it with small follow-ups. A restart in the middle of a hold now rebuilds each position's exit plan from its buy record, never loosens a stop, and fails closed with an urgent alert if the record is missing. The ledger now refuses a bad leg when it is written. I fixed the one alert wording Juno flagged (do not sell by hand while the engine runs). Six small follow-ups are one open task. Nothing needed from you.
-- **2026-12-09:** Cloud cycle: Kai built S13-P10 (each IBKR execution counted once, a missing commission stays pending and never counts as zero, corrections replace the earlier row). Juno checked: no serious issues, 8 small follow-ups added as a task. Package stays in progress: wiring into paper/live waits for S17-P02, and two other tasks need a design or a small follow-up.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 124 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 267 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 50 · Kai 142 · Vera 27 · Juno 191 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 268 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 50 · Kai 142 · Vera 27 · Juno 192 · Piper 15 · Finch 2 · Orion 5 · Iris 39 · Ari 45 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-09 · S13-P07: Cloud cycle: claimed, ran Rowan (Opus xhigh) on the F2/F3 design, recorded notes, released claim. |
+| 🧭 Nova | Scrum master | 2026-12-09 · S13-P07: Cloud cycle: claimed for Juno, ran her design review (Opus xhigh), recorded notes, released claim. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-09 · S13-P07: Designed F2 (spread from closed bars, ADR-020 PROPOSED, no new knob) and F3 (cancels() skips orders with no Velocity decision and alerts; ADR-018 rules 3 and 5); 18 tests specified for Kai; no operator question |
 | 🔧 Kai | Senior developer | 2026-12-09 · S14-P02: Built S14-P02 (earlier cloud cycle, wip/S14-P02): exit plans rebuilt across a restart; ledger checks each leg through Leg; 64 new tests. |
 | 🧪 Vera | Tester | 2026-12-04 · S12-P07: Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed. |
-| ✅ Juno | Reviewer | 2026-12-09 · S14-P02: Round 1 review of S14-P02: PASS WITH FOLLOW-UPS, 0 P0/P1, 1 P2 (alert wording, fixed), 6 P3 (docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md); 20/23 mutants killed. |
+| ✅ Juno | Reviewer | 2026-12-09 · S13-P07: Design review of Rowan's F2/F3 design and ADR-020: PASS WITH FIXES (1 P1: confirm's cached vs fresh spread read; 3 P2; 9 P3); F3 passes; ADR-020 stays PROPOSED pending text fixes; acceptance tests S1-S14, F1-F10 in docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |
