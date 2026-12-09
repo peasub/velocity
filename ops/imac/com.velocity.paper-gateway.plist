@@ -5,8 +5,9 @@
   A template: the runbook (docs/runbooks/IMAC_PAPER_GATEWAY.md) replaces __HOME__ with the
   iMac user's home folder and installs it in ~/Library/LaunchAgents, so it runs in the
   logged-in session where the login Keychain is open (ADR-002 rule 7).
-  Starts at load and again each weekday at 05:00 if it is not running (launchd never starts
-  a second copy of a running job). No KeepAlive: a failed login is never retried in a loop.
+  Starts at load, each weekday at 05:00 and on Sunday at 12:00 if it is not running (launchd
+  never starts a second copy of a running job; the Sunday start covers a Saturday-night restart
+  that ended the session, seen 2026-12-05). No KeepAlive: a failed login is never retried.
   Its own label; it never touches another job.
 -->
 <plist version="1.0">
@@ -31,6 +32,7 @@
 	<string>Interactive</string>
 	<key>StartCalendarInterval</key>
 	<array>
+		<dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
 		<dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
 		<dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
 		<dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>

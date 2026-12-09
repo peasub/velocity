@@ -76,7 +76,7 @@ for _ in $(seq 1 36); do
     exit 4
   fi
   if nc -z -G 2 127.0.0.1 4002 2>/dev/null \
-     && tail -n +"$((seen + 1))" "$LOG" | grep -aEq "Read-Only API checkbox is (already|now) set to: true"; then
+     && tail -n +"$((seen + 1))" "$LOG" | grep -aE "Read-Only API checkbox is (already|now) set to: true" >/dev/null; then
     echo "PASS: the paper Gateway is logged in, its API listens on port 4002 and is read-only"
     exit 0
   fi

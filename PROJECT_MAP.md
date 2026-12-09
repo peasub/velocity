@@ -15,7 +15,7 @@ Where Velocity's inputs, tools and history live. Each section is filled by its S
 - **Later reads over SSH with Velocity's own key (2026-12-04 and 12-05 UTC, S18-P01 and S18-P10; PROVEN):**
   - macOS 15.8.3 (24H241), up from 15.8.1 by the automatic install;
   - `autorestart 1`: the iMac now restarts after a power cut (D9's fix, done);
-  - time zone `America/Vancouver`, UTC−7 all year (`/etc/localtime`); the Gateway's bundled Java still uses UTC−8 for it, so Java's clock runs one hour behind (the IBC log);
+  - time zone `America/Vancouver`, UTC−7 all year (`/etc/localtime`). In winter (November to mid-March) the Gateway's bundled Java still applies Pacific winter time (UTC−8), so its clock runs one hour behind (PROVEN from the IBC log, 2026-12-05); from mid-March to early November the two match (INFERRED, Juno's S18-P10 round 2 R2-4);
   - software update (`/Library/Preferences/com.apple.SoftwareUpdate`): `AutomaticallyInstallMacOSUpdates` 1→**0** and `AutomaticDownload` 1→**0** (the operator turned both off, "update done", 2026-12-05); `CriticalUpdateInstall` 1 and `ConfigDataInstall` 1 (security responses and data files still install by themselves);
   - one user account (`spl`); V1's LaunchAgent `com.velocitybot.indexer` is present and untouched; the old bot is retired (operator, 2026-12-04).
 - **The iMac policy (D9: "never sleep, restart after power loss, OS-update window, optional UPS"):**

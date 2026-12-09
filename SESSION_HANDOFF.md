@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-09 (local, Nova):** The operator: "where are wes tanding on the project lets push". Juno's S18-P10 round 2: PASS WITH FIXES (no P0-P2); Nova made the mechanical fixes R2-1..R2-5, added a Sunday 12:00 start (the Saturday-night restart had ended the session 12-05 until Monday 05:00), redeployed (PASS); back to REVIEW for Juno's short diff check. R2-6 (AGENTS.md and role-file iMac wording) placed as S18-P11 for Ari. Kai (local, Opus xhigh) is fixing S13-P14's round-1 must-fixes P2-1/P2-2. Asked the operator to create Velocity's second IBKR username (S13-P13) and a Telegram bot (S18-P04). The IBC log holds the paper account id in window titles: it stays on the iMac.
+
 - **2026-12-05 (cloud, Nova):** S14-P09: Juno's diff check of Kai's fixes PASS (no P0-P2; `docs/reviews/S14-P09_REVIEW_2026-12-05.md`). Five new P3s and Atlas's P2-5 routing are one open task; package stays IN PROGRESS. Claim released.
 
 - **2026-12-05 (cloud, Nova):** S14-P09: Kai (Opus xhigh) fixed Juno round 4 P2-1..P2-4 and P3-1..P3-3 (`348b00e`: unique halt ids, halt_event v2 releases name their halt, lacking-halt alert text, runbook restore steps; tests/velocity 4285 pass). Package is REVIEW for Juno's diff check (Opus xhigh). Open: Rowan's cancel-on-ledger-facts design; Atlas P2-5 routing and P3-4 hygiene. Claim released.

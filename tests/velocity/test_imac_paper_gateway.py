@@ -61,7 +61,7 @@ def test_plist_is_valid_paper_only_and_outside_documents():
         assert p.startswith("__HOME__/velocity-ibc/"), p
         assert "Documents" not in p
     hours = {(d["Weekday"], d["Hour"], d["Minute"]) for d in data["StartCalendarInterval"]}
-    assert hours == {(w, 5, 0) for w in range(1, 6)}
+    assert hours == {(w, 5, 0) for w in range(1, 6)} | {(0, 12, 0)}  # weekdays 05:00, Sunday noon
     assert "LIVE" not in PLIST.read_text()  # no LIVE job is installed in S18
 
 
@@ -282,6 +282,33 @@ def test_launcher_stops_ibc_after_the_first_failed_login(tmp_path, failure_line)
     assert not inst["record"].exists()
 
 
+def test_launcher_kills_ibcstart_and_its_java_at_the_first_failed_login(tmp_path):
+    # Juno S18-P10 round 2, R2-1: the real ibcstart.sh traps TERM, forwards it to Java and,
+    # seeing COLDRESTART, starts Java again. So the launcher must KILL ibcstart.sh and close
+    # Java itself. This fake ignores TERM and SIGPIPE and has a Java-like child.
+    base = tmp_path / "home" / "velocity-ibc"
+    ini = base / "config.ini"
+    body = (
+        f'( exec -a "java -cp x {ini} paper" sleep 30 ) &\n'
+        "trap '' PIPE\n"
+        "trap ':' TERM\n"
+        'echo "2026-12-05 03:00:00:000 IBC: Login failed"\n'
+        'while true; do sleep 1; echo "IBC will restart shortly"; done\n'
+    )
+    inst = _install(tmp_path, ibc_body=body)
+    try:
+        res = _run(inst, timeout=20)
+        assert res.returncode == 4, res.stdout + res.stderr
+        time.sleep(0.5)
+        pid = int(inst["pidfile"].read_text())
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)  # ibcstart.sh is gone, though it ignores TERM
+        left = subprocess.run(["pgrep", "-f", f"java -cp x {ini}"], capture_output=True, text=True)
+        assert left.stdout.strip() == "", "the Java-like child survived"
+    finally:
+        subprocess.run(["pkill", "-KILL", "-f", f"java -cp x {ini}"], capture_output=True)
+
+
 def test_launcher_never_traces_or_echoes_the_credential_variables():
     text = LAUNCHER.read_text()
     assert "set -x" not in text.replace("set +x", "")
@@ -303,7 +330,25 @@ def test_installer_touches_only_velocity_and_reads_no_secret():
         'launchctl bootout "gui/$(id -u)/com.velocity.paper-gateway" 2>/dev/null || true'
     ]
     assert not re.search(r"find-generic-password[^\n]*-w", text)  # never reads a value
-    assert "4001" in text  # refuses to close anything while a live Gateway listens
-    assert "Read-Only API checkbox is (already|now) set to: true" in text
+    # Juno S18-P10 round 2, R2-2: each guard is pinned as written, with its exit.
+    for guard in (
+        'if nc -z -G 2 127.0.0.1 4001 2>/dev/null; then\n'
+        '  echo "STOP: something listens on the live port 4001. Close the live Gateway by hand'
+        ' first; this installer never closes it."\n'
+        '  exit 6\n',
+        'if [ -e ~/velocity-ibc/LOGIN_FAILED ]; then\n'
+        '  echo "STOP: an earlier paper login failed',
+        "  exit 5\nfi\n",
+        '  if [ -e ~/velocity-ibc/LOGIN_FAILED ]; then\n'
+        '    echo "FAIL: IBKR refused the paper login',
+        "    exit 4\n  fi\n",
+        "seen=$(wc -l < \"$LOG\" 2>/dev/null || echo 0)",
+        '  if nc -z -G 2 127.0.0.1 4002 2>/dev/null \\\n'
+        '     && tail -n +"$((seen + 1))" "$LOG" | grep -aE "Read-Only API checkbox is'
+        ' (already|now) set to: true" >/dev/null; then\n',
+    ):
+        assert guard in text, guard
+    # grep -q under pipefail makes tail die of SIGPIPE on a long log: never PASS (R2-2 a)
+    assert "grep -aEq" not in code and "grep -q -" not in code
     sha = re.search(r'^ZIP_SHA="([0-9a-f]{64})"$', text, re.M).group(1)
     assert sha[:8] in RUNBOOK.read_text() and sha[-6:] in RUNBOOK.read_text()

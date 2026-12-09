@@ -9983,7 +9983,7 @@
         {
           "id": "S18-P10",
           "title": "The iMac's paper Gateway logs itself in: IBC, the Keychain and a LaunchAgent (local)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (developer) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -10039,26 +10039,30 @@
             },
             {
               "t": "Juno R2-1 (mechanical): a test whose fake ibcstart.sh starts a fake Java child (exec -a \"java -cp x $ini paper\"), ignores PIPE, traps TERM and loops after printing 'IBC: Login failed'; assert the fake ibcstart.sh and the fake Java are both gone (kills mutants KILL->TERM and no-pkill; shape in docs/reviews/S18-P10_REVIEW_R2_2026-12-05.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R2-2 (mechanical): installer PASS check without 'grep -q' under pipefail (it can never pass when more than about 16 KB follows the read-only line), and pin the installer's guards exactly (exit 6 after the 4001 check, both LOGIN_FAILED blocks with exit 5 and exit 4, tail -n +\"$((seen + 1))\"), or run the REMOTE block with fakes",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R2-3 (now, Nova, read-only on the iMac): ls ~/Jts/*/autorestart around midday, and after the next launchctl bootout check pgrep -fl 'java.*velocity-ibc/config.ini' for 30 s; record both; add a runbook line under 'Stop it' to check that no such Java is left",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R2-4 (mechanical): runbook l.48 and PROJECT_MAP.md l.18: Java runs one hour behind the iMac only from November to mid-March; from 2027-03-14 to 2027-11-07 they match (restarts at 23:45 and Sunday 07:05 iMac time; still after 01:00 ET). The settings comment changes with S17-P05's re-pin",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno R2-5 (mechanical): ADR-017's change of 2026-12-05 adds the operator's \"1.ok also stored\" and is recorded ACCEPTED by the team for the paper Gateway only, as far as the operator's quoted words reach (Juno, S18-P10 round 2); runbook l.50: read the log lines just before LOGIN_FAILED first, since the cause may not be the Keychain",
-              "done": false
+              "done": true
             },
             {
-              "t": "Nova checks R2-1 to R2-5 against Juno's round-2 list and closes the package (MODEL_POLICY rule 4)",
+              "t": "Nova checks R2-1 to R2-5 against Juno's round-2 list and closes the package (MODEL_POLICY rule 4) (replaced: the Sunday start is new behaviour, so Juno checks the diff instead)",
+              "done": true
+            },
+            {
+              "t": "Juno's short diff check of the round-2 fixes and of the new Sunday 12:00 start (Opus, at the author's effort); then the package closes",
               "done": false
             }
           ],
@@ -10119,6 +10123,51 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2, diff only (Opus xhigh; reviewed 2026-12-05): PASS WITH FIXES. Review: docs/reviews/S18-P10_REVIEW_R2_2026-12-05.md. P2-1 closed: ADR-017's change quotes the operator word for word, those words reach a paper-only auto-login, live is excluded and the exit plan is there. P2-2 closed: the pinned settings hash refuses every bypass I tried (round 1's four, plus a blank line and CRLF). P2-3 closed on fakes and IBC's source: equal Keychain items refused; IBC ended at the first 'Login failed' in all 40 race runs; bash 3.2 forwards TERM. No new P0 to P2. Six P3s: R2-1 test gap (KILL and the Java pkill unpinned); R2-2 the installer's PASS check fails with more than about 16 KB of log after the line (pipefail), and its guards are string-checked only; R2-3 launchctl bootout may leave Java running if an autorestart file exists (UNVERIFIED; Nova checks; trap fix in S17-P05); R2-4 'one hour behind' holds in winter only; R2-5 ADR quote '1.ok also stored' and acceptance; R2-6 AGENTS.md is within the operator's words, but its wording, the role files' V1 line and Nova editing AGENTS.md herself are for Atlas to route to Ari, Juno checks the diff. 25 mutants, 13 killed. tests suite passes."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Round-2 fixes: R2-1 a test with a fake ibcstart.sh that ignores TERM and SIGPIPE and has a Java-like child (kills the KILL->TERM and no-pkill mutants); R2-2 installer PASS check without grep -q, every guard pinned with its exit; R2-3 read-only checks on the iMac: no autorestart file in ~/Jts (22:48 iMac time), and after launchctl bootout no Gateway Java left at 5 to 30 s (PROVEN); runbook 'Stop it' check added; R2-4 winter-only wording; R2-5 '1.ok also stored' quoted, ACCEPTED for paper only, recovery reads the log first. New: a Sunday 12:00 start (the Saturday-night restart ended the session on 2026-12-05; down until Monday 05:00), and the runbook says the log holds the paper account id (window titles), so it stays on the iMac. Redeployed: PASS. 26 tests."
+            }
+          ],
+          "review_since": "2026-12-09"
+        },
+        {
+          "id": "S18-P11",
+          "title": "AGENTS.md and the role files: the iMac wording after the operator's remote-access words (Ari; Juno checks)",
+          "status": "NOT STARTED",
+          "owner": "Ari (agent resources) + Juno (reviewer)",
+          "estimate": "0.5 session",
+          "where": "local",
+          "goal": "AGENTS.md and the 15 role files say the same thing about the iMac and V1, within the operator's own words.",
+          "tasks": [
+            {
+              "t": "Ari words AGENTS.md's iMac line as 'Velocity may use the iMac' (the operator, 2026-12-05: \"you have permission to access the imac remotley. there is no such a law. you have full access.\"), and adds to V1's list: V1's files and jobs on the iMac stay read-only, secrets never copied (Juno S18-P10 round 2, R2-6 a, b)",
+              "done": false
+            },
+            {
+              "t": "The role files' V1 safety line ('never edit, run, ssh, deploy…' its iMac runtime) is aligned with AGENTS.md as far as the operator's words reach; Ari re-pins the role files (tests/test_team_roster.py --pin) (R2-6 c)",
+              "done": false
+            },
+            {
+              "t": "Juno checks the diff (MODEL_POLICY rule 4: AGENTS.md and role files); Nova never edits AGENTS.md herself (rule 5), the 2026-12-05 edit was Nova's and is reviewed here",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "AGENTS.md and every role file agree on the iMac and V1, quoting the operator",
+            "The roster test passes after the re-pin",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Placed by Nova from Juno's S18-P10 round 2, R2-6, for Atlas to confirm. It does not hold S18-P10 open."
             }
           ]
         }
@@ -20655,6 +20704,12 @@
         "by": "nova",
         "item": "S13-P14",
         "did": "Moved back to IN PROGRESS for Juno's round 1 must-fixes; Kai claims it locally."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S18-P10",
+        "did": "Juno round-2 mechanical fixes R2-1..R2-5, Sunday 12:00 start, account-id note; iMac bootout check clean; redeployed PASS; back to REVIEW for her diff check."
       }
     ],
     "last_weekly": "2026-W50"
