@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-09 (cloud, Nova/Kai/Juno), S13-P10:** Kai (Opus xhigh) built the executions/commissions money source (`velocity/engine/executions.py`; tasks 1-8, 10, 13); Juno (Opus xhigh): PASS WITH FOLLOW-UPS (no P0-P2; 8 P3 added as a task). Still open: task 9 (wiring, waits for S17-P02), 11 (Rowan's design), 12. Status IN PROGRESS. Review: `docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md`. Claim released.
+
 - **2026-12-09 (cloud, Nova/Kai/Juno), S14-P09:** Kai (Opus xhigh) built Juno's R5-P3-1..5 (ledger refuses a release by a maker the halt table forbids; runbook/alert text; tests); Juno (Opus xhigh): PASS WITH FOLLOW-UPS (no P0-P2; five P3s R6-P3-1..5 added as a task). Still open: Rowan's sign-off, Atlas's routing. Review: `docs/reviews/S14-P09_JUNO_DIFFCHECK_2026-12-09.md`. Claim released.
 
 - **2026-12-09 (cloud, Nova/Sage), S13-P06:** Sage's IBKR fact check was blocked (cloud cannot open IBKR or SEC pages): nothing PROVEN; INFERRED/UNVERIFIED list in `docs/research/S13-P06_IBKR_FACTS_2026-12-09.md`. Open tasks need a local session (Mac, read-only paper). Stale `origin/wip/S13-P06` still to delete (P3-7). Claim released.

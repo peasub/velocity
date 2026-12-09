@@ -11035,6 +11035,10 @@
             {
               "t": "Juno S12-P06 P3-1: the account-wide stale-data trip (STALE_INPUT) and its alert are routed to S17-P03, the alert sent by S18-P06",
               "done": true
+            },
+            {
+              "t": "Juno's S13-P10 review P3s (Kai): P3-1 anchor from a fresh pre-open read; P3-2 on a Flex repeat keep the first row's identity, take only commission fields; P3-3 three test gaps (newest-row resolve, pending dated at execution time, CAD commission as USD fee); P3-4 worst case after a correction; P3-5 DATA_CONTRACTS wording for commission records; P3-7 refuse merged rows that differ in security, side or permId; P3-8 UNVERIFIED IBKR facts go to S17-P07 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -11055,6 +11059,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on wip/S13-P10 (PROPOSED until Juno's review): velocity/engine/executions.py counts each IBKR execution once (repeat = no change; a correction's higher exec-id suffix supersedes), keeps a missing commission PENDING in the halt book at its planned worst case, resolves it from the commission report, then the next day's Flex, and books it exactly when resolve() is recorded (P2-4); a refused pending() trips STALE_INPUT and raises (R2-P3-6). Fills are written as velocity.fill.v1, a late commission as a new velocity.commission.v1 record; the fake broker fills partially, reports commissions later and corrects executions; 26 tests incl. the three 5.4 rows, through Risk in LIVE. Ticked: tasks 1-8, 10, 13 (STALE_INPUT trip/alert routed as tasks in S17-P03 and S18-P06). Open: task 9 (wiring into PAPER/LIVE waits for S17-P02's decision_delay_minutes; production keeps AwaitingExecutions, the seam test unchanged), task 11 (Rowan's operator-mark design first), task 12 (Juno's S12-P06 round-2 R2-P3-1..4: risk-engine and entry-rule fixes outside this diff, left for a small follow-up so this review stays on the money source). UNVERIFIED until S17 paper executions: the suffix format, Flex's ibExecID/ibCommission against the API's, a correction's commission."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 review of Kai's build: PASS WITH FOLLOW-UPS, no P0-P2, 8 P3 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md; 13 of 16 mutants caught). Tasks 9 (wiring, waits for S17-P02), 11 (Rowan's design) and 12 (small Kai follow-up) must move or finish before DONE."
             }
           ]
         },
@@ -15249,6 +15260,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Kai fixed the kill-command leftovers (the ledger now refuses a release by someone not allowed to release that halt; runbook and alert wording fixed). Juno checked: no serious issues, five small follow-ups noted on S14-P09. Package stays in progress for those and Rowan's sign-off."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai built S13-P10 (each IBKR execution counted once, a missing commission stays pending and never counts as zero, corrections replace the earlier row). Juno checked: no serious issues, 8 small follow-ups added as a task. Package stays in progress: wiring into paper/live waits for S17-P02, and two other tasks need a design or a small follow-up."
     }
   ],
   "breakthroughs": [
@@ -21049,6 +21067,18 @@
         "by": "kai",
         "item": "S13-P10",
         "did": "Built executions/commissions/Flex money source (velocity/engine/executions.py), fill.v1 + commission.v1 ledger records, fake partial fills and corrections; 26 new tests; tasks 1-8, 10, 13 ticked; 9, 11, 12 open."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S13-P10",
+        "did": "Round 1 review of Kai's build: PASS WITH FOLLOW-UPS, 0 P0-P2, 8 P3 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md); 13/16 mutants killed."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S13-P10",
+        "did": "Cloud cycle: claimed, ran Kai (Opus xhigh) then Juno (Opus xhigh), merged wip/S13-P10, released claim."
       }
     ],
     "last_weekly": "2026-W50"
