@@ -11335,7 +11335,7 @@
           "tasks": [
             {
               "done": false,
-              "t": "Juno round 5 diff check (docs/reviews/S14-P09_REVIEW_2026-12-05.md) leftovers: R5-P3-1 pending halt re-registered later changes its date (S13-P10 must call pending() with the execution's own time; fix DATA_CONTRACTS wording); R5-P3-2 ledger refuses a RELEASE by a maker the halt table forbids; R5-P3-3 runbook and alert wording; R5-P3-4 test for v1 and v2 releases with different after dates; R5-P3-5 doc nits. Plus Atlas: round 4 P2-5 routing (restore step, ledger path parity, S14-P09 in GATE-F depends) and P3-4 hygiene; Rowan's sign-off (Kai, Rowan, Atlas)"
+              "t": "Juno round 5 diff check (docs/reviews/S14-P09_REVIEW_2026-12-05.md) leftovers: R5-P3-1 pending halt re-registered later changes its date (S13-P10 must call pending() with the execution's own time; fix DATA_CONTRACTS wording); R5-P3-2 ledger refuses a RELEASE by a maker the halt table forbids; R5-P3-3 runbook and alert wording; R5-P3-4 test for v1 and v2 releases with different after dates; R5-P3-5 doc nits. Plus Atlas: round 4 P2-5 routing (restore step, ledger path parity, S14-P09 in GATE-F depends) and P3-4 hygiene; Rowan's sign-off (Kai, Rowan, Atlas) [DONE R5-P3-1..5: Kai 60a6352, Juno diff check PASS WITH FOLLOW-UPS 2026-12-09. Open: Atlas P2-5/P3-4 routing, Rowan sign-off]"
             },
             {
               "t": "Juno's S12-P05 round 2, R2-P2-3 (Kai): a local command calls HaltBook.kill() and HaltBook.release(by='operator') on the mode's halt file with the operator's words (Rowan names it in ARCHITECTURE §2). It never connects to IBKR and never places, changes or cancels an order itself: the engine's next check acts, through risk (ADR-016)",
@@ -11388,6 +11388,10 @@
             },
             {
               "t": "Juno round 4 (docs/reviews/S14-P09_REVIEW_2026-12-04.md) P2s: P2-1 unique halt ids beyond the file + RELEASE names its halt (Kai+Rowan); P2-2 lost CANCEL_PENDING_ENTRIES/FLATTEN cancels nothing, alert names policy (Rowan decides, then Kai); P2-3 runbook: restore the halt file only, never ~/velocity-data whole (Rowan); P2-4 test that HALT events count in the ledger check, kills mutant H14 (Kai); P2-5 route: step restoring ledger halts into file, engine wiring of ledger_path+halt_path, F1 as dependency of GATE-F and S16 (Atlas); P3s: ARCHITECTURE 3.2 text, docstring, alert-urgency test E7",
+              "done": false
+            },
+            {
+              "t": "Juno diff check R6-P3-1..5 (docs/reviews/S14-P09_JUNO_DIFFCHECK_2026-12-09.md): runbook 'never released' wording and a separate row for an unreadable ledger halt history (Rowan); first-registration clause for pending() and 'releasers only widen' stated and pinned in a test, plus the daily-release case for mutant H3 (Kai); S13-P10 acceptance gets the restart-over-a-close test (Atlas)",
               "done": false
             }
           ],
@@ -11455,6 +11459,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Diff check of Kai's fixes (Opus xhigh): PASS, no P0-P2. Round 4's P2-1..P2-4 and P3-1..P3-3 closed; tests/velocity 4285 pass. Five new P3s (R5-P3-1..5: a pending halt re-registered later gets a new date; ledger should refuse a release by a maker the halt table forbids; runbook/alert wording; one surviving mutant; doc nits). Review: docs/reviews/S14-P09_REVIEW_2026-12-05.md. Package stays open for Atlas: P2-5 routing, P3-4 hygiene, R5 P3s, Rowan's sign-off."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round-5 leftovers (R5-P3-1..5) built on wip/S14-P09: the ledger now refuses a release by a maker the halt table forbids, and the halt history treats an old one as a problem (fail closed); test kills mutant N9; runbook and alert say a REDUCE sells once and cover halts tripped on a restored copy; DATA_CONTRACTS and ARCHITECTURE wording fixed. R5-P3-1 needed no code change: the contract is written down and pinned by a test (S13-P10 must replay with IBKR's execution time). Still open: Atlas's routing and Rowan's runbook sign-off."
+            },
+            {
+              "date": "2026-12-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check of Kai's R5 leftovers: PASS WITH FOLLOW-UPS, no P0-P2. Release table matches ARCHITECTURE 3.2 and _refused; tests/velocity 4408 pass; 13/14 mutants caught. Five P3s (R6-P3-1..5). Review: docs/reviews/S14-P09_JUNO_DIFFCHECK_2026-12-09.md"
             }
           ]
         },
@@ -15207,6 +15225,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Sage tried the IBKR fact check for S13-P06 but the cloud cannot open IBKR's or the SEC's pages, so nothing is proven; the note is docs/research/S13-P06_IBKR_FACTS_2026-12-09.md. Those tasks stay open for a local session (Mac, read-only paper Gateway). Claim released."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai fixed the kill-command leftovers (the ledger now refuses a release by someone not allowed to release that halt; runbook and alert wording fixed). Juno checked: no serious issues, five small follow-ups noted on S14-P09. Package stays in progress for those and Rowan's sign-off."
     }
   ],
   "breakthroughs": [
@@ -20983,6 +21008,24 @@
         "by": "juno",
         "item": "S14-P01",
         "did": "Reviewed S14-P01 tasks 1-7: PASS WITH FOLLOW-UPS (P2 alert retry, P2 knob_values vs code constants); agreed RISK knobs in risk_hash; ticked task 7; model opus."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "kai",
+        "item": "S14-P09",
+        "did": "Built Juno's R5-P3-1..5: ledger refuses forbidden release makers (HALT_RELEASERS = halts.releasers), history fails closed on one, N9 test, pending-replay contract test, runbook/alert/doc text; tests/velocity 4408 pass."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "juno",
+        "item": "S14-P09",
+        "did": "Diff check of R5-P3-1..5 (60a6352): PASS WITH FOLLOW-UPS; own probes, 14 mutants (13 caught); five P3s R6-P3-1..5."
+      },
+      {
+        "date": "2026-12-09",
+        "by": "nova",
+        "item": "S14-P09",
+        "did": "Cloud cycle: Kai (Opus xhigh) built R5 leftovers, Juno (Opus xhigh) diff check PASS WITH FOLLOW-UPS; squashed to main; claim released."
       }
     ],
     "last_weekly": "2026-W50"

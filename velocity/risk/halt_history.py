@@ -31,7 +31,9 @@ sessions, is a problem: every entry waits (``HALT_STATE_UNREADABLE``), exits and
 file holds it again (``docs/runbooks/KILL_COMMAND.md``). The problem names each such halt's trigger, policy and scope,
 and, for one not yet released that cancels or sells, says that its own cancels and sales do not act meanwhile: the
 operator cancels and sells in TWS by hand. A released one is named as such, with the last session it binds. A ledger
-whose halt history cannot be read is a problem too. DEV and BACKTEST keep their halts in memory: no history, no check.
+whose halt history cannot be read is a problem too, and so is one holding a release by a maker the halt table does not
+allow for its halt (``releasers``; the ledger refuses to append one: Juno's S14-P09 round 5, R5-P3-2). DEV and
+BACKTEST keep their halts in memory: no history, no check.
 
 The trigger and policy values a ledger names are append-only (DATA_CONTRACTS §3 ``halt_event``): one removed or
 renamed would make every older ledger's history unreadable, and every entry would wait for good.
@@ -49,7 +51,7 @@ from typing import Any, Iterable, Mapping
 
 from velocity.reporting.redact import redact
 from velocity.risk.halts import (CANCELS, OPERATOR, RUNBOOK, TABLE, Halt, HaltState, Policy, Release, Trigger,
-                                 _halt_ref)
+                                 _halt_ref, releasers)
 
 EVENT_KIND = "halt_event"
 EVENT_SCHEMA = "velocity.halt_event.v2"  # written; a v2 RELEASE names its halt's facts (round 4, P2-1)
@@ -154,6 +156,15 @@ def _acts(ref: Ref) -> bool:
     return policy in CANCELS or TABLE[trigger].entries_cancelled or policy in (Policy.REDUCE, Policy.FLATTEN)
 
 
+def _allowed(ref: Ref, by: str) -> None:
+    """ValueError when the table does not let ``by`` release the halt ``ref`` names (``releasers``): such a release
+    ends nothing, and the history it is in cannot be read (fail closed; Juno's S14-P09 round 5, R5-P3-2). The ledger
+    refuses to append one; this guards a ledger written before it refused them."""
+    allowed = releasers(Trigger(ref[1]))
+    if allowed is not None and by not in allowed:
+        raise ValueError(f"{ref[0]} is released by {by!r}, which the halt table does not allow for {ref[1]}")
+
+
 @dataclass(frozen=True)
 class HaltHistory:
     """What the mode's ledger knows of the halts at risk's start (module docstring): every halt it names (``halts``),
@@ -170,10 +181,12 @@ class HaltHistory:
         """The history in ``reviews`` (``risk_review`` records: every ``halt_state`` counts, not only the newest, since
         a review made while the file lacked a halt no longer names it) and ``events`` (``halt_event`` records). A
         RELEASE that names its halt's facts ends that halt; one written before releases named them (an id only) is
-        still read, and ends a halt only when one halt the ledger knows has its id."""
+        still read, and ends a halt only when one halt the ledger knows has its id. A release by a maker the table does
+        not allow for the halt it ends (``releasers``) makes the history unreadable (round 5, R5-P3-2)."""
         refs: list[Ref] = []
         by_facts: dict[Ref, dt.date] = {}
         by_id: dict[str, dt.date] = {}
+        v1_makers: dict[str, set[str]] = {}
         recorded: set[tuple[Any, ...]] = set()
         try:
             for review in reviews:
@@ -197,27 +210,32 @@ class HaltHistory:
                         raise ValueError("a release names its halt and who made it")
                     if schema == EVENT_SCHEMA:  # it names the one halt it ends (P2-1); a fact missing raises
                         ref = _ref({**event, "through": None})
+                        _allowed(ref, by)
                         refs.append(ref)  # the halt it ends is known, even if its own HALT record is missing
                         by_facts[ref] = max(after, by_facts.get(ref, after))  # the longer bind (tighter)
                         recorded.add((RELEASE,) + ref + (after.isoformat(), by))
                     else:  # v1: an id only (before P2-1)
                         by_id[halt_id] = max(after, by_id.get(halt_id, after))
+                        v1_makers.setdefault(halt_id, set()).add(by)
                         recorded.add((RELEASE, halt_id, after.isoformat(), by))
                 else:
                     raise ValueError(f"a halt_event is a {HALT} or a {RELEASE}, not {kind!r}")
+            halts = tuple(dict.fromkeys(refs))
+            ids = Counter(ref[0] for ref in halts)
+            released: dict[Ref, dt.date] = {}
+            for ref in halts:
+                afters = [by_facts[ref]] if ref in by_facts else []
+                # a release that names only an id: when two halts the ledger knows share it (an id an older file made
+                # again after an older copy was put back), which one it ended is ambiguous, so it ends neither (fail
+                # closed)
+                if ref[0] in by_id and ids[ref[0]] == 1:
+                    for by in sorted(v1_makers[ref[0]]):
+                        _allowed(ref, by)
+                    afters.append(by_id[ref[0]])
+                if afters:
+                    released[ref] = max(afters)  # two releases of one halt: the longer bind (tighter)
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             return cls(problem=f"the ledger's halt history cannot be read ({type(exc).__name__}: {exc})")
-        halts = tuple(dict.fromkeys(refs))
-        ids = Counter(ref[0] for ref in halts)
-        released: dict[Ref, dt.date] = {}
-        for ref in halts:
-            afters = [by_facts[ref]] if ref in by_facts else []
-            # a release that names only an id: when two halts the ledger knows share it (an id an older file made
-            # again after an older copy was put back), which one it ended is ambiguous, so it ends neither (fail closed)
-            if ref[0] in by_id and ids[ref[0]] == 1:
-                afters.append(by_id[ref[0]])
-            if afters:
-                released[ref] = max(afters)  # two releases of one halt: the longer bind (tighter)
         return cls(halts, MappingProxyType(released), frozenset(recorded))
 
     def missing(self, held: Iterable[Halt], session: dt.date) -> tuple[Ref, ...]:
@@ -256,9 +274,10 @@ class HaltHistory:
             # a halt the operator or its resolver already released asks for no hand step (a released FLATTEN sells
             # nothing more): the advice is for one not yet released that cancels or sells
             if any(_acts(ref) and ref not in self.released for ref in missing):
+                # a REDUCE sells once: its sale may have gone before the file lost it (round 5, R5-P3-3 (c))
                 text += (". Their cancels and sales do not act until the file holds them: cancel Velocity's working "
-                         f"entries in TWS by hand now, and sell there what a FLATTEN or REDUCE among them would sell "
-                         f"({RUNBOOK} §2)")
+                         "entries in TWS by hand now, and sell there what a FLATTEN or REDUCE among them would sell; "
+                         f"a REDUCE sells once, so first check in TWS whether its sale already went ({RUNBOOK} §2)")
             found.append(f"{text}. Put back a copy that holds them ({RUNBOOK} §4)")
         if not found:
             return state
