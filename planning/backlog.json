@@ -11461,7 +11461,7 @@
         {
           "id": "S14-P01",
           "title": "Startup records complete: config_loaded and config_changed carry every field",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Every start writes complete settings records, so the ledger always answers which settings a run used and what changed since the last start.",
@@ -11504,6 +11504,10 @@
             },
             {
               "t": "Splits in outcome windows (routed from S11-P12, Juno P2-2): once splits load, the outcome writer refuses a BUY or HELD window that crosses a split with a CORPORATE_ACTION censor reason, or rescales levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Kai; Quinn for the summary flag)",
+              "done": false
+            },
+            {
+              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes",
               "done": false
             }
           ],
@@ -15189,6 +15193,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Juno reviewed S18-P03 (runtime Python 3.14 + daily CI job): PASS WITH FOLLOW-UPS, package DONE. First green 3.14 CI run still needed before ADR-015 leaves PROPOSED. Follow-ups added as tasks."
+    },
+    {
+      "date": "2026-12-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai built S14-P01 tasks 1-6 (complete startup settings records, masked allow-list, alert) and Juno reviewed: PASS WITH FOLLOW-UPS, no blockers. Tasks 8-10 (outcome writer, position snapshot, splits) still open. Claim released."
     }
   ],
   "breakthroughs": [

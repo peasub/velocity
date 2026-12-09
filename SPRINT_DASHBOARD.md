@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-09:** Cloud cycle: Kai built S14-P01 tasks 1-6 (complete startup settings records, masked allow-list, alert) and Juno reviewed: PASS WITH FOLLOW-UPS, no blockers. Tasks 8-10 (outcome writer, position snapshot, splits) still open. Claim released.
 - **2026-12-09:** Cloud cycle: Juno reviewed S18-P03 (runtime Python 3.14 + daily CI job): PASS WITH FOLLOW-UPS, package DONE. First green 3.14 CI run still needed before ADR-015 leaves PROPOSED. Follow-ups added as tasks.
 - **2026-12-09:** Cloud cycle: Juno reviewed the iMac runtime and auto-restart (S18-P02): it passes, and it cannot send an order. She found four gaps where the service could stay down without telling you; they are now follow-ups on S18-P06, S18-P08 and S17-P03. Nothing needs you.
-- **2026-12-09:** Local cycle: S06-P13 built. Velocity now reads SI2601's Ticker Repository as a US watch list: 144 US names, 13 refused (Canadian, OTC, a warrant, ETFs). 15 names have research with buy and sell levels, but none is fresh: SI2601 has written no BOT DATA file since Nov 9, so paper would have 0 names to buy. Question for you on the S06-P10 card. Juno reviews next.
 
 ## Breakthroughs
 
