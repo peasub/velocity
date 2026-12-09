@@ -721,7 +721,9 @@ def _plan_lost(sid: str, decision_id: str, why: str, alerts: object | None, at: 
     """The error log and the operator's urgent alert for a plan the restart could not rebuild (``_rebuild_plans``)."""
     text = mask_accounts(f"{sid} is held without its exit plan after a restart: {why}. It is held under its protective "
                          "stop with NO_EXIT_PLAN, so it is not sold at its time limit or before an earnings release; "
-                         "check the ledger, and sell by hand if the plan says so")
+                         "check the ledger. Do not sell it by hand while the engine runs: stop the engine first (KILL_COMMAND "
+                         "section 2), because its protective stop is still resting and a hand sale plus that stop would "
+                         "sell the same shares twice")
     log.error("%s", text)
     try:
         if alerts is not None:
