@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-10 (cloud, Nova/Rowan/Juno), S13-P07:** Rowan (Opus xhigh) fixed F2 design R2-1/R2-2/O-1; Juno diff check PASS WITH FIXES: Kai may build F2 now; constant 2 ruled method (knob budget 24/25). Open: test 3 needs a session date outside FINRA's fee holiday (D-1), test 8 uses test 12's bars (D-2), Atlas adds N-1 backlog task, task 10 text. Claim released. Reviews: `docs/reviews/S13-P07_JUNO_F2_DIFFCHECK_2026-12-10.md`.
+
 - **2026-12-10 (cloud, Nova/Kai/Vera), S13-P06:** Kai (Opus xhigh) fixed Juno's round-2 P3s R2-1, R2-2, R2-3 (newest-conId test, identifier check, a source-scan test, docs); Vera (Opus xhigh) verified with 21 mutants and added one test pinning who writes the conId map. tests 4912, resources 292 pass. Package stays IN PROGRESS: Sage/Mac task 7, tasks 10-11, routing of P2-1 and P2-4 (Atlas), P3-4 (Rowan, Remy), P3-6, P3-7. Claim released.
 
 - **2026-12-10 (cloud, Nova/Kai/Juno), S13-P07:** F3 built by Kai (Opus xhigh): `Risk.cancels()` never names an order with no Velocity decision and alerts once per halt. Juno rounds 1 and 2: PASS. Merged to main. Open: N-1 (REDUCE stalls silently beside a hand sell: add the alert), Rowan's R2-2 fix then F2 build, P2-2 contract line in S13-P08 (strict xfail waits). Reviews: `docs/reviews/S13-P07_JUNO_F3_*`. Claim released.

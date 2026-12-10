@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-10:** S13-P07: F2 design fixed by Rowan and checked by Juno (PASS WITH FIXES, no blockers). Kai may build F2 next. Juno ruled the spread constant 2 is method, not a knob (budget stays 24/25). Open: three small test-spec fixes (D-1, D-2), Atlas adds the N-1 task. Nothing needs you.
 - **2026-12-10:** Cloud cycle: the last code fixes from Juno's review of the contract lookup are done and tested. What remains for that package needs the Mac or a rule decision. Nothing needed from you.
 - **2026-12-10:** Cloud cycle: the 'do not cancel an order Velocity did not place' rule is built, reviewed twice by Juno and merged. Two follow-ups are queued (a REDUCE alert; a rule for the S13-P08 sale path). The spread rule is still waiting on its design fix. Nothing needed from you.
-- **2026-12-10:** Cloud cycle: Juno's second look at the spread/no-cancel design passed the no-cancel part (build can start) and asked for small fixes on the spread part; Remy chose how to price the spread cost. Nothing needed from you.
 
 ## Breakthroughs
 
