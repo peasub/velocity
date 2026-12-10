@@ -10825,8 +10825,8 @@
               "done": true
             },
             {
-              "t": "F2 (Juno S12-P07 R2): no check reads a bid/ask spread. Rowan designs the rule (cite an operator decision if the choice is operator-reserved), Kai builds; add its test to this package's acceptance",
-              "done": false
+              "t": "F2 (Juno S12-P07 R2): no check reads a bid/ask spread. Rowan designs the rule (cite an operator decision if the choice is operator-reserved), Kai builds; add its test to this package's acceptance [DONE 2026-12-10: built by Kai (Opus xhigh), branch wip/S13-P07; Juno code review PASS, no P0-P2 (docs/reviews/S13-P07_JUNO_F2_REVIEW_2026-12-10.md). Open P3s: P3-1 fix design text R2-3 for closes under $1 (Rowan/Nova); P3-2 Kai adds a test for _own_reads' new-close branch (engine.py:323, mutant M17); P3-3 zero exponent form in ledger (optional). ADR-020 may be accepted; O-4 SPREAD_UNKNOWN rate on the real store still uncounted.]",
+              "done": true
             },
             {
               "t": "F3 (Juno S12-P07 R2-P2-1): keep a foreign BUY counted as an entry and a hand-placed sell as an exit (N3). Rowan then Kai decide whether Risk.cancels() skips an order with no Velocity decision (decision_id empty) and alerts instead. Pin it with a test fed by working_orders output, not a hand-made role; add to acceptance",
@@ -15416,6 +15416,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S13-P07: F2 design fixed by Rowan and checked by Juno (PASS WITH FIXES, no blockers). Kai may build F2 next. Juno ruled the spread constant 2 is method, not a knob (budget stays 24/25). Open: three small test-spec fixes (D-1, D-2), Atlas adds the N-1 task. Nothing needs you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S13-P07: the spread rule (F2) is built and Juno's review passed, no blockers. It sizes the stop's sale from a 21-bar spread estimate and vetoes a wide-spread BUY. Three small P3 follow-ups remain; the package stays in progress. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21366,6 +21373,24 @@
         "by": "juno",
         "item": "S13-P07",
         "did": "F2 design diff check (7a69bbf): PASS WITH FIXES, Kai may build F2; R2-2 cost and test 12 recomputed independently; SPREAD_LOWER_BOUND_SE = 2 ruled method under 3 conditions; D-1..D-3 (P3)"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P07",
+        "did": "Built F2 spread rule SPR (velocity/risk/spread.py) with R2-1 fresh reads at confirm; 5357 tests pass"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S13-P07",
+        "did": "F2 code review: PASS, no P0-P2, 4 P3"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Claimed, ran Kai then Juno, merged wip/S13-P07 to main, released claim"
       }
     ],
     "last_weekly": "2026-W50"

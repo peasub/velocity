@@ -8,7 +8,7 @@
   "last_completed_sprint": "S00",
   "last_completed_package": "S00-P29",
   "last_verified_commit": "e9b912f",
-  "tests_status": "tests/velocity 4,388 pass (S06-P13, 2026-12-09); tests 3,960 pass, 14 skipped on the S11-P12 merge (2026-11-25); tests 3,535 pass, 12 skipped on the S11-P08 merge (2026-11-19); earlier 3,802 pass, 13 skipped (S11-P07); earlier: tests/ 2,604 passed, 5 skipped; resources 297 passed (2026-11-12, S08-P07)",
+  "tests_status": "tests/velocity 4,388 pass (S06-P13, 2026-12-09); tests 3,960 pass, 14 skipped on the S11-P12 merge (2026-11-25); tests 3,535 pass, 12 skipped on the S11-P08 merge (2026-11-19); earlier 3,802 pass, 13 skipped (S11-P07); earlier: tests/ 2,604 passed, 5 skipped; resources 297 passed (2026-11-12, S08-P07) | 2026-12-10 S13-P07 F2: 5357 passed",
   "known_blockers": [
     "SI2601 has written no BOT DATA file since 2026-11-09: 0 fresh research runs, so paper has 0 buyable names (S06-P13, Sage); operator asked on S06-P10",
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
