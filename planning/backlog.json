@@ -11663,11 +11663,11 @@
               "done": false
             },
             {
-              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes [2026-12-10 Kai: P3-1 to P3-5 and P3-7 DONE with tests (8 of 8 mutants killed); P2-2 (c) DONE (§3 and ADR-002 rule 6 say knob_values is the registry value; the acceptance test changes slippage_bps, a loader-read knob); open: P2-2 (a) recommended, Rowan decides; P2-1 and P3-6 for S14-P07's start sequence, which has no task for them yet]",
+              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes [2026-12-10 Kai: P3-1 to P3-5 and P3-7 DONE with tests (8 of 8 mutants killed); P2-2 (c) DONE (§3 and ADR-002 rule 6 say knob_values is the registry value; the acceptance test changes slippage_bps, a loader-read knob); open: P2-2 (a) recommended, Rowan decides; P2-1 and P3-6 for S14-P07's start sequence, which has no task for them yet] [2026-12-10 Rowan: P2-2 (a) decided: load() refuses in every mode when any of the 19 `code` knobs differs from its constant (ADR-002 rule 6, change of 2026-12-10, PROPOSED); build K1 in Rowan's note]",
               "done": false
             },
             {
-              "t": "Routed from Juno S13-P06 P2-1 (Atlas, 2026-12-10; S16 depends on it): an IBKR rename of a held stock makes risk veto everything for that stock, protective stop and exits included. Rowan decides whether protective and exit orders on the same conId stay allowed when the symbol or name changed (conId is the key, ADR-009), then Kai builds it with a test; Sage checks whether IBKR keeps a resting stop through a symbol change (Mac, read-only)",
+              "t": "Routed from Juno S13-P06 P2-1 (Atlas, 2026-12-10; S16 depends on it): an IBKR rename of a held stock makes risk veto everything for that stock, protective stop and exits included. Rowan decides whether protective and exit orders on the same conId stay allowed when the symbol or name changed (conId is the key, ADR-009), then Kai builds it with a test; Sage checks whether IBKR keeps a resting stop through a symbol change (Mac, read-only) [2026-12-10 Rowan: decided, rule RN (ADR-009, change of 2026-12-10, PROPOSED): the protective stop and exits pass on the same conId while shares are held, entries stay vetoed; build K2 in Rowan's note; Sage's check still open]",
               "done": false
             }
           ],
@@ -11699,6 +11699,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed Juno's P3-1 to P3-5 and P3-7 on wip/S14-P01 (260d0cd), with tests; 8 of 8 mutants killed. config_changed never names a risk.* key or RISK knob, whatever the previous record holds; §3 and ADR-002 now say the portfolio section is listed and hashed; risk_hash's definition names the RISK knobs. P2-2, my pick for Rowan: (a) at load, refuse to start in every mode when a knob the loader does not read differs from its code constant (test_knobs' `code` check, run at start). Why: it makes knob_values true by construction, fails closed, and needs no git on the runtime host. (b) (dirty-tree flag) also catches code edits, so keep it for S18-P02. (c) alone only documents the gap. I did (c) now: wording, and the acceptance test uses slippage_bps. (a) is not built: it adds lazy imports to the loader and changes what load refuses. tests/ 5073 pass."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Decided both open items (PROPOSED until Juno's check; no operator decision needed). Design: ADR-002 rule 6 and ADR-009, changes of 2026-12-10. Build for Kai (money path: Opus, xhigh). K1 (P2-2 (a)): in velocity/config/loader.py, load() refuses in every mode when any of the 19 `code` knobs differs from its constant (Decimal compare; one helper shared with test_knobs.py; lazy imports; refs only velocity.<module>:<attr>; a knob with neither or both of code and ceiling refuses; no off switch). One ConfigError lists each mismatch: knob, both values, ref. Tests: each of the 19 edited alone refuses, naming it; all 5 modes for earnings_blackout_sessions, slippage_bps and pending_result_alert_minutes; registry and constant patched together load, and config_changed lists the knob (the acceptance test patches Schedule.slippage_bps too); 21.0 vs 21 loads; a ceiling knob change still loads in PAPER; a bad ref, a missing attribute, neither or both refuse; the old case (earnings_blackout_sessions 21 to 10, constant 21) refuses. Mutants to kill: skipped in DEV or BACKTEST; the six loader-read knobs skipped; the RISK knob skipped; string compare; <= or a tolerance; warn instead of raise; only the first of two mismatches named; a knob without code accepted; a ref outside velocity imported. K2 (S13-P06 P2-1): rule RN in Risk._contract_vetoes_of, with its 4 conditions; reason CONTRACT_RENAMED, check contract_renamed, one alert per con_id and new name; exits.py proposals carry the opening BUY's con_id; OrderIntent.renamed_to (SELL PROTECTIVE or EXIT only), bound by the ledger to the CONFIRM that recorded CONTRACT_RENAMED, accepted by the writer's _contract_ok. Tests (the fake renames NASDAQ:FB's conId to NASDAQ:META): the stop CONFIRM (new and amend) and EXIT and TRIM review and CONFIRM are approved with CONTRACT_RENAMED, one alert over two confirms; BUY review and ENTRY CONFIRM vetoed CONTRACT_MISMATCH; vetoed too: an exit with no con_id, another conId, a CAD, non-US or non-STK contract, a new name that is not VENUE:TICKER, nothing held; the writer sends with renamed_to equal to IBKR's name, refuses without it, with another name or on an ENTRY; the ledger refuses an unbacked renamed_to; LiveExposure with the universe saying META and the ledger FB stays EXPOSURE_UNREADABLE. Mutants to kill: RN on a BUY; conId check dropped; con_id None as a match; US, USD or STK skipped when renamed; held check dropped; no record or alert; an alert every time; the writer ignores renamed_to on sells; the ledger does not bind it; _names relaxed. On build, update DATA_CONTRACTS §3 (knob_values; order_intent.renamed_to; the risk_review check), CONFIG_SCHEMA, ARCHITECTURE §3.1 check 3 and §4.2. For Atlas: an S14-P03 task to follow a rename end to end (universe, map, position name, alert), and Remy's desk check of RN. Sage's resting-stop check stays open."
             }
           ]
         },
@@ -21487,6 +21494,12 @@
         "by": "nova",
         "item": "S14-P01",
         "did": "Applied Juno's F1 doc fix (DATA_CONTRACTS §3, ADR-002 rule 6, test pin); P3 fixes merged to main after suites passed. Open: F2 to Rowan (scope option (a) to every code knob), P2-1/P3-6 need an S14-P07 task (Atlas), tasks 8-10"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "rowan",
+        "item": "S14-P01",
+        "did": "Decided P2-2 (a): load() refuses in every mode when any of the 19 code knobs differs from its constant (ADR-002 rule 6 change); decided S13-P06 P2-1 rule RN: stop and exits pass on the same conId after an IBKR rename, entries vetoed (ADR-009 change); build tasks K1 and K2 for Kai in a signed note"
       }
     ],
     "last_weekly": "2026-W50"
