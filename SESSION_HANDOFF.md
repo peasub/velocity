@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-10 (cloud, Nova/Kai/Juno), S14-P01:** Kai (Opus xhigh) closed Juno's P3-1..P3-5 and P3-7 on the startup records (RISK knob names hidden by `Settings.risk_knob_names`; §3 and ADR-002 wording; 8 of 8 mutants killed). Juno diff check PASS WITH FIXES (`docs/reviews/S14-P01_JUNO_DIFFCHECK_2026-12-10.md`); F1 (§3 said three knobs run as recorded) fixed by Nova. Open: F2 to Rowan (scope P2-2 option (a) to every code knob), P2-1/P3-6 now a task under S14-P07, tasks 8-10. Claim released.
+
 - **2026-12-10 (cloud, Nova/Atlas), S13-P06:** Atlas routed the open items: P2-1 (rename of a held stock) to S14-P01, P2-4 (wiring) and P3-6 (tick rule) to S13-P08; origin/wip/S13-P06 is not merged into main, so it stays (a local session checks it). Still open in S13-P06: task 7 and tasks 10-11 (Mac), P3-4 (Rowan, Remy). Claim released.
 
 - **2026-12-10 (cloud, Nova/Kai/Juno), S13-P10:** Kai (Opus xhigh) fixed Juno's P3-1, 2, 3, 4, 5, 7 (8 new tests, 9 of 9 mutants killed); P3-8 facts listed in ARCHITECTURE §4.2. Juno round 2: PASS WITH FOLLOW-UPS, no P0-P2 (`docs/reviews/S13-P10_JUNO_ROUND2_2026-12-10.md`). tests/velocity 4666, resources 297 pass. Open P3s: R2-P3-1 (restart, empty orderReference), R2-P3-2 (live_exposure.py:304 CAD fee), R2-P3-3 (anchor_read after the open), R2-P3-4 (S17-P07 task text), P3-6 (tasks 9, 11, 12 need a home). Claim released.

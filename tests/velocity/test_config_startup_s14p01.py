@@ -203,7 +203,9 @@ def test_every_field_the_test_checks_is_named_in_data_contracts() -> None:
     # Juno's S14-P01 review: P3-2 says exactly what stays out and what is listed; P2-2 (c) which knob values run
     assert "the `risk` section and the RISK knobs stay out of the record" in loaded
     assert "the `portfolio` section is listed in `values` and also hashed in `risk_hash`" in loaded
-    assert "which equals the registry value at a clean commit" in loaded
+    assert "Those equal the registry value at a clean commit" in loaded
+    assert "but only the two slippages run from there" in loaded
+    assert "so their recorded value is the one that runs" not in loaded  # diff-check F1
     assert "The risk values are not in the record" not in loaded
 
 
