@@ -11215,6 +11215,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Round-1 P3s: P3-1, 2, 3, 4, 5 and 7 were already fixed on main (b096be0, Juno round 2). On wip/S13-P10 I closed their round-2 gaps: anchor_read is pre-open only (R2-P3-3); after a restart, Flex's row without an order reference still writes the commission record (R2-P3-1); a fill's own CAD commission is no longer netted as USD (R2-P3-2); DATA_CONTRACTS wording (R2-P3-5). P3-8's IBKR facts are now an S17-P07 task (R2-P3-4). 2 new tests, 4 new cases, 6 of 6 mutants killed. Still open: P3-6 (tasks 9, 11 and 12 need a home), for Atlas."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check of e072c6d: PASS WITH FIXES (docs/reviews/S13-P10_JUNO_DIFFCHECK_2026-12-10.md). R2-P3-1..5 closed. Before task 9: DC-1 (a Flex-only correction after a restart writes no fill), DC-2 (a test for live_exposure.py:288). DC-3 wiring notes. DC-4: the branch is wip/S13-P10-r2 (merged to main). P3-6 still open."
             }
           ]
         },
@@ -15566,6 +15573,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S13-P06: Sage wrote the IBKR facts note. The cloud cannot reach IBKR's pages, so the lookups stay unverified until a local read-only check on the Mac. The SEC half-penny tick is deferred, so it is not in force. Nothing needs you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S13-P10: Kai closed the gaps left in the fill and commission counting (money after a restart, commission records, fee currency) and Juno checked it: pass with small fixes still to do before wiring. Merged to main. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21630,6 +21644,18 @@
         "by": "kai",
         "item": "S13-P10",
         "did": "Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S13-P10",
+        "did": "Diff check of e072c6d: PASS WITH FIXES; R2-P3-1..5 closed; 16 of 18 own mutants killed (M6 equivalent, M18 = DC-2); new P3s DC-1..DC-4"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P10",
+        "did": "Merged wip/S13-P10-r2 to main, notes recorded, claim released"
       }
     ],
     "last_weekly": "2026-W50"
