@@ -246,7 +246,7 @@ class Proposal:
         record's other fields (``inputs``, ``research``, ``feature_versions``, ``con_id``) are not read here.
 
         The one reader of a recorded decision (S14-P02; Juno's review, P3-1): the decision ledger runs it on append
-        and the outcome reader reads with it, so the ledger refuses any decision a reader would (a HOLD with a leg, a
+        and the outcome reader reads with it, so the ledger refuses any decision whose legs, plan or action a reader would refuse; the record's ``schema`` and a BUY's ``plan`` key are the readers' own checks (DATA_CONTRACTS §3) (a HOLD with a leg, a
         BUY without one entry, a stop above its limit entry, a plan on anything but a BUY, a TRIM that is not a
         market-on-open order …). Anything it cannot read raises ``ValueError``."""
         if not isinstance(record, AbcMapping):

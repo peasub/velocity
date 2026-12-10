@@ -74,11 +74,11 @@ together with the anchor.
   One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types: no Enum, Decimal or
   subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
 - **Complete records:** each kind's required fields are checked (DATA_CONTRACTS §3); a ``decision`` must carry
-  the master prompt §46 fields, with model fields written explicitly as none until S10, and is read whole as its
-  readers read it (``_check_decision_orders``: ``Proposal.from_record``, the outcome reader's own reader; S14-P02,
+  the master prompt §46 fields, with model fields written explicitly as none until S10, and its legs, plan and action are read as its
+  readers read them (``_check_decision_orders``: ``Proposal.from_record``, the outcome reader's own reader; S14-P02,
   Juno's review P3-1): each leg as ``Leg`` builds one, the plan exactly as ``journal.decision_record`` writes it, and
   how both fit the action (no leg on a HOLD, one entry on a BUY, exit legs only on a TRIM or EXIT, a plan on a BUY
-  only). A restart rebuilds a held position's exit plan from its BUY's record here (``velocity.engine.plans``,
+  only; the ``schema`` and a BUY's ``plan`` key are not checked here: DATA_CONTRACTS §3). A restart rebuilds a held position's exit plan from its BUY's record here (``velocity.engine.plans``,
   S14-P02). Reopening a ledger does not run these checks again. An ``outcome`` must hold
   together with itself, the exchange calendar and its recorded decision (``velocity.ledger.outcome``, DE-3): measured
   or censored after its horizon's close, a measured one's returns priced again from its own fills and costs, which
