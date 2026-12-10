@@ -140,7 +140,8 @@ def hmac_of(*ids: str) -> str:
 
 # --- acceptance: an unchanged start, a changed knob and a changed allow-list, each with every §3 field -----------
 
-def test_unchanged_start_changed_knob_and_changed_allow_list_write_every_field(cfg: Path, tmp_path: Path) -> None:
+def test_unchanged_start_changed_knob_and_changed_allow_list_write_every_field(cfg: Path, tmp_path: Path,
+                                                                             knob_constant) -> None:
     local = local_file(tmp_path, PAPER_ONE)
     wire = Wire()
     with AppendLog.open(tmp_path / "ledger" / "paper.jsonl", mode="PAPER") as log:
@@ -154,8 +155,12 @@ def test_unchanged_start_changed_knob_and_changed_allow_list_write_every_field(c
         append(log, same)
 
         # A knob no mode file names (only knobs.toml changes), and one the loader reads, so the value recorded is the
-        # value the run uses (Juno's S14-P01 review, P2-2 (c): a code-constant knob's registry value may not run).
+        # value the run uses (Juno's S14-P01 review, P2-2 (c)). It changes with its constant, as one commit would
+        # change both: a registry value alone refuses to start (ADR-002 rule 6, change of 2026-12-10; K1).
         set_knob(cfg, "slippage_bps", '"8"')
+        with pytest.raises(ConfigError, match=r"knobs\.slippage_bps = 8, but the code runs "):
+            paper(cfg, local)
+        knob_constant("slippage_bps", Decimal("8"))
         settings = paper(cfg, local)
         assert settings.get("execution", "slippage_bps") == Decimal("8")
         knob = start(settings, newest(log), wire)
@@ -203,7 +208,8 @@ def test_every_field_the_test_checks_is_named_in_data_contracts() -> None:
     # Juno's S14-P01 review: P3-2 says exactly what stays out and what is listed; P2-2 (c) which knob values run
     assert "the `risk` section and the RISK knobs stay out of the record" in loaded
     assert "the `portfolio` section is listed in `values` and also hashed in `risk_hash`" in loaded
-    assert "Those equal the registry value at a clean commit" in loaded
+    assert "Those equal the registry value at every start" in loaded  # K1 (ADR-002 rule 6, 2026-12-10)
+    assert "but not after an uncommitted edit of `knobs.toml`" not in loaded
     assert "but only the two slippages run from there" in loaded
     assert "so their recorded value is the one that runs" not in loaded  # diff-check F1
     assert "The risk values are not in the record" not in loaded
@@ -211,7 +217,8 @@ def test_every_field_the_test_checks_is_named_in_data_contracts() -> None:
 
 # --- the records' content ------------------------------------------------------------------------------------------
 
-def test_knob_values_list_every_knob_but_the_risk_ones_which_only_risk_hash_carries(cfg: Path, tmp_path: Path) -> None:
+def test_knob_values_list_every_knob_but_the_risk_ones_which_only_risk_hash_carries(cfg: Path, tmp_path: Path,
+                                                                                   knob_constant) -> None:
     """ADR-002 rule 3 (Kai's decision for Juno, S14-P01): the RISK knobs (owner RISK, or the risk or portfolio section) are not in
     knob_values and never in changed_keys; a change to one shows only as risk_hash_changed."""
     local = local_file(tmp_path)
@@ -222,6 +229,8 @@ def test_knob_values_list_every_knob_but_the_risk_ones_which_only_risk_hash_carr
     assert before["knob_values"]["slippage_bps"] == "10" and before["knob_values"]["research_stale_days"] == 14
     for name, literal in (("live_max_position_usd", '"140"'), ("pending_result_alert_minutes", "20")):
         set_knob(cfg, name, literal)  # PAPER does not check the live_* knobs, so it loads
+        if name == "pending_result_alert_minutes":
+            knob_constant(name, 20)  # a code knob changes with its constant (ADR-002 rule 6, 2026-12-10)
         records = start(paper(cfg, local), before)
         change = records.changed
         assert change is not None and change["risk_hash_changed"] and change["changed_keys"] == []
@@ -229,10 +238,12 @@ def test_knob_values_list_every_knob_but_the_risk_ones_which_only_risk_hash_carr
         before = records.loaded
 
 
-def test_a_knob_that_feeds_a_setting_lists_both_names_with_old_and_new(cfg: Path, tmp_path: Path) -> None:
+def test_a_knob_that_feeds_a_setting_lists_both_names_with_old_and_new(cfg: Path, tmp_path: Path,
+                                                                      knob_constant) -> None:
     local = local_file(tmp_path)
     before = start(paper(cfg, local), None).loaded
     set_knob(cfg, "fill_participation", '"0.05"')
+    knob_constant("fill_participation", Decimal("0.05"))
     change = start(paper(cfg, local), before).changed
     assert change["changed_keys"] == ["execution.participation", "knobs.fill_participation"]
     assert change["changed_values"] == {"execution.participation": {"old": "0.10", "new": "0.05"},
@@ -291,21 +302,27 @@ def test_the_portfolio_section_is_listed_and_hashed_but_its_risk_knob_is_not(cfg
     assert "live_max_positions" not in json.dumps(change, default=str)
 
 
-@pytest.mark.parametrize("section, owner, literal", [("risk", "OPERATOR", '"300"'), ("portfolio", "RESEARCH", "3"),
-                                                     ("execution", "RISK", "3")])
-def test_a_risk_value_knob_is_hidden_by_its_owner_or_by_its_section(cfg: Path, tmp_path: Path, section: str,
-                                                                    owner: str, literal: str) -> None:
+@pytest.mark.parametrize("section, owner, literal, constant", [("risk", "OPERATOR", '"300"', Decimal("300")),
+                                                               ("portfolio", "RESEARCH", "3", 3),
+                                                               ("execution", "RISK", "3", 3)])
+def test_a_risk_value_knob_is_hidden_by_its_owner_or_by_its_section(cfg: Path, tmp_path: Path, knob_constant,
+                                                                    section: str, owner: str, literal: str,
+                                                                    constant: Any) -> None:
     """Juno's S14-P01 review, P3-5: a knob is a risk value when RISK owns it, whatever its section, or when it is in
     the risk or portfolio section, whoever owns it (a future OPERATOR-owned risk limit). It enters only risk_hash.
-    An OPERATOR knob outside those sections (``ibkr_volume_lot``) is listed."""
+    An OPERATOR knob outside those sections (``ibkr_volume_lot``) is listed. The made-up knob names a made-up code
+    constant, which changes with it (every knob has a code or a ceiling reference: ADR-002 rule 6, K1)."""
     with (cfg / "knobs.toml").open("a", encoding="utf-8") as f:
-        f.write(f'\n[knobs.made_up_limit]\nsection = "{section}"\nowner = "{owner}"\nvalue = {literal}\n')
+        f.write(f'\n[knobs.made_up_limit]\nsection = "{section}"\nowner = "{owner}"\nvalue = {literal}\n'
+                'code = "velocity.risk.limits:MADE_UP_LIMIT"\n')
+    knob_constant("made_up_limit", constant, registry=cfg / "knobs.toml", new=True)
     local = local_file(tmp_path)
     settings = paper(cfg, local)
     assert "made_up_limit" in settings.risk_knob_names and "made_up_limit" not in settings.knob_values
     assert "ibkr_volume_lot" in settings.knob_values and "ibkr_volume_lot" not in settings.risk_knob_names
     before = start(settings, None).loaded
     set_knob(cfg, "made_up_limit", '"250"')
+    knob_constant("made_up_limit", Decimal("250"), registry=cfg / "knobs.toml")
     after = paper(cfg, local)
     assert after.risk_hash != settings.risk_hash and after.config_hash != settings.config_hash
     records = start(after, before)
@@ -326,12 +343,13 @@ def test_a_non_risk_setting_lists_old_and_new(cfg: Path, tmp_path: Path) -> None
     assert change["changed_values"] == {"broker.client_id": {"old": old, "new": 32}}
 
 
-def test_the_knob_values_enter_config_hash(cfg: Path, tmp_path: Path) -> None:
+def test_the_knob_values_enter_config_hash(cfg: Path, tmp_path: Path, knob_constant) -> None:
     """ADR-002 rule 6: every knob's effective value goes into config_hash, so a knob edit with the same commit is a
     change (the RISK knobs through risk_hash)."""
     local = local_file(tmp_path)
     one = paper(cfg, local)
     set_knob(cfg, "slow_publish_minutes", "30")
+    knob_constant("slow_publish_minutes", 30)
     two = paper(cfg, local)
     assert one.config_hash != two.config_hash and one.risk_hash == two.risk_hash
 
@@ -407,10 +425,11 @@ def test_a_failed_alert_is_logged_and_changes_nothing_else(cfg: Path, tmp_path: 
     assert "allow-list" in caplog.text and "not sent" in caplog.text
 
 
-def test_no_alert_when_only_other_settings_change(cfg: Path, tmp_path: Path) -> None:
+def test_no_alert_when_only_other_settings_change(cfg: Path, tmp_path: Path, knob_constant) -> None:
     local = local_file(tmp_path, PAPER_ONE)
     before = start(paper(cfg, local), None).loaded
     set_knob(cfg, "slow_publish_minutes", "30")
+    knob_constant("slow_publish_minutes", 30)
     wire = Wire()
     change = start(paper(cfg, local), before, wire).changed
     assert change["alert_sent"] is False and wire.texts == [] and not change["allow_list_changed"]

@@ -1,16 +1,18 @@
 """The knob registry (ADR-002) and the code agree, and the budget holds.
 
 Most knobs equal a code constant (``code``). The $300 test's per-trade limits (the D18 split, S12-P02) are RISK knobs
-bound by a code ceiling instead (``ceiling``): each may only tighten it, and the LIVE mode files carry its value."""
+bound by a code ceiling instead (``ceiling``): each may only tighten it, and the LIVE mode files carry its value.
+Constants are read with the loader's own ``code_value``, the reader every start uses to refuse a mismatch (ADR-002
+rule 6, change of 2026-12-10), so CI and a start compare alike."""
 
 from __future__ import annotations
 
-import importlib
 import re
 import tomllib
 from decimal import Decimal
 from pathlib import Path
-from typing import Mapping
+
+from velocity.config.loader import code_value
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = tomllib.loads((ROOT / "config" / "knobs.toml").read_text(encoding="utf-8"))
@@ -18,14 +20,6 @@ CODE_KNOBS = {name: knob for name, knob in REGISTRY["knobs"].items() if "ceiling
 BUDGET = 25  # ADR-002: at most 25 knobs before S19. Held here, not read from the file it limits; raise it only by review.
 DECISION_ID = re.compile(r"\b(D\d+|ADR-\d{3}|VH-\d+|S\d{2}-P\d{2}|[A-Z]{2}-\d+)\b")
 KNOB_COMMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*[:=].*#.*\bknob\b")
-
-
-def code_value(ref: str) -> object:
-    module, _, attr = ref.partition(":")
-    obj: object = importlib.import_module(module)
-    for part in attr.split("."):
-        obj = obj[part] if isinstance(obj, Mapping) else getattr(obj, part)
-    return obj
 
 
 def test_every_knob_matches_its_code_constant() -> None:

@@ -360,7 +360,7 @@ def test_a_run_whose_times_cannot_be_read_is_unreadable_not_fresh(tmp_path: Path
     assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"RESEARCH_UNREADABLE"}
 
 
-def test_risk_takes_its_window_from_the_settings_knob(tmp_path: Path) -> None:
+def test_risk_takes_its_window_from_the_settings_knob(tmp_path: Path, knob_constant) -> None:
     from velocity.config import load
     from velocity.config.loader import RECEIPT_KEY
     cfg = tmp_path / "config"
@@ -369,6 +369,9 @@ def test_risk_takes_its_window_from_the_settings_knob(tmp_path: Path) -> None:
     block = knobs.index("[knobs.research_stale_days]")
     (cfg / "knobs.toml").write_text(knobs[:block] + knobs[block:].replace("value = 14", "value = 2", 1),
                                     encoding="utf-8")
+    # the constant changes with the knob, or the start refuses (ADR-002 rule 6, 2026-12-10); risk's own default was
+    # bound at import (14), so a window of 2 still proves risk reads the settings
+    knob_constant("research_stale_days", 2)
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
     settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
     clock = clock_at()

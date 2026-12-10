@@ -4,7 +4,8 @@
 #        status: PROPOSED (may run in DEV, BACKTEST, PAPER) or ACCEPTED (LIVE will need it for every knob that moves
 #        money, ADR-002 rule 6). The loader does not read status yet: that rule is enforced from S16, before the live
 #        test, so today LIVE loads with PROPOSED knobs (Juno's S12-P02 review, S5).
-# A test (tests/velocity/test_knobs.py) checks each value against the code constant, so the two cannot drift.
+# A test (tests/velocity/test_knobs.py) and every start (velocity.config.loader.load, in every mode) check each
+# `code` value against its constant, so the two cannot drift: change a knob only with its constant, in one commit.
 # Budget: at most 25 tunable knobs before S19 (live-readiness review). The test hard-codes the budget, so raising it
 # is a reviewed code change. Evidence names a source; a knob without one says "UNVERIFIED: <reason>".
 

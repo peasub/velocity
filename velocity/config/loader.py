@@ -6,6 +6,8 @@ allow-list live in a ``RiskContract`` that only ``velocity.risk`` may take (ADR-
 fingerprints the allow-list with an HMAC keyed by a machine-local secret (rule 7), never a plain hash. Since S14-P01
 the receipt also names the mode file and ``knob_values``; the RISK knobs enter ``risk_hash`` instead (rule 3), and
 ``changed_record`` gives each changed key's old and new value (``velocity.config.startup`` adds the start's fields).
+Every start, in every mode, also refuses a ``code`` knob whose registry value differs from its constant
+(``_check_code_knobs``; ADR-002 rule 6, change of 2026-12-10), so ``knob_values`` records what runs.
 
 Rowan's rules (2026-10-28; PROPOSED until Juno reviews; Juno's S12-P01 review round 2, data_dir and S2):
 - rule 1: ``environment.data_dir`` is one value in all five committed mode files, checked at every start
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import importlib
 import ipaddress
 import json
 import re
@@ -29,7 +32,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, ModuleType
 from typing import Any, Callable, Collection, Mapping
 
 from velocity.reporting.redact import mask_account
@@ -124,6 +127,9 @@ RISK_SECTIONS = ("risk", "portfolio")  # what risk_hash covers (ADR-002 rules 3 
 RISK_OWNER = "RISK"  # entries of this owner or in RISK_SECTIONS enter risk_hash only (S14-P01)
 NON_LIVE_MAX_POSITION_PCT = SECTION_7_MAX_POSITION_PCT  # requirements §7: DEV, BACKTEST and PAPER
 RISK_CALLERS = frozenset({"velocity.risk"})  # exact match, never a prefix (ADR-002 rule 3)
+_NAME, _PUBLIC = r"[A-Za-z_][A-Za-z0-9_]*", r"[A-Za-z][A-Za-z0-9_]*"  # an attribute part never starts with _
+CODE_REF = re.compile(rf"velocity(?:\.{_NAME})+:{_PUBLIC}(?:\.{_PUBLIC})*")  # velocity.<module>:<attribute> (rule 6)
+CODE_RULE = "a knob changes only with its code constant, in one commit (ADR-002 rule 6). Refusing to start."
 
 
 def _value(section: str, name: str, key: Key, raw: Any) -> Any:
@@ -225,6 +231,71 @@ def _knob_values(knobs: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
                               f"got a {type(raw).__name__}")
         (risk if _is_risk_knob(knob) else listed)[name] = str(raw) if isinstance(raw, float) else raw
     return listed, risk
+
+
+def code_value(ref: str) -> object:
+    """The constant a knob's ``code`` (or ``ceiling``) reference names, ``velocity.<module>:<attribute>``; each dotted
+    part of the attribute indexes a mapping or reads an attribute (``D18.max_positions``, ``Schedule.slippage_bps``).
+    The one reader for every start (``_check_code_knobs``) and for ``tests/velocity/test_knobs.py``, so CI and a start
+    compare alike (ADR-002 rule 6, change of 2026-12-10). Another shape (an attribute part starting with ``_``
+    included) refuses before anything is imported; a module or attribute that cannot be read refuses, and so does a
+    path through another module (``loader:os.environ``), so a reference reads only velocity's own constants."""
+    if not isinstance(ref, str) or not CODE_REF.fullmatch(ref):
+        raise ConfigError(f"{ref!r} is not a velocity.<module>:<attribute> reference")
+    module, _, attr = ref.partition(":")
+    try:
+        obj: object = importlib.import_module(module)  # inside the call: no code module needs velocity.config built
+        for part in attr.split("."):
+            obj = obj[part] if isinstance(obj, Mapping) else getattr(obj, part)
+            if isinstance(obj, ModuleType):
+                raise ConfigError(f"cannot read {ref}: {part} is a module, not a constant")
+    except (ImportError, AttributeError, LookupError) as exc:
+        raise ConfigError(f"cannot read {ref} ({type(exc).__name__})") from None
+    return obj
+
+
+def _number(x: object) -> Decimal | None:
+    """``Decimal(str(x))`` when that is a finite number, else None (true/false, text and NaN are not)."""
+    try:
+        value = Decimal(str(x))
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
+
+
+def _check_code_knobs(knobs: Mapping[str, Any]) -> None:
+    """Every start, in every mode, refuses when a knob's registry value is not numerically equal to the code constant
+    its ``code`` reference names, so ``knob_values`` and ``risk_hash`` record what runs (ADR-002 rule 6, change of
+    2026-12-10: Rowan's decision on Juno's S14-P01 review P2-2 (a); S14-P01 K1). The ``ceiling`` knobs (``live_*``)
+    have no constant and are not compared: ``_check_team_limits`` holds them under D18. A knob with neither reference,
+    or both, refuses, and so does a ``code`` reference of another shape, before any module is imported. One error names
+    every mismatch, sorted by knob, with both values. Nothing turns the check off (rule 5)."""
+    refs: dict[str, str] = {}
+    for name in sorted(knobs):
+        knob = knobs[name]
+        if ("code" in knob) == ("ceiling" in knob):
+            raise ConfigError(f"knobs.toml: knobs.{name} needs a code or a ceiling reference, not "
+                              f"{'both' if 'code' in knob else 'neither'}, so no knob runs unchecked (ADR-002 rule 6). "
+                              "Refusing to start.")
+        if "code" in knob:
+            if not isinstance(knob["code"], str) or not CODE_REF.fullmatch(knob["code"]):
+                raise ConfigError(f"knobs.toml: knobs.{name}: code = {knob['code']!r} is not a "
+                                  "velocity.<module>:<attribute> reference. Refusing to start.")
+            refs[name] = knob["code"]
+    mismatches = []
+    for name, ref in refs.items():
+        try:
+            constant = code_value(ref)
+        except ConfigError as exc:
+            raise ConfigError(f"knobs.toml: knobs.{name}: {exc}. Refusing to start.") from None
+        value = knobs[name]["value"]
+        code, registry = _number(constant), _number(value)
+        if code is None or registry is None or code != registry:
+            runs = constant if isinstance(constant, (int, float, Decimal)) else f"a {type(constant).__name__}"
+            kind = "" if code is not None and registry is not None else " (both must be finite numbers)"
+            mismatches.append(f"knobs.{name} = {value}, but the code runs {ref} = {runs}{kind}")
+    if mismatches:
+        raise ConfigError(f"knobs.toml: {'; '.join(mismatches)}; {CODE_RULE}")
 
 
 def _risk_hash(sections: Mapping[str, Mapping[str, Any]], risk_knobs: Mapping[str, Any]) -> str:
@@ -596,6 +667,7 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
     _check_risk(mode, sections, knobs, path.name)
     knob_values, risk_knobs = _knob_values(knobs)
+    _check_code_knobs(knobs)  # after _knob_values, so a malformed value keeps its own message (rule 6, 2026-12-10)
     risk_hash = _risk_hash(sections, risk_knobs)
     if mode is Mode.LIVE_READ_ONLY:
         _, live_data = _parse(config_dir / Mode.LIVE.file)

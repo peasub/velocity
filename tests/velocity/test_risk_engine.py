@@ -791,7 +791,7 @@ def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> N
     assert codes(partly.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"} | unvalued
 
 
-def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path) -> None:
+def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path, knob_constant) -> None:
     import shutil
 
     from velocity.config import load
@@ -802,6 +802,7 @@ def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path) -> 
     for name in ("slippage_bps", "stop_slippage_bps"):  # the loader refuses a stop slippage below it (S12-P03, P3-5)
         block = knobs.index(f"[knobs.{name}]")
         knobs = knobs[:block] + knobs[block:].replace('value = "10"', 'value = "50"', 1)
+        knob_constant(name, D("50"))  # with its constant, or the start refuses (ADR-002 rule 6, 2026-12-10)
     (cfg / "knobs.toml").write_text(knobs, encoding="utf-8")
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
     settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)

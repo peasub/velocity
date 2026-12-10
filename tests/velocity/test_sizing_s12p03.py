@@ -457,7 +457,7 @@ def test_the_simulator_books_a_stop_fill_at_the_stop_slippage(guard: Leg) -> Non
     assert paid == {"default": D("0.30"), "wide": D("0.89")}
 
 
-def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: Path) -> None:
+def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: Path, knob_constant) -> None:
     """The knob ``stop_slippage_bps`` is ``execution.stop_slippage_bps``: set only in knobs.toml (it may not differ by
     mode), read by ``Schedule.from_settings`` for risk and the entry rules alike."""
     from velocity.config.loader import ConfigError
@@ -466,7 +466,7 @@ def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: P
     from velocity.orchestrator.entry import EntryRules
     from velocity.risk.engine import Risk
 
-    cfg = _config_with(tmp_path, stop_slippage_bps="25")
+    cfg = _config_with(tmp_path, knob_constant, stop_slippage_bps="25")
     settings = _load(cfg, tmp_path)
     assert settings.get("execution", "stop_slippage_bps") == D("25")
     r = Risk.from_settings(settings, exposure=Fixed(flat()), market=MarketView(store(), clock_at(), vintage=LOADED),
@@ -483,14 +483,16 @@ def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: P
 # --------------------------------------------------------------------------- Juno's S12-P03 review, round 1
 
 
-def _config_with(tmp_path: Path, **knobs: str) -> Path:
-    """A copy of ``config/`` with knobs.toml values changed (each knob's committed value is "10")."""
+def _config_with(tmp_path: Path, knob_constant: Any, **knobs: str) -> Path:
+    """A copy of ``config/`` with knobs.toml values changed (each knob's committed value is "10"), each with its code
+    constant, as one commit changes both (ADR-002 rule 6, change of 2026-12-10: a start refuses them apart)."""
     cfg = tmp_path / "config"
     shutil.copytree(ROOT / "config", cfg)
     text = (cfg / "knobs.toml").read_text(encoding="utf-8")
     for name, value in knobs.items():
         block = text.index(f"[knobs.{name}]")
         text = text[:block] + text[block:].replace('value = "10"', f'value = "{value}"', 1)
+        knob_constant(name, D(value))
     (cfg / "knobs.toml").write_text(text, encoding="utf-8")
     return cfg
 
@@ -510,13 +512,14 @@ def _load(cfg: Path, tmp_path: Path) -> Any:
     # P3-4, mutant M22: the knob's 0-100 range
     ({"stop_slippage_bps": "101"}, r"execution.stop_slippage_bps: '101' is out of range \(0-100\)"),
 ])
-def test_the_loader_refuses_a_stop_slippage_below_the_slippage_or_out_of_range(tmp_path: Path, knobs: dict[str, str],
+def test_the_loader_refuses_a_stop_slippage_below_the_slippage_or_out_of_range(tmp_path: Path, knob_constant: Any,
+                                                                                 knobs: dict[str, str],
                                                                                  words: str) -> None:
     from velocity.config.loader import ConfigError
 
     with pytest.raises(ConfigError, match=words):
-        _load(_config_with(tmp_path, **knobs), tmp_path)
-    assert _load(_config_with(tmp_path / "equal", slippage_bps="25", stop_slippage_bps="25"),
+        _load(_config_with(tmp_path, knob_constant, **knobs), tmp_path)
+    assert _load(_config_with(tmp_path / "equal", knob_constant, slippage_bps="25", stop_slippage_bps="25"),
                  tmp_path).get("execution", "stop_slippage_bps") == D("25")  # equal is allowed
 
 
