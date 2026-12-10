@@ -140,8 +140,9 @@ entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt,
 ``cancels()`` never names an order with no Velocity decision: it keeps it and alerts the operator (S13-P07 F3;
 ADR-018 rules 3 and 5). In PAPER and LIVE every halt, release and overdue pending result, every exit vetoed on a held
 position, the operator's selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review,
-P2-4), and every order a halt would cancel that carries no Velocity decision goes to the operator's alert outbox
-(D19; Juno's S12-P02 review, N2).
+P2-4), and every order a halt would cancel that carries no Velocity decision (under FLATTEN, every sell with no
+decision, whatever its type: Juno's F3 review, P2-1) goes to the operator's alert outbox (D19; Juno's S12-P02 review,
+N2).
 
 **IBKR's settled cash** (S13-P07; ADR-007 rule 2's cross-check): in PAPER, LIVE_READ_ONLY and LIVE the exposure carries
 IBKR's own settled-cash figure (``Exposure.settled_cash``, from ``velocity.engine.live_exposure.LiveExposure``), and the
@@ -279,6 +280,19 @@ def _legs_of(review: Mapping[str, Any]) -> tuple[Leg, ...]:
     if not out:
         raise ValueError(f"approval {review.get('approval_id')} lists no legs: nothing to confirm")
     return tuple(out)
+
+
+def _seller(order: WorkingOrder) -> bool:
+    """A working order a sale of its security would stack on (``Risk._sellers``): every one that is not a buy (a side
+    that is neither counts, fail closed), except the position's own protective stop. Under FLATTEN each such order
+    with no Velocity decision is told to the operator, since it holds FLATTEN's sale back (Juno's F3 review, P2-1)."""
+    return order.side != Side.BUY and order.leg != "protective"
+
+
+def _cancelled_by_role(order: WorkingOrder) -> bool:
+    """Whether a halt that covers this order's leg cancels it when it carries a Velocity decision (``Risk.cancels``):
+    an entry, or an exit not valued as market-on-open (one that is sells at the next open anyway). Never a stop."""
+    return order.leg == "entry" or (order.leg == "exit" and order.kind is not Kind.MARKET_ON_OPEN)
 
 
 def _most_within(budget: Decimal, high: int, spend: Callable[[int], Decimal]) -> int:
@@ -987,8 +1001,12 @@ class Risk:
         Never an order with no Velocity decision (``halts.has_decision``; S13-P07 F3, ADR-018 rules 3 and 5): the
         operator's own, or one of Velocity's the ledger cannot match (Velocity's client id, no ``orderRef``, keys no
         intent records), which the writer would not refuse. It is kept and the operator is told, urgent, once per
-        order and halt (``_alert_kept``). Its role stays as the reader gives it (N3): a kept BUY still counts in the
-        caps and the settled cash, and a kept sell still holds back an exit and FLATTEN's sale in its security."""
+        order and halt (``_alert_kept``). Under FLATTEN that is every seller with no decision (``_seller``, the test
+        by which ``kill_sales`` holds its sale back), whatever its type or role: one the reader values as
+        market-on-open (a ``MKT``, or a type Velocity does not model, such as ``STP LMT``, which may rest for weeks)
+        holds FLATTEN's sale back as much as a limit does (Juno's F3 review, P2-1). Its role stays as the reader gives
+        it (N3): a kept BUY still counts in the caps and the settled cash, and a kept sell still holds back an exit and
+        FLATTEN's sale in its security."""
         session = self._market.last_closed_session()
         if session is None:
             return ()
@@ -1000,18 +1018,13 @@ class Risk:
         for security, orders in sorted(exposure.working.items()):
             entries, exits = state.cancelling(security), state.flattening(security)
             for o in orders:
-                if o.leg == "entry":
-                    halts = entries
-                elif o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN:
-                    halts = exits
-                else:
-                    continue
+                halts = entries if o.leg == "entry" else exits if _seller(o) else ()
                 if not halts:
                     continue
-                if has_decision(o.decision_id):
-                    out.append(HaltCancel(o.order_id, o.decision_id, security, o.leg, session, halts))
-                else:
+                if not has_decision(o.decision_id):  # before the type test: any kept sell is told (P2-1)
                     self._alert_kept(o, halts)
+                elif _cancelled_by_role(o):
+                    out.append(HaltCancel(o.order_id, o.decision_id, security, o.leg, session, halts))
         return tuple(out)
 
     def kill_sales(self, session: dt.date) -> list[Proposal]:
@@ -1169,20 +1182,30 @@ class Risk:
         account id), its security and side (two orders without a ``permId`` can share a key: Juno's round 1, P3-8) and
         the halt, so the outbox dedupes it across the events that call ``cancels`` again. A kept BUY's shares, if it
         fills, get no stop from Velocity (rule 5: never adopted; P2-3); a kept sell holds FLATTEN's sale of its security
-        back (``kill_sales``, one seller). Telemetry only: it never raises, and no verdict, cancel or sale changes
-        (ARCHITECTURE §1)."""
+        back (``kill_sales``, one seller). A sell the halt would not cancel even with a decision (one valued as
+        market-on-open) is said to be found working, not to be one the halt would cancel; one valued so that carries a
+        limit or a stop is "an order type Velocity does not model", never "MOO" (Juno's F3 review, P2-1); an unpriced
+        one (a ``MOC``, say) still reads "MOO", since ``WorkingOrder`` keeps no IBKR type text. Telemetry only: it never
+        raises, and no verdict, cancel or sale changes (ARCHITECTURE §1)."""
         try:
             if self._alerts is None:
                 return
-            price = f" at limit {order.limit}" if order.limit is not None else \
-                f" at stop {order.stop}" if order.stop is not None else ""
-            what = (f"{order.side.value} {order.kind.value} {order.quantity} {order.security_id}{price} (order "
-                    f"{order.order_id})")
+            prices = [f"{name} {value}" for name, value in (("limit", order.limit), ("stop", order.stop))
+                      if value is not None]
+            price = f" at {' and '.join(prices)}" if prices else ""
+            side, size = order.side.value, f"{order.quantity} {order.security_id}"
+            if order.kind is Kind.MARKET_ON_OPEN and prices:  # the reader's fail-closed value of an unknown type
+                what = f"{side} {size}, an order type Velocity does not model,"
+            else:
+                what = f"{side} {order.kind.value} {size}"
+            what += f"{price} (order {order.order_id})"
+            lead = f"would cancel {what}, but it carries" if _cancelled_by_role(order) else \
+                f"finds {what} working, with"
             now = self._market.now()
             for halt in halts:
-                text = (f"{halt.trigger.value} halt ({halt.policy.value}, {halt.halt_id}) would cancel {what}, but it "
-                        "carries no Velocity decision, so it is kept. Velocity never cancels an order it did not place "
-                        "or cannot match (ADR-018 rules 3 and 5): cancel it in TWS if the halt should cover it.")
+                text = (f"{halt.trigger.value} halt ({halt.policy.value}, {halt.halt_id}) {lead} no Velocity "
+                        "decision, so it is kept. Velocity never cancels an order it did not place or cannot match "
+                        "(ADR-018 rules 3 and 5): cancel it in TWS if the halt should cover it.")
                 if order.side is Side.BUY:
                     text += (" It is a BUY: if it fills, Velocity will not protect or sell those shares: cancel it in "
                              "TWS, or place its stop there.")
@@ -1296,7 +1319,7 @@ class Risk:
         """The working orders a sale of the security would stack on: every one that is not a buy (a side that is
         neither counts, fail closed), except the position's own protective stop, the one seller beside an exit, which
         execution cancels or resizes first (ADR-018, ARCHITECTURE §5.2)."""
-        return [o for o in exposure.working.get(security_id, ()) if o.side != Side.BUY and o.leg != "protective"]
+        return [o for o in exposure.working.get(security_id, ()) if _seller(o)]
 
     def _exits_approved(self, security_id: str, pending: tuple[_Pending, ...] | None = None) -> int:
         pending = tuple(self._pending) if pending is None else pending
