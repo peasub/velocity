@@ -10885,6 +10885,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's F3 review fixed on wip/S13-P07-f3, for her round 2. P2-1: under FLATTEN every sell with no Velocity decision is now alerted whatever its type (a hand STP LMT included), and still never cancelled; the alert names a type Velocity does not model as such. P2-2: strict xfail test added for S13-P08 (a kept BUY that fills under FLATTEN is not sold). P3-1: F8's bars start in August. Tests: 4917 passed, 1 xfailed; resources 292."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "F3 code review rounds 1 and 2: PASS, merged to main. Round 1 P2-1 (a hand sell of a type Velocity does not model is alerted under FLATTEN) and P3-1 fixed; P2-2 (FLATTEN would sell a kept BUY's filled shares) pinned by a strict xfail until S13-P08. Open: N-1 REDUCE stalls silently beside a hand sell with no decision (needs an alert); N-2 one wording test; Rowan adds P2-2's contract line to S13-P08. F2 still waits for Rowan's R2-2 fix. docs/reviews/S13-P07_JUNO_F3_ROUND2_2026-12-10.md"
             }
           ]
         },
@@ -15349,6 +15356,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Juno's second look at the spread/no-cancel design passed the no-cancel part (build can start) and asked for small fixes on the spread part; Remy chose how to price the spread cost. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the 'do not cancel an order Velocity did not place' rule is built, reviewed twice by Juno and merged. Two follow-ups are queued (a REDUCE alert; a rule for the S13-P08 sale path). The spread rule is still waiting on its design fix. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21257,6 +21271,18 @@
         "by": "kai",
         "item": "S13-P07",
         "did": "Fixed Juno's F3 review: P2-1 (FLATTEN alerts every seller with no decision, any type; STP LMT live-path test; 8 mutants killed), P2-2 strict xfail for S13-P08, P3-1 F8 bars from August; on wip/S13-P07-f3 for round 2"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S13-P07",
+        "did": "Code review of F3: round 1 PASS WITH FIXES, round 2 PASS; 15 of 16 mutants killed; N-1 REDUCE alert and P2-2 contract routed"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Merged F3 (wip/S13-P07-f3) to main after Juno round 2 PASS; claim released; F2 and N-1 still open"
       }
     ],
     "last_weekly": "2026-W50"
