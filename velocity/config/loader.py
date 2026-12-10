@@ -30,7 +30,7 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Collection, Mapping
 
 from velocity.reporting.redact import mask_account
 from velocity.risk.ceiling import (D18, D18_TEAM, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX_POSITIONS,
@@ -203,6 +203,9 @@ def _allow_list_hmac(accounts: tuple[str, ...], key: str) -> str:
 
 
 def _is_risk_knob(knob: Mapping[str, Any]) -> bool:
+    """A risk value, so it enters only ``risk_hash`` (ADR-002 rule 3): a knob RISK owns, whatever its section, and any
+    knob in the risk or portfolio section, whoever owns it (a future OPERATOR-owned risk limit; Juno's S14-P01 review,
+    P3-5). Both halves are tested."""
     return knob.get("owner") == RISK_OWNER or knob.get("section") in RISK_SECTIONS
 
 
@@ -251,6 +254,7 @@ class Settings:
     allow_list_hmac: str | None
     mode_file: str  # the mode file read, as an absolute path (DATA_CONTRACTS §3; S14-P01)
     knob_values: Mapping[str, Any]  # the registry's values but the RISK ones, which are in risk_hash (S14-P01)
+    risk_knob_names: frozenset[str]  # the RISK knobs' names, never their values: changed_record hides them (P3-1)
     _risk: RiskContract = field(repr=False)
 
     def get(self, section: str, key: str) -> Any:
@@ -285,28 +289,34 @@ class Settings:
                 "knob_values": json.loads(_canonical(self.knob_values))}
 
 
-def _flat(record: Mapping[str, Any]) -> dict[str, Any]:
+def _flat(record: Mapping[str, Any], risk_knobs: Collection[str]) -> dict[str, Any]:
     """A ``config_loaded`` record's comparable settings by name: ``section.key`` for ``values``, ``knobs.<name>`` for
-    ``knob_values``."""
-    flat = {f"{s}.{k}": v for s, body in (record.get("values") or {}).items() for k, v in (body or {}).items()}
-    flat.update({f"knobs.{k}": v for k, v in (record.get("knob_values") or {}).items()})
+    ``knob_values``. A ``risk`` section in ``values`` and a RISK knob in ``knob_values`` are dropped: this build never
+    writes them, but a record written by an older build or by hand may (Juno's S14-P01 review, P3-1)."""
+    flat = {f"{s}.{k}": v for s, body in (record.get("values") or {}).items() if s != "risk"
+            for k, v in (body or {}).items()}
+    flat.update({f"knobs.{k}": v for k, v in (record.get("knob_values") or {}).items() if k not in risk_knobs})
     return flat
 
 
-def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any]) -> dict[str, Any] | None:
+def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any], *,
+                   risk_knobs: Collection[str]) -> dict[str, Any] | None:
     """The ``config_changed`` record against the previous start's ``config_loaded`` (DATA_CONTRACTS §3), or None, less
     the two fields the start adds (``alert_sent`` and ``created_at``; ``velocity.config.startup``, S14-P01).
+    ``risk_knobs`` names the current registry's RISK knobs (``Settings.risk_knob_names``).
 
     Field names are the ledger's (``velocity.ledger.log.REQUIRED``; review R2-M1). ``changed_keys`` lists the
     ``section.key`` and ``knobs.<name>`` names that differ, and ``changed_values`` each one's ``old`` and ``new``
     value (null where a side has none): neither ever names a ``risk.*`` key, a RISK knob or the allow-list, which
-    show only as the booleans ``risk_hash_changed`` and ``allow_list_changed`` (ADR-002 rules 3 and 7). On an
-    allow-list change the record carries the old and new masked forms and HMACs (``previous_allow_list_masked``,
-    ``allow_list_masked``, ``previous_allow_list_hmac``, ``allow_list_hmac``; all four null when it did not change),
-    never an id. A change of commit alone reads as ``changed_keys == []`` with two different commits (review S4)."""
+    show only as the booleans ``risk_hash_changed`` and ``allow_list_changed`` (ADR-002 rules 3 and 7), whatever the
+    previous record holds (P3-1). The ``portfolio`` section is listed (it is in ``Settings.sections``) and also hashed
+    in ``risk_hash`` (P3-2). On an allow-list change the record carries the old and new masked forms and HMACs
+    (``previous_allow_list_masked``, ``allow_list_masked``, ``previous_allow_list_hmac``, ``allow_list_hmac``; all four
+    null when it did not change), never an id. A change of commit alone reads as ``changed_keys == []`` with two
+    different commits (review S4)."""
     if not previous or previous.get("config_hash") == current.get("config_hash"):
         return None
-    before, after = _flat(previous), _flat(current)
+    before, after = _flat(previous, risk_knobs), _flat(current, risk_knobs)
     keys = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
     allow_changed = previous.get("allow_list_hmac") != current.get("allow_list_hmac")
     return {"kind": "config_changed", "mode": current["mode"],
@@ -610,4 +620,5 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     effective = {"sections": sections, "risk_hash": risk_hash, "allow_list_hmac": digest, "knob_values": knob_values}
     return _sealed(Settings(mode, frozen, _sha({"effective": effective, "commit": commit}), risk_hash, commit,
                             entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest,
-                            mode_file=str(path.resolve()), knob_values=MappingProxyType(knob_values), _risk=risk))
+                            mode_file=str(path.resolve()), knob_values=MappingProxyType(knob_values),
+                            risk_knob_names=frozenset(risk_knobs), _risk=risk))

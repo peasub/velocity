@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FAKE_ACCOUNT = "U1234567"
 FAKE_TOKEN = "123456789:FAKEfakeFAKEfakeFAKEfakeFAKEfake00"
 FAKE_KEY = "fake-receipt-key-for-tests-only-0123456789"
+RISK_KNOB_NAMES = frozenset({f"live_{name}" for name in D18_TEAM} | {"pending_result_alert_minutes"})  # S14-P01
 
 
 def secrets_with(key: str | None = FAKE_KEY, token: str = FAKE_TOKEN):
@@ -457,13 +458,13 @@ def test_the_receipt_masks_with_redact_and_keys_the_allow_list_digest(cfg: Path,
 
 
 def what_changed(previous: dict, current: dict) -> tuple[list[str], bool, bool]:
-    change = changed_record(previous, current)
+    change = changed_record(previous, current, risk_knobs=RISK_KNOB_NAMES)
     return change["changed_keys"], change["risk_hash_changed"], change["allow_list_changed"]
 
 
 def test_changes_are_listed(cfg: Path, local: Path, tmp_path: Path) -> None:
     first = load_mode("LIVE", cfg, local).loaded_record()
-    assert changed_record(first, first) is None
+    assert changed_record(first, first, risk_knobs=RISK_KNOB_NAMES) is None
     set_key(cfg, "live", "daily_halt_usd", '"12"')
     second = load_mode("LIVE", cfg, local).loaded_record()
     assert what_changed(first, second) == ([], True, False)  # risk values are never listed outside risk: a flag only
@@ -488,7 +489,7 @@ def test_the_records_use_the_contract_field_names(cfg: Path, local: Path, tmp_pa
         previous = list(log.records("config_loaded"))[-1]
         monkeypatch.setattr(loader, "_git_commit", lambda: "b" * 40)
         second = load_mode("LIVE", cfg, local).loaded_record()
-        change = changed_record(previous, second)
+        change = changed_record(previous, second, risk_knobs=RISK_KNOB_NAMES)
         log.append("config_changed", change)
     assert change == {"kind": "config_changed", "mode": "LIVE",
                       "previous_config_hash": first["config_hash"], "config_hash": second["config_hash"],
@@ -537,7 +538,7 @@ def test_the_risk_hash_is_made_by_config_as_the_contract_says(cfg: Path, local: 
     # S14-P01 (Kai's note for Juno): the RISK knobs enter risk_hash, never knob_values (ADR-002 rule 3)
     knobs = tomllib.loads((cfg / "knobs.toml").read_text(encoding="utf-8"))["knobs"]
     risk_knobs = {name: k["value"] for name, k in knobs.items() if k["owner"] == "RISK" or k["section"] in ("risk", "portfolio")}
-    assert set(risk_knobs) == {f"live_{name}" for name in D18_TEAM} | {"pending_result_alert_minutes"}
+    assert set(risk_knobs) == RISK_KNOB_NAMES == s.risk_knob_names  # the names changed_record hides (P3-1)
     assert s.risk_hash == loader._sha({"risk": dict(section), "portfolio": dict(s.sections["portfolio"]),
                                        "risk_knobs": risk_knobs})
     assert "the RISK knobs" in loaded and not set(risk_knobs) & set(s.loaded_record()["knob_values"])

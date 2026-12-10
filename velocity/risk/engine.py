@@ -359,7 +359,8 @@ class Risk:
             raise ValueError("stale_days is a whole number of days, at least 1 (research.stale_days; S12-P06)")
         check_limits(mode, limits)  # D18 in a live mode, requirements §7 in PAPER: configuration may only tighten
         if not isinstance(risk_hash, str) or not RISK_HASH.fullmatch(risk_hash):
-            raise ValueError("risk_hash is the SHA-256 of the risk and portfolio sections (ADR-002 rule 5)")
+            raise ValueError("risk_hash is the SHA-256 of the risk and portfolio sections and the RISK knobs "
+                             "(ADR-002 rule 5)")
         if (mode in SIM_MODES) != (account is None):
             raise ValueError("PAPER, LIVE_READ_ONLY and LIVE read the connected account for every review; DEV and "
                              "BACKTEST never have one (RK-5)")
@@ -466,8 +467,9 @@ class Risk:
 
     @property
     def risk_hash(self) -> str:
-        """The SHA-256 of the risk and portfolio sections this engine reviews under (ADR-002 rule 5): in every record
-        it writes, and on the engine loop's journal line of each review, a veto's included (S11-P09)."""
+        """The SHA-256 of the risk and portfolio sections and the RISK knobs this engine reviews under (ADR-002 rule 5;
+        the knobs since S14-P01): in every record it writes, and on the engine loop's journal line of each review, a
+        veto's included (S11-P09)."""
         return self._risk_hash
 
     def bound_to(self, clock: Any) -> bool:

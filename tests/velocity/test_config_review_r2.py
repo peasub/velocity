@@ -176,8 +176,9 @@ def test_the_committed_mode_files_share_one_data_dir() -> None:
 def test_config_records_are_accepted_by_the_ledger(cfg: Path, local: Path, tmp_path: Path) -> None:
     first = _load("LIVE", cfg, local).loaded_record()
     _set(cfg, "live", "client_id", "32")
-    second = _load("LIVE", cfg, local).loaded_record()
-    change = changed_record(first, second)
+    settings = _load("LIVE", cfg, local)
+    second = settings.loaded_record()
+    change = changed_record(first, second, risk_knobs=settings.risk_knob_names)
     assert change is not None
     with AppendLog.open(tmp_path / "ledger.jsonl") as log:
         log.append("config_loaded", first)

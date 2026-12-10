@@ -20,6 +20,7 @@ import re
 import shutil
 import tomllib
 import urllib.parse
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterator
@@ -152,11 +153,16 @@ def test_unchanged_start_changed_knob_and_changed_allow_list_write_every_field(c
         assert same.loaded["config_hash"] == first.loaded["config_hash"]
         append(log, same)
 
-        set_knob(cfg, "earnings_blackout_sessions", "10")  # a knob no mode file names: only knobs.toml changes
-        knob = start(paper(cfg, local), newest(log), wire)
+        # A knob no mode file names (only knobs.toml changes), and one the loader reads, so the value recorded is the
+        # value the run uses (Juno's S14-P01 review, P2-2 (c): a code-constant knob's registry value may not run).
+        set_knob(cfg, "slippage_bps", '"8"')
+        settings = paper(cfg, local)
+        assert settings.get("execution", "slippage_bps") == Decimal("8")
+        knob = start(settings, newest(log), wire)
         assert knob.changed is not None and CHANGED_FIELDS <= set(knob.changed)
-        assert knob.changed["changed_keys"] == ["knobs.earnings_blackout_sessions"]
-        assert knob.changed["changed_values"] == {"knobs.earnings_blackout_sessions": {"old": 21, "new": 10}}
+        assert knob.changed["changed_keys"] == ["execution.slippage_bps", "knobs.slippage_bps"]
+        assert knob.changed["changed_values"] == {"execution.slippage_bps": {"old": "10", "new": "8"},
+                                                  "knobs.slippage_bps": {"old": "10", "new": "8"}}
         assert knob.changed["git_commit"] == knob.changed["previous_git_commit"] == COMMIT  # the knob, not the commit
         assert not knob.changed["risk_hash_changed"] and not knob.changed["allow_list_changed"]
         assert knob.changed["alert_sent"] is False and wire.texts == []  # no alert is due
@@ -194,6 +200,11 @@ def test_every_field_the_test_checks_is_named_in_data_contracts() -> None:
     changed = contracts[contracts.index("### `config_changed`"):contracts.index("### `outcome`")]
     assert not [f for f in LOADED_FIELDS if f not in loaded] and not [f for f in CHANGED_FIELDS if f not in changed]
     assert "Still to come with the startup wiring" not in changed  # S14-P01 closed that line
+    # Juno's S14-P01 review: P3-2 says exactly what stays out and what is listed; P2-2 (c) which knob values run
+    assert "the `risk` section and the RISK knobs stay out of the record" in loaded
+    assert "the `portfolio` section is listed in `values` and also hashed in `risk_hash`" in loaded
+    assert "which equals the registry value at a clean commit" in loaded
+    assert "The risk values are not in the record" not in loaded
 
 
 # --- the records' content ------------------------------------------------------------------------------------------
@@ -237,6 +248,67 @@ def test_a_risk_value_in_the_mode_file_shows_only_as_the_flag(cfg: Path, tmp_pat
     change = start(paper(cfg, local), before).changed
     assert change["risk_hash_changed"] and change["changed_keys"] == [] and change["changed_values"] == {}
     assert "5000" not in json.dumps(change, default=str) and "daily_halt" not in json.dumps(change, default=str)
+
+
+def test_a_previous_record_holding_risk_values_never_has_them_named(cfg: Path, tmp_path: Path) -> None:
+    """Juno's S14-P01 review, P3-1: a previous record written by an older build or by hand may hold a ``risk``
+    section or a RISK knob; the change record still never names one, while a non-risk knob that left the registry is
+    still listed with its old value (hiding is by name, not by absence)."""
+    local = local_file(tmp_path)
+    settings = paper(cfg, local)
+    current = start(settings, None).loaded
+    previous = {**current, "config_hash": "0" * 64,
+                "values": {**current["values"], "risk": {"daily_halt_usd": "6000"}},
+                "knob_values": {**current["knob_values"], "live_max_position_usd": "140",
+                                "pending_result_alert_minutes": 20, "retired_knob": 3}}
+    for change in (start(settings, previous).changed,
+                   loader.changed_record(previous, current, risk_knobs=settings.risk_knob_names)):
+        assert change["changed_keys"] == ["knobs.retired_knob"]
+        assert change["changed_values"] == {"knobs.retired_knob": {"old": 3, "new": None}}
+        text = json.dumps(change, default=str)
+        for hidden in ("daily_halt", "6000", "live_max_position_usd", "140", "pending_result_alert_minutes"):
+            assert hidden not in text, hidden
+
+
+def test_the_portfolio_section_is_listed_and_hashed_but_its_risk_knob_is_not(cfg: Path, tmp_path: Path) -> None:
+    """Juno's S14-P01 review, P3-2 (DATA_CONTRACTS §3): ``portfolio`` is in ``Settings.sections``, so a change to
+    ``portfolio.max_positions`` is listed with its old and new values and also flips ``risk_hash_changed``; the
+    portfolio-section RISK knob ``live_max_positions`` shows only as the flag."""
+    local = local_file(tmp_path)
+    before = start(paper(cfg, local), None).loaded
+    path = cfg / "paper.toml"
+    text, n = re.subn(r"(?m)^max_positions = .*$", "max_positions = 5", path.read_text(encoding="utf-8"))
+    assert n == 1
+    path.write_text(text, encoding="utf-8")
+    records = start(paper(cfg, local), before)
+    assert records.changed["changed_keys"] == ["portfolio.max_positions"] and records.changed["risk_hash_changed"]
+    assert records.changed["changed_values"] == {"portfolio.max_positions": {"old": 8, "new": 5}}
+    set_knob(cfg, "live_max_positions", "1")
+    change = start(paper(cfg, local), records.loaded).changed
+    assert change["changed_keys"] == [] and change["risk_hash_changed"]
+    assert "live_max_positions" not in json.dumps(change, default=str)
+
+
+@pytest.mark.parametrize("section, owner, literal", [("risk", "OPERATOR", '"300"'), ("portfolio", "RESEARCH", "3"),
+                                                     ("execution", "RISK", "3")])
+def test_a_risk_value_knob_is_hidden_by_its_owner_or_by_its_section(cfg: Path, tmp_path: Path, section: str,
+                                                                    owner: str, literal: str) -> None:
+    """Juno's S14-P01 review, P3-5: a knob is a risk value when RISK owns it, whatever its section, or when it is in
+    the risk or portfolio section, whoever owns it (a future OPERATOR-owned risk limit). It enters only risk_hash.
+    An OPERATOR knob outside those sections (``ibkr_volume_lot``) is listed."""
+    with (cfg / "knobs.toml").open("a", encoding="utf-8") as f:
+        f.write(f'\n[knobs.made_up_limit]\nsection = "{section}"\nowner = "{owner}"\nvalue = {literal}\n')
+    local = local_file(tmp_path)
+    settings = paper(cfg, local)
+    assert "made_up_limit" in settings.risk_knob_names and "made_up_limit" not in settings.knob_values
+    assert "ibkr_volume_lot" in settings.knob_values and "ibkr_volume_lot" not in settings.risk_knob_names
+    before = start(settings, None).loaded
+    set_knob(cfg, "made_up_limit", '"250"')
+    after = paper(cfg, local)
+    assert after.risk_hash != settings.risk_hash and after.config_hash != settings.config_hash
+    records = start(after, before)
+    assert records.changed["changed_keys"] == [] and records.changed["risk_hash_changed"]
+    assert "made_up_limit" not in json.dumps([records.loaded, records.changed], default=str)
 
 
 def test_a_non_risk_setting_lists_old_and_new(cfg: Path, tmp_path: Path) -> None:
@@ -383,4 +455,6 @@ def test_records_read_back_from_the_ledger_compare_as_unchanged(cfg: Path, tmp_p
         stored = newest(log)
         again = start(paper(cfg, local), stored)
     assert again.changed is None
-    assert loader.changed_record({**stored, "config_hash": "0" * 64}, again.loaded)["changed_keys"] == []
+    hidden = paper(cfg, local).risk_knob_names
+    assert loader.changed_record({**stored, "config_hash": "0" * 64}, again.loaded,
+                                 risk_knobs=hidden)["changed_keys"] == []

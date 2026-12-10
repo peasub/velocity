@@ -10,7 +10,8 @@ says which settings a run used) and DE-4 (telemetry with no side effects).
 - **Every field** of §3: ``config_loaded`` adds the start's ``engine_version`` and ``created_at`` to
   ``Settings.loaded_record()`` (mode, ``mode_file``, hashes, commit, values, ``knob_values``, the masked allow-list
   and its HMAC); ``config_changed`` adds ``alert_sent`` and ``created_at`` to ``loader.changed_record`` (the changed
-  keys with their old and new values, the two flags, and the old and new masked allow-list forms and HMACs).
+  keys with their old and new values, the two flags, and the old and new masked allow-list forms and HMACs). It never
+  names a ``risk.*`` key or a RISK knob, even when the previous record holds one (Juno's S14-P01 review, P3-1).
 - **The allow-list** shows only as ``redact.mask_account`` forms and its HMAC-SHA256 keyed by ``velocity-receipt-key``,
   never as an id; ``velocity.config.load`` refuses a non-empty list without that key (ADR-002 rules 2 and 7).
 - **An allow-list change sends a Telegram alert** through a ``velocity.reporting.notify.Notifier``: ``alert_sent`` is
@@ -94,8 +95,8 @@ def startup_records(settings: Settings, previous: Mapping[str, Any] | None, *, e
     ``load`` did not return, a ``previous`` of another mode, a blank ``engine_version`` or a time that is not UTC
     refuses to start (``ConfigError``); a failed alert never does."""
     _check_start(settings, previous, engine_version, created_at)
-    loaded ={**settings.loaded_record(), "engine_version": engine_version, "created_at": created_at}
-    change = changed_record(previous, loaded)
+    loaded = {**settings.loaded_record(), "engine_version": engine_version, "created_at": created_at}
+    change = changed_record(previous, loaded, risk_knobs=settings.risk_knob_names)
     if change is None:
         return StartupRecords(loaded, None)
     sent = (_send(notifier, allow_list_alert(change), loaded["mode"], log) if change["allow_list_changed"]
