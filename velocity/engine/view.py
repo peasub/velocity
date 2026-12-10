@@ -63,6 +63,11 @@ class MarketView:
         """The newest session that has closed at the clock's now (read-only; None before the first)."""
         return self._clock.last_closed_session()
 
+    def is_trading_day(self, day: dt.date) -> bool:
+        """Whether ``day`` is an exchange session, by the clock's calendar (read-only; a calendar fact, no data): risk's
+        spread rule places its window's sessions with it (S13-P07 F2, ADR-020; ADR-003: no local clock)."""
+        return self._clock.is_trading_day(day)
+
     def _as_of(self) -> dt.datetime:
         return self._vintage or self._clock.now()
 

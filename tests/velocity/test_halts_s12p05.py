@@ -21,8 +21,8 @@ import pytest
 
 from seam_scan import ROOT
 from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT,
-                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, ExposureCash, Fixed, Runs, buy, candidate,
-                              codes, entry_order, flat, last_review, risk, sell)
+                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, ExposureCash, Fixed, Runs, backfilled, buy,
+                              candidate, codes, entry_order, flat, last_review, risk, sell)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine import clock as clock_module
@@ -303,6 +303,7 @@ def full_exit(day: dt.date, sid: str, qty: int) -> Proposal:
 def backtest(tmp_path: Path, bars: BarStore, limits: Limits, sids: tuple[str, ...] = (SID,)) -> tuple[
         SimClock, MarketView, SimExecutor, Risk]:
     clock = SimClock(CAL)
+    bars = backfilled(bars, *sids)  # 21 whole sessions before each BUY (S13-P07 F2, ADR-020)
     view = MarketView(bars, clock, vintage=LOADED)
     executor = SimExecutor(Portfolio(cash=D("100000")), store=bars, mode="BACKTEST")
     r = Risk(mode="BACKTEST", limits=limits, risk_hash=HASH, exposure=SimExposure(executor, clock), market=view,
@@ -400,7 +401,7 @@ class AccountAtClose:
 def bars_at_close() -> BarStore:
     s = BarStore()
     s.add(make_bar(SID, "LHX", d, "100", "100", "100", "100", 10**6, "test", close(d)) for d in S)
-    return s
+    return backfilled(s, SID)  # 21 whole sessions before each BUY (S13-P07 F2, ADR-020)
 
 
 # (mode, limits, account, the account's cash at T-1, T and T+1, the BUY's shares and stop): PAPER loses 7,000 on T

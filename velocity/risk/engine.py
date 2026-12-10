@@ -64,11 +64,19 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
   next open" is the required study control;
 - no protective stop, a stop not below the entry's price, or no price to size the entry by (a trailing buy, or no
   close within 31 days): the planned loss cannot be known;
+- **the spread** (SPR; S13-P07 F2, ADR-020, ``velocity.risk.spread``; master prompt §§25, 47, 53): estimated from the
+  21 closed XNYS sessions ending at the decision session (Abdi and Ranaldo's close-high-low estimator, floored at one
+  tick), read afresh at review and again at ``confirm(ENTRY)``, never kept between calls (P1-1). A window that is not
+  whole (a missing session, a duplicate or bad bar, short history, a read that fails) is ``SPREAD_UNKNOWN``, an early
+  return that records its ``spread`` check; the stop's sale in the planned loss pays the larger of
+  ``stop_slippage_bps`` and half the spread's one-sided lower bound (SPR-1); and the entry is ``SPREAD_WIDE`` when the
+  point estimate is larger than its own stop distance (SPR-2), added after sizing so the record keeps every limit's
+  answer. Never on an exit, a TRIM, a stop or a kill sale (RK-4: they never reach ``_size``);
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), the planned loss at the stop after
-  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage, and
-  the $1 minimum commission always charged: ``costs.minimum_always``, Juno's S12-P03 review, P1-1), and the settled
+  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at SPR-1's stop slippage,
+  and the $1 minimum commission always charged: ``costs.minimum_always``, Juno's S12-P03 review, P1-1), and the settled
   cash (``SETTLED_CASH``, every mode; S12-P04, ADR-007 rule 2, D2): a cash account spends only settled cash and never
   borrows, so the entry with its slippage, commission and fees (``_outlay``, as ``Portfolio.apply`` books a buy) fits
   the exposure's cash less the proceeds of sales not yet settled (T+1: a sale on the decision session, counted from
@@ -168,6 +176,7 @@ settlement calendar, which errs strict).
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import re
 from dataclasses import dataclass, replace
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -192,6 +201,9 @@ from velocity.risk.limits import LIVE_MODES, Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, confirm_record, review_record
 from velocity.risk.sellers import exit_vetoes, read_stop_inputs, stop_quantity
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
+from velocity.risk.spread import WIDE, Estimate, measure, stop_slippage
+from velocity.risk.spread import as_check as spread_check
+from velocity.risk.spread import window as spread_window
 from velocity.risk.stop_price import (CLAMPED, NO_REFERENCE, NOT_RAISED, THROUGH, WOULD_LOOSEN, Reference, References,
                                       Verdict, alert_slot, as_check, fresh_reference, read_trade)
 from velocity.risk.stop_price import check as rule_p
@@ -293,6 +305,24 @@ def _cancelled_by_role(order: WorkingOrder) -> bool:
     """Whether a halt that covers this order's leg cancels it when it carries a Velocity decision (``Risk.cancels``):
     an entry, or an exit not valued as market-on-open (one that is sells at the next open anyway). Never a stop."""
     return order.leg == "entry" or (order.leg == "exit" and order.kind is not Kind.MARKET_ON_OPEN)
+
+
+def _own_reads(confirm: Callable[..., Approval | Vetoed]) -> Callable[..., Approval | Vetoed]:
+    """``Risk.confirm`` on reads of its own (Juno's S13-P07 round 2, R2-1 (a)): the closes and industries a review
+    keeps for its close (``_newest``, ``_industries``) are set aside, the call reads them afresh (one read per security
+    per call), and its reads are dropped when it returns, raising or not. The review's are put back while the close is
+    the same; a call that started a new close (``_begin``) leaves none. The approval is still issued and recorded
+    inside ``confirm`` itself (Juno's S12-P02 review, N1: no private method returns one)."""
+    @functools.wraps(confirm)
+    def own_reads(self: "Risk", *args: Any, **kwargs: Any) -> Approval | Vetoed:
+        kept = self._session, self._newest, self._industries
+        self._newest, self._industries = {}, {}
+        try:
+            return confirm(self, *args, **kwargs)
+        finally:
+            self._newest, self._industries = (kept[1], kept[2]) if self._session == kept[0] else ({}, {})
+
+    return own_reads
 
 
 def _most_within(budget: Decimal, high: int, spend: Callable[[int], Decimal]) -> int:
@@ -532,6 +562,7 @@ class Risk:
         None, or the refusal; the executor sends nothing on a refusal and records it in its journal."""
         return account_at_send(self._mode, snapshot, self._allow_list, now=now, link=link)
 
+    @_own_reads
     def confirm(self, approval: Approval | str, *, send: str, read_id: str | None = None,
                 stop: Decimal | None = None, trim: int = 0, joins_stop_group: bool = False,
                 amend_from: Decimal | None = None) -> Approval | Vetoed:
@@ -543,13 +574,17 @@ class Risk:
 
         - ``ENTRY``: the BUY's bracket, its entry and its STP child (sized to the entry's quantity, R6-1). The approval
           must be the decision's newest, valid for the decision session in progress, and its decision never vetoed.
-          New entries blocked by the settings veto it (``ENTRIES_BLOCKED``, as at review); the decision's own inputs
-          (bars, SI2601 research) are not read again. The halt state is read now (``halt_state``; unreadable: vetoed,
-          ``HALT_STATE_UNREADABLE``), the exposure
+          New entries blocked by the settings veto it (``ENTRIES_BLOCKED``, as at review). The closes, the gap window
+          and the spread window are read again, as are the halt state, the exposure and the account; the SI2601
+          research and the approved legs are not (Juno's S13-P07 round 2, R2-1 (b)). The halt state is read now
+          (``halt_state``; unreadable: vetoed, ``HALT_STATE_UNREADABLE``), the exposure
           rebuilt now from risk's own source (§4.3), and every sizing limit run again (``_size``), the settled cash as
           the smaller of risk's own count and IBKR's figure (``Exposure.settled_cash``), counting only what the
-          exposure lists (every intent already written), never this close's other approvals. In LIVE and
-          LIVE_READ_ONLY the D18 test cap is checked again from its code constants (``ceiling.D18``; ADR-002).
+          exposure lists (every intent already written), never this close's other approvals. The spread rule runs
+          again on a fresh read of its window (SPR, S13-P07 F2, ADR-020): a bar restated since the review can only
+          shrink or veto the entry (``SPREAD_WIDE``, or ``SPREAD_UNKNOWN`` when the window is no longer whole). In
+          LIVE and LIVE_READ_ONLY the D18 test cap is checked again from its code constants (``ceiling.D18``;
+          ADR-002).
         - ``EXIT``: a TRIM's or an EXIT's exit legs. No halt blocks it. The one-seller check (``sellers.exit_vetoes``,
           ``STOP_RESTS`` and ``SHORT_SALE``; Juno's S12-P02 review N3) and the stacking check run on the fresh exposure;
           ``joins_stop_group`` is the executor's word that a full exit goes in the stop's OCA group (Invariant S b).
@@ -571,7 +606,13 @@ class Risk:
         Every send passes the account (check 1 again, through risk's own account source) and contract checks. Risk
         may shrink or veto; it never enlarges an entry or an exit. Raises (nothing recorded, nothing sent) for an
         approval that ``verify`` refuses, one the ledger does not hold or holds otherwise, an approval that is not the
-        decision's newest for an entry or an exit, or arguments that do not fit the send."""
+        decision's newest for an entry or an exit, or arguments that do not fit the send.
+
+        **Every market input is this call's own** (Juno's S13-P07 round 2, R2-1 (a); ``_own_reads``): the closes and
+        the industries (``_newest``, ``_industries``) are read afresh for each call, held for its length only (one read
+        per security per call) and dropped when it returns, as the spread is (P1-1). So the process that reviewed and
+        one restarted since give the same CONFIRM on the same ledger and store; a fresh read can only shrink or veto
+        (``_terms``). The review's own per-close reads are put back for the rest of that close."""
         if send not in SENDS:
             raise ValueError(f"send is one of {', '.join(SENDS)}")
         if type(trim) is not int or trim < 0 or type(joins_stop_group) is not bool:
@@ -877,7 +918,9 @@ class Risk:
     # ------------------------------------------------------------------ halts and the kill switch (S12-P05)
 
     def _begin(self, session: dt.date) -> None:
-        """A new close: earlier approvals are in the exposure now, and closes and industries are read afresh."""
+        """A new close: earlier approvals are in the exposure now, and closes and industries are read afresh. At
+        ``confirm`` they are read afresh for every call, not only per close (R2-1: ``confirm`` gives each call its own
+        reads); the spread window is never kept at all (P1-1)."""
         if self._session != session:
             self._session, self._pending, self._newest, self._industries = session, [], {}, {}
 
@@ -1495,19 +1538,56 @@ class Risk:
         return [Reason("RESEARCH_AMBIGUOUS", why_text + ", and Velocity cannot tell which (ADR-010)" + named)]
 
     def _bars(self, security_id: str, session: dt.date, days: int) -> list[Any] | None:
-        """The security's closed bars of the ``days`` calendar days to ``session``; None when the market cannot be
-        read, which is no price, never a guess. A refused read (``LookAheadError``) raises: a leak is a bug that
-        invalidates the run, never "no data" (master prompt §19; Juno's S12-P03 review, P3-3)."""
+        """The security's closed bars of the ``days`` calendar days to ``session`` (``_read``)."""
+        return self._read(security_id, session - dt.timedelta(days=days), session)
+
+    def _read(self, security_id: str, start: dt.date, end: dt.date) -> list[Any] | None:
+        """The security's closed bars from ``start`` to ``end``; None when the market cannot be read, which is no
+        price, never a guess. A refused read (``LookAheadError``) raises: a leak is a bug that invalidates the run,
+        never "no data" (master prompt §19; Juno's S12-P03 review, P3-3)."""
         try:
-            return list(self._market.bars_between(security_id, session - dt.timedelta(days=days), session))
+            return list(self._market.bars_between(security_id, start, end))
         except LookAheadError:
             raise
         except Exception:
             return None
 
+    def _spread(self, security_id: str, session: dt.date, price: Decimal,
+                stop: Decimal) -> tuple[Estimate | None, dict[str, object]]:
+        """SPR (S13-P07 F2; ADR-020; ``velocity.risk.spread``): the spread of the ``SPREAD_SESSIONS`` exchange sessions
+        ending at the decision session, as (the estimate, or None when the window is not whole; its ``spread`` check,
+        SPR-2 judged on ``price`` and ``stop``, ``_size``'s own: R2-4). Read afresh at every call, at review and again
+        at ``confirm(ENTRY)``, and held by nothing once it returns (P1-1): so SPR's verdict never depends on whether
+        the process restarted between the review and the send. The window's sessions come from the clock's calendar
+        through risk's view (``MarketView.is_trading_day``; ADR-003), the bars through ``bars_between``. A calendar or
+        market read that fails is a window that is not whole (SPR-3); a refused read (``LookAheadError``) raises."""
+        first = last = known_at = None
+        found: Estimate | str
+        try:
+            sessions = spread_window(session, self._market.is_trading_day)
+        except LookAheadError:
+            raise
+        except ValueError as exc:
+            found = f"the exchange calendar cannot place the window: {exc}"
+        except Exception as exc:  # a calendar that cannot answer places no window, never a guess
+            found = f"the exchange calendar could not be read ({type(exc).__name__})"
+        else:
+            first, last = sessions[0], sessions[-1]
+            bars = self._read(security_id, first, last)
+            if bars is None:
+                found = (f"the market could not be read for the {len(sessions)} sessions {first.isoformat()} to "
+                         f"{last.isoformat()}")
+            else:
+                found = measure(bars, sessions)
+                known_at = max((b.known_at for b in bars), default=None)
+        check = spread_check(found, first=first, last=last, known_at=known_at, entry_price=price, stop=stop,
+                             knob=self._fees.stop_slippage_bps)
+        return (None if isinstance(found, str) else found), check
+
     def _newest_bar(self, security_id: str, session: dt.date) -> Bar | None:
         """The newest closed bar at or before ``session`` within 31 days (the simulator's trail window), read once per
-        close; None when there is none or the market cannot be read."""
+        close at review and once per call at ``confirm`` (``_own_reads``, R2-1); None when there is none or the market
+        cannot be read."""
         if security_id not in self._newest:
             bars = self._bars(security_id, session, 31)
             self._newest[security_id] = bars[-1] if bars else None
@@ -1519,10 +1599,10 @@ class Risk:
         return bar.close if bar is not None else None
 
     def _industry(self, security_id: str) -> str | None:
-        """The security's industry from risk's own contract source, read once per close (a proposal's own from its
-        review's contract read, when it is the close's first); None when it is unknown: no contract, no label, or a
-        source that cannot be read. The industry cap counts an unknown holding toward the entry's industry, the worst
-        case (S12-P04)."""
+        """The security's industry from risk's own contract source, read once per close at review and once per call
+        at ``confirm`` (R2-1; a proposal's own from its contract read, when it is the first); None when it is unknown:
+        no contract, no label, or a source that cannot be read. The industry cap counts an unknown holding toward the
+        entry's industry, the worst case (S12-P04)."""
         if security_id not in self._industries:
             try:
                 contract = self._contracts.contract(security_id)
@@ -1593,6 +1673,13 @@ class Risk:
         if stop >= price:
             return 0, [], [], [Reason("STOP_NOT_BELOW_ENTRY", f"the protective stop starts at {stop}, not below the "
                                                               f"entry's {price}: it would sell at once")]
+        found, spread = self._spread(sid, p.session, price, stop)  # SPR (S13-P07 F2): read afresh at every call
+        if found is None:  # SPR-3: an early return that still records its check (Juno's round 1, P3-5)
+            return 0, [], [spread], [Reason("SPREAD_UNKNOWN", f"the spread cannot be estimated: {spread['why']}; no "
+                                                              "entry while it is unknown (SPR-3, ADR-020)")]
+        # SPR-1: the stop's sale, and only it, pays the larger of stop_slippage_bps and half the spread's lower bound;
+        # the entry side keeps self._fees (P3-4), so risk's schedule only gets costlier (run()'s check holds)
+        sale = replace(self._fees, stop_slippage_bps=stop_slippage(found, self._fees.stop_slippage_bps))
         industry = self._industry(sid) if self._section_7 else None
         if self._section_7 and industry is None:
             return 0, [], [], [Reason("INDUSTRY_UNKNOWN", "the security's contract names no industry: the 30% "
@@ -1657,11 +1744,12 @@ class Risk:
                              f"{where} {equity} (requirements §7; Juno's S12-P02 review, N4; S12-P03 review, P2-2)")
 
         def costs(q: int, sold_at: Decimal) -> Decimal:
-            """Both sides' commission, fees and slippage; the sale is the protective stop's fill. It is priced on the
-            decision day: a later sale outside the FINRA fee holiday also pays the TAF, $0.000166 a share, under a
-            cent at D18 sizes (Juno's S12-P02 review, N6: no change needed)."""
+            """Both sides' commission, fees and slippage; the sale is the protective stop's fill, at SPR-1's stop
+            slippage (``sale``; the buy keeps ``self._fees``). It is priced on the decision day: a later sale outside
+            the FINRA fee holiday also pays the TAF, $0.000166 a share, under a cent at D18 sizes (Juno's S12-P02
+            review, N6: no change needed)."""
             return (cost(Side.BUY, q, price, p.session, self._fees, stop=stop_entry).total
-                    + cost(Side.SELL, q, sold_at, p.session, self._fees, stop=True).total)
+                    + cost(Side.SELL, q, sold_at, p.session, sale, stop=True).total)
 
         def loss_at(q: int, sold_at: Decimal) -> Decimal:
             """``q`` shares bought at the entry's price and sold by the stop at ``sold_at``, after costs."""
@@ -1703,7 +1791,7 @@ class Risk:
             ("PLANNED_LOSS", loss_text, by_loss,
              {"check": "planned_loss_per_trade_usd", "limit": loss_limit,
               "configured": limits.planned_loss_per_trade_usd, "equity_limit": equity_limit, "price": price,
-              "stop": stop, "planned_loss": loss, "costs": paid,
+              "stop": stop, "planned_loss": loss, "costs": paid, "stop_slippage_bps_used": sale.stop_slippage_bps,
               "cost_share": (paid / loss).quantize(SHARE, ROUND_HALF_UP) if loss > 0 else None,
               "worst_gap": worst, "gaps_read": gaps_read, "gap_fill": gap_fill, "gap_loss": gap_loss,
               "allows": by_loss}),
@@ -1718,10 +1806,12 @@ class Risk:
               "allows": by_cash}),
             *([industry_check] if industry_check is not None else []),
         ]
-        checks = [record for *_, record in sized]
+        checks = [record for *_, record in sized] + [spread]
         # the limits that set the size: each allows exactly the approved quantity, below the proposed
         binding = [Reason(code, f"{text}: it allows {allows} of {entry.quantity} shares")
                    for code, text, allows, _ in sized if allows == quantity < entry.quantity]
-        if quantity <= 0:
-            return 0, [], checks, binding
+        # SPR-2, on the point estimate: a veto added after sizing, as a halt is, so the record keeps each limit's answer
+        wide = [Reason("SPREAD_WIDE", str(spread["why"]))] if spread["result"] == WIDE else []
+        if quantity <= 0 or wide:
+            return 0, [], checks, (binding if quantity <= 0 else []) + wide
         return quantity, binding, checks, []

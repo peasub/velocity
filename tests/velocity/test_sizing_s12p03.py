@@ -29,8 +29,8 @@ from typing import Any
 
 import pytest
 
-from test_risk_engine import (AAA, BBB, CCC, DAY, LIVE_LIMITS, LOADED, PAPER_LIMITS, SESSIONS, SID, US, Account,
-                              Fixed, buy as buy_with, checked, clock_at, codes, flat, risk, store)
+from test_risk_engine import (AAA, BBB, CCC, DAY, HISTORY, LIVE_LIMITS, LOADED, PAPER_LIMITS, SESSIONS, SID, US,
+                              Account, Fixed, buy as buy_with, checked, clock_at, codes, flat, risk, store)
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
@@ -293,10 +293,12 @@ def test_paper_caps_limits_inside_d18_at_half_a_percent_of_the_accounts_equity(t
 
 
 def gapped_store() -> BarStore:
-    """AAA closes at $20.00 every session but opens 10% lower, at $18.00, on the second one."""
+    """AAA closes at $20.00 every session but opens 10% lower, at $18.00, on the second one of September. Its history
+    starts on 2026-08-03 (``HISTORY``), so the BUY has the 21 whole sessions the spread rule needs (S13-P07 F2): the
+    gap report reads one step between each pair of the 25 bars to DAY, 24."""
     s = BarStore()
     s.add(make_bar(AAA, "AAA", d, "18" if d == SESSIONS[1] else "20", "20", "18" if d == SESSIONS[1] else "20", "20",
-                   10**6, "test", LOADED) for d in SESSIONS)
+                   10**6, "test", LOADED) for d in HISTORY)
     return s
 
 
@@ -309,7 +311,7 @@ def test_the_gap_loss_is_reported_next_to_the_planned_loss(tmp_path: Path) -> No
     gapped = live(tmp_path, bars=gapped_store())
     verdict = gapped.review(limit_buy(AAA, "20", "19.50"))
     loss = checked(gapped)["planned_loss_per_trade_usd"]
-    assert (D(loss["planned_loss"]), D(loss["worst_gap"]), loss["gaps_read"]) == (D("4.70"), D("-0.1"), 3)
+    assert (D(loss["planned_loss"]), D(loss["worst_gap"]), loss["gaps_read"]) == (D("4.70"), D("-0.1"), 24)
     assert (D(loss["gap_fill"]), D(loss["gap_loss"])) == (D("17.55"), D("14.44"))
     plain = live(tmp_path)
     assert plain.review(limit_buy(AAA, "20", "19.50")).legs == verdict.legs  # unchanged by the report
@@ -325,9 +327,10 @@ def test_a_veto_still_records_the_gap_and_no_history_reports_none(tmp_path: Path
     single = BarStore()
     single.add([make_bar(AAA, "AAA", DAY, "20", "20", "20", "20", 10**6, "test", LOADED)])
     alone = live(tmp_path, bars=single)
-    assert type(alone.review(limit_buy(AAA, "20", "19.50"))) is Approval
-    loss = checked(alone)["planned_loss_per_trade_usd"]
-    assert (loss["worst_gap"], loss["gaps_read"], loss["gap_fill"], loss["gap_loss"]) == (None, 0, None, None)
+    # S13-P07 F2: a single bar is no whole spread window, so such a BUY is SPREAD_UNKNOWN before it is sized and the
+    # planned-loss record (with its gap report) is never made; the report's answer for fewer than two bars stands
+    assert codes(alone.review(limit_buy(AAA, "20", "19.50"))) == {"SPREAD_UNKNOWN"}
+    assert alone._worst_gap(AAA, DAY) == (None, 0)
 
 
 def test_a_market_that_cannot_be_read_for_the_gap_changes_no_verdict(tmp_path: Path) -> None:
@@ -646,11 +649,15 @@ def test_risk_prices_a_buy_stop_entry_at_the_stop_slippage(tmp_path: Path) -> No
 
 
 def _gap_store(rows: list[tuple[str, str]]) -> BarStore:
-    """AAA's (open, close) for the first sessions of September, then $20.00 flat to the decision."""
+    """AAA's (open, close) for the first sessions of ``HISTORY`` (from 2026-08-03), then $20.00 flat to the decision.
+    S13-P07 F2: the rows (at most four) end before the spread window's first session, 2026-08-07, so the BUY's 21
+    sessions are whole (a zero close there would be ``SPREAD_UNKNOWN``); the gap report still reads them, in its
+    year."""
+    assert len(rows) <= 4
     s = BarStore()
-    pairs = rows + [("20", "20")] * (len(SESSIONS) - len(rows))
+    pairs = rows + [("20", "20")] * (len(HISTORY) - len(rows))
     s.add(make_bar(AAA, "AAA", d, o, max(D(o), D(c), D(20)), min(D(o), D(c)), c, 10**6, "test", LOADED)
-          for d, (o, c) in zip(SESSIONS, pairs))
+          for d, (o, c) in zip(HISTORY, pairs))
     return s
 
 
@@ -660,7 +667,7 @@ def test_a_security_that_only_gapped_up_reports_no_gap(tmp_path: Path) -> None:
     r = live(tmp_path, bars=_gap_store([("20", "20")] + [("20.50", "20")] * 3))
     r.review(limit_buy(AAA, "20", "19.50"))
     loss = checked(r)["planned_loss_per_trade_usd"]
-    assert (D(loss["worst_gap"]), loss["gaps_read"]) == (D("0"), 3)
+    assert (D(loss["worst_gap"]), loss["gaps_read"]) == (D("0"), 24)  # 25 bars from 2026-08-03 to DAY
     assert (D(loss["gap_fill"]), D(loss["gap_loss"])) == (D("19.50"), D(loss["planned_loss"])) == (D("19.50"),
                                                                                                     D("4.70"))
 
@@ -679,9 +686,10 @@ def test_a_gap_between_basis_points_rounds_down_to_the_worse_one(tmp_path: Path)
 def test_a_zero_close_in_the_history_is_skipped_not_divided_by(tmp_path: Path) -> None:
     """P3-4, mutant M25: a bad row with a zero close (the store takes one) gives no gap step, rather than a division
     by zero raised from a report. The -10% open after the first close still counts; the step from the zero close
-    does not, so 2 steps are read."""
+    does not, so 23 steps are read: one between each pair of the 25 bars from 2026-08-03 to DAY, less that one (2
+    before S13-P07 F2, when the store held four sessions)."""
     r = live(tmp_path, bars=_gap_store([("20", "20"), ("18", "0"), ("18", "20")]))
     verdict = r.review(limit_buy(AAA, "20", "19.50"))
     assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
     loss = checked(r)["planned_loss_per_trade_usd"]
-    assert (D(loss["worst_gap"]), loss["gaps_read"]) == (D("-0.1"), 2)
+    assert (D(loss["worst_gap"]), loss["gaps_read"]) == (D("-0.1"), 23)

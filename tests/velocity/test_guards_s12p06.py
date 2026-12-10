@@ -33,9 +33,9 @@ from typing import Any
 
 import pytest
 
-from test_risk_engine import (AAA, BBB, CAL, CLOSES, DAY, HASH, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
-                              Account, Fixed, Runs, buy, candidate, checked, clock_at, codes, entry_order, flat,
-                              last_review, risk, sell, store)
+from test_risk_engine import (AAA, BBB, CAL, CLOSES, DAY, HASH, HISTORY, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS,
+                              SID, US, Account, Fixed, Runs, buy, candidate, checked, clock_at, codes, entry_order,
+                              flat, last_review, risk, sell, store)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import Event, Phase, SimClock, timeline
@@ -69,11 +69,12 @@ class Counted(Fixed):
 
 
 def bars_without(sid: str, *days: dt.date) -> BarStore:
-    """The test market with ``sid``'s bars of ``days`` left out (a missed refresh, a halt or a suspension)."""
+    """The test market (``HISTORY``: 21 whole sessions before DAY, S13-P07 F2) with ``sid``'s bars of ``days`` left out
+    (a missed refresh, a halt or a suspension)."""
     s = BarStore()
     for security, close in CLOSES.items():
         s.add(make_bar(security, security.split(":")[1], d, close, close, close, close, 10**6, "test", LOADED)
-              for d in SESSIONS if security != sid or d not in days)
+              for d in HISTORY if security != sid or d not in days)
     return s
 
 
@@ -109,7 +110,7 @@ def test_an_entry_on_the_sessions_own_bar_passes_and_a_stale_one_is_vetoed(tmp_p
 
 
 def test_an_entry_with_no_bar_in_31_days_is_stale_too(tmp_path: Path) -> None:
-    verdict = risk(tmp_path, bars=bars_without(AAA, *SESSIONS)).review(buy(AAA, limit="20", stop="19"))
+    verdict = risk(tmp_path, bars=bars_without(AAA, *HISTORY)).review(buy(AAA, limit="20", stop="19"))
     assert codes(verdict) == {"STALE_BARS"} and "none in 31 days" in verdict.reasons[0].text
 
 
@@ -217,14 +218,18 @@ def verdicts(journal: list[dict[str, object]]) -> dict[str, tuple[str, list[str]
 
 def test_a_backtest_enters_only_on_sessions_with_the_securitys_own_bar(tmp_path: Path) -> None:
     """One engine (DE-4): through ``run()``, a BUY on the session whose AAA bar is missing is vetoed STALE_BARS and
-    journaled; the BUY on the next session, with its bar, is approved and works at the next open."""
+    journaled. Since S13-P07 F2 (ADR-020) the BUY on the next session, with its own bar, is ``SPREAD_UNKNOWN``: its 21
+    sessions hold the hole (design §2.7: a missing session blocks entries for about a month). A BUY of BBB on that
+    session, with a whole window, is approved and works at the next open (before F2, the "fresh" AAA BUY was)."""
     first, second = SESSIONS[3], SESSIONS[4]
     script = {first: [buy(AAA, qty=5, limit="20", stop="19", decision="stale", session=first)],
-              second: [buy(AAA, qty=5, limit="20", stop="19", decision="fresh", session=second)]}
+              second: [buy(AAA, qty=5, limit="20", stop="19", decision="fresh", session=second),
+                       buy(BBB, qty=5, limit="50", stop="48", decision="whole", session=second)]}
     ex, journal = replay(tmp_path, script, bars_without(AAA, first), first, SESSIONS[5])
     seen = verdicts(journal)
-    assert seen["stale"] == ("VETOED", ["STALE_BARS"]) and seen["fresh"][0] == "APPROVED"
-    assert ex.holdings() == {AAA: 5}
+    assert seen["stale"] == ("VETOED", ["STALE_BARS"]) and seen["fresh"] == ("VETOED", ["SPREAD_UNKNOWN"])
+    assert seen["whole"][0] == "APPROVED"
+    assert ex.holdings() == {BBB: 5}
 
 
 # --------------------------------------------------------------------------- stale research

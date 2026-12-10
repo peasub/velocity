@@ -40,6 +40,11 @@ UTC = dt.timezone.utc
 CAL = MarketCalendar("XNYS")
 SESSIONS = CAL.sessions(dt.date(2026, 9, 1), dt.date(2026, 9, 30))  # outside the FINRA TAF fee holiday
 DAY = SESSIONS[3]
+# S13-P07 F2 (ADR-020, design A8): a BUY needs 21 whole sessions of bars ending at its decision session (SPR-0), so the
+# store's history starts a month before SESSIONS. Its bars are flat at closes of $5 or more, where the spread's tick
+# floor changes no sizing answer (design §2.6 test 3, R2-3)
+HISTORY = CAL.sessions(dt.date(2026, 8, 3), SESSIONS[-1])
+assert DAY == dt.date(2026, 9, 4) and len(CAL.sessions(HISTORY[0], DAY)) >= 21
 LOADED = dt.datetime(2026, 8, 31, tzinfo=UTC)
 SID, AAA, BBB, CCC = "NYSE:LHX", "NASDAQ:AAA", "NYSE:BBB", "NYSE:CCC"
 CLOSES = {SID: "100", AAA: "20", BBB: "50", CCC: "10"}
@@ -55,8 +60,21 @@ def store() -> BarStore:
     s = BarStore()
     for sid, close in CLOSES.items():
         s.add(make_bar(sid, sid.split(":")[1], d, close, close, close, close, 10**6, "test", LOADED)
-              for d in SESSIONS)
+              for d in HISTORY)
     return s
+
+
+def backfilled(bars: BarStore, *sids: str) -> BarStore:
+    """S13-P07 F2 (ADR-020, design A8): each security's flat history before its first bar in ``bars``, on every
+    ``HISTORY`` session, at that bar's close and known when it was, so a fixture that starts in September has the 21
+    whole sessions a BUY's spread rule needs (SPR-0). Flat bars at closes of $5 or more change no sizing answer (design
+    §2.6 test 3, R2-3); the fixture's own bars are untouched. Returns ``bars``."""
+    for sid in sids:
+        found = bars.bars(sid, HISTORY[0] - dt.timedelta(days=366), HISTORY[-1], dt.datetime(2100, 1, 1, tzinfo=UTC))
+        first = min(found, key=lambda b: b.session)
+        bars.add(make_bar(sid, first.symbol, d, first.close, first.close, first.close, first.close, 10**6, "test",
+                          first.known_at) for d in HISTORY if d < first.session)
+    return bars
 
 
 def clock_at(day: dt.date = DAY) -> SimClock:
@@ -242,7 +260,8 @@ def test_a_proposal_inside_every_limit_is_approved_unchanged_and_recorded(tmp_pa
     assert [(g["leg"], g["proposed"], g["approved"]) for g in rec["legs"]] == [("entry", 10, 10), ("protective", 10, 10)]
     assert {c["check"] for c in rec["checks"]} == {"max_position_usd", "total_capital_usd", "max_positions",
                                                   "planned_loss_per_trade_usd", "settled_cash",
-                                                  "industry_share"}  # BIG is paper-shaped: §7's industry cap (S12-P04)
+                                                  "industry_share",  # BIG is paper-shaped: §7's industry cap (S12-P04)
+                                                  "spread"}  # SPR, every BUY that reaches sizing (S13-P07 F2)
     assert rec["created_at"] == CAL.close_utc(DAY).isoformat()
 
 
@@ -928,9 +947,9 @@ def test_the_total_cap_binds_below_the_settled_cash(tmp_path: Path) -> None:
     assert codes(verdict) == {"TOTAL_CAP"}
     checks = checked(r)
     assert D(checks["total_capital_usd"]["invested"]) == D("150")
-    assert {k: c["allows"] for k, c in checks.items()} == {"max_position_usd": 6, "total_capital_usd": 3,
-                                                           "max_positions": 4, "planned_loss_per_trade_usd": 4,
-                                                           "settled_cash": 4}
+    assert {k: c["allows"] for k, c in checks.items() if k != "spread"} == {  # spread: no limit (S13-P07 F2)
+        "max_position_usd": 6, "total_capital_usd": 3, "max_positions": 4, "planned_loss_per_trade_usd": 4,
+        "settled_cash": 4}
 
 
 def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> None:

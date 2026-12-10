@@ -13,8 +13,8 @@ mapping found missing:
   the account, the contract) vetoes exits too: such an exit waits while the position's resting stop protects it
   (ARCHITECTURE §3.1; the engine module's docstring).
 - **§53 gaps:** insufficient cash at or below zero, market closed (a weekend, an exchange holiday, an early close),
-  broker disconnected, partial fill, an order Velocity did not place, and extreme spread (pinned as far as it is
-  bounded today; GATE_F_EVIDENCE.md names what is not).
+  broker disconnected, partial fill, an order Velocity did not place, and extreme spread (the LIMIT's bound, and
+  since S13-P07 F2 the spread rule, ADR-020; GATE_F_EVIDENCE.md names what is not bounded).
 - **Adversarial cases (the package's list):** a typo in a risk key, D18 plus $0.01, halt then restart, a duplicate
   approval, a short sale and a Canadian contract.
 
@@ -41,8 +41,8 @@ import pytest
 from test_config import ALL_SECRETS, FAKE_ACCOUNT, load_mode
 from test_halts_s12p05 import NEXT, PREV, S, backtest, bracket, close, stop_order
 from test_risk_engine import (AAA, BBB, CAL, CCC, DAY, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS,
-                              SID, WHY, Account, Fixed, Runs, buy, candidate, checked, clock_at, codes, entry_order,
-                              flat, last_review, risk, sell)
+                              SID, WHY, Account, Fixed, Runs, backfilled, buy, candidate, checked, clock_at, codes,
+                              entry_order, flat, last_review, risk, sell)
 from velocity.config import ConfigError
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
@@ -184,7 +184,7 @@ def _three_names() -> BarStore:
     s = BarStore()
     for sid, price in ((SID, "100"), (AAA, "20"), (BBB, "50")):
         s.add(make_bar(sid, sid.split(":")[1], d, price, price, price, price, 10**6, "test", LOADED) for d in S[:6])
-    return s
+    return backfilled(s, SID, AAA, BBB)  # 21 whole sessions before each BUY (S13-P07 F2, ADR-020)
 
 
 @pytest.mark.parametrize("case", sorted(NOT_A_VERDICT))
@@ -483,7 +483,9 @@ KNOWN_NOV = dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)
 
 def _november(tmp_path: Path, at: dt.datetime, holdings: dict[str, int] | None = None) -> Risk:
     s = BarStore()
-    s.add(make_bar(AAA, "AAA", d, "20", "20", "20", "20", 10**6, "test", CAL.close_utc(d)) for d in NOVEMBER)
+    # from October: 21 whole sessions before each BUY (S13-P07 F2, ADR-020)
+    s.add(make_bar(AAA, "AAA", d, "20", "20", "20", "20", 10**6, "test", CAL.close_utc(d))
+          for d in CAL.sessions(dt.date(2026, 10, 1), NOVEMBER[0] - dt.timedelta(days=1)) + NOVEMBER)
     clock = SimClock(CAL)
     clock.advance(Event(at, Phase.CLOSE, CAL.last_closed_session(at)))
     session = clock.last_closed_session()
@@ -614,11 +616,12 @@ def test_an_order_velocity_did_not_place_blocks_new_orders_in_its_name_and_no_ha
 
 def test_a_limit_far_above_the_close_is_sized_at_its_limit_so_paying_a_wide_spread_never_breaks_a_d18_limit(
         tmp_path: Path) -> None:
-    """§53 "extreme spread", as far as it is bounded today (GATE_F_EVIDENCE.md, finding F2: risk reads daily bars,
-    no quote, so it cannot see a spread). In LIVE every entry is a LIMIT (``ENTRY_UNBOUNDED`` otherwise), and risk
-    values it at its limit, the most it can pay. AAA closes at $20; a limit at $30 (paying a 50% spread) is sized at
-    $30: the $150 cap allows 5 shares, not 7. With its stop near the close, the planned loss from the limit is far
-    over $5, so it is vetoed; a market-on-open entry, which has no bound, is vetoed whatever the spread."""
+    """§53 "extreme spread", the bound a LIMIT gives (GATE_F_EVIDENCE.md, finding F2: risk reads daily bars, no quote;
+    since S13-P07 F2 it also estimates the spread from them, the next test). In LIVE every entry is a LIMIT
+    (``ENTRY_UNBOUNDED`` otherwise), and risk values it at its limit, the most it can pay. AAA closes at $20; a limit
+    at $30 (paying a 50% spread) is sized at $30: the $150 cap allows 5 shares, not 7. With its stop near the close,
+    the planned loss from the limit is far over $5, so it is vetoed; a market-on-open entry, which has no bound, is
+    vetoed whatever the spread."""
     r = live(tmp_path, exposure=Fixed(flat("300")))
     wide = r.review(buy(AAA, qty=10, limit="30", stop="29.80"))
     assert type(wide) is Approval and [g.quantity for g in wide.legs] == [5, 5]
@@ -626,6 +629,42 @@ def test_a_limit_far_above_the_close_is_sized_at_its_limit_so_paying_a_wide_spre
     near_close = r.review(buy(AAA, qty=10, limit="30", stop="19.80"))
     assert type(near_close) is Vetoed and "PLANNED_LOSS" in codes(near_close)
     assert codes(r.review(buy(AAA, qty=10, limit=None, stop="19.80"))) >= {"ENTRY_UNBOUNDED"}
+
+
+def test_an_extreme_spread_vetoes_the_entry_and_never_an_exit_or_a_stop(tmp_path: Path) -> None:
+    """§53 "extreme spread", since S13-P07 F2 (ADR-020; Juno's S14): risk estimates each BUY's spread from its last 21
+    closed sessions. AAA's span 10% a day with the close at the high ($19 to $21, closing at $21): the estimate is
+    10.01%, more than a BUY's 4.8% stop distance, so ``SPREAD_WIDE``; a window with a missing session is
+    ``SPREAD_UNKNOWN``. PAPER. A held AAA still sells, and its protective stop is still confirmed: neither reads the
+    spread (RK-4; ``tests/velocity/test_s13_p07_spread.py`` pins the rest)."""
+    from test_s13_p07_confirm import AAA_CON, Prices, a_read
+    from test_s13_p07_spread import WINDOW, market, ranged
+    from velocity.ledger.reads import READ_KIND
+    from velocity.risk.stop_price import References
+
+    wide = market(ranged(AAA, ("21", "19", "21")))
+    r = paper(tmp_path / "buy", exposure=Fixed(flat("300000")), bars=wide)
+    vetoed = r.review(buy(AAA, qty=10, limit="21", stop="20"))
+    assert type(vetoed) is Vetoed and codes(vetoed) == {"SPREAD_WIDE"}
+    assert (checked(r)["spread"]["result"], D(checked(r)["spread"]["estimate"])) == ("WIDE", D("0.1001"))
+    holed = paper(tmp_path / "hole", exposure=Fixed(flat("300000")),
+                  bars=market(ranged(AAA, ("21", "19", "21")), drop=[(AAA, WINDOW[3])]))
+    assert codes(holed.review(buy(AAA, qty=10, limit="21", stop="18"))) == {"SPREAD_UNKNOWN"}
+    held = paper(tmp_path / "held", exposure=Fixed(flat("300000", holdings={AAA: 10})), bars=wide)
+    sold = held.review(exit_of(AAA, 10))
+    assert type(sold) is Approval and not any(c.startswith("SPREAD_") for c in codes(sold))
+    assert last_review(held)["checks"] == []
+    (tmp_path / "stop").mkdir()
+    log = AppendLog.open(tmp_path / "stop" / "paper.jsonl")
+    s = paper(tmp_path / "stop", exposure=Fixed(flat("300000")), bars=wide, ledger=log,
+              references=References(Prices(), CAL))
+    bought = s.review(buy(AAA, qty=10, limit="21", stop="18", decision="d-buy", con_id=AAA_CON))  # d 14.3% > 10.01%
+    assert type(bought) is Approval
+    log.append(READ_KIND, a_read(held=10), now=CAL.close_utc(DAY) + HOUR / 60)
+    stop = s.confirm(bought, send="STOP", read_id="R1", stop=D("18.50"))
+    assert type(stop) is Approval and [(g.leg, g.quantity, g.stop) for g in stop.legs] == [("protective", 10,
+                                                                                              D("18.50"))]
+    assert {c["check"] for c in last_review(s)["checks"]} == {"invariant_s", "rule_p"}  # no spread check
 
 
 # =========================================================================== the adversarial cases

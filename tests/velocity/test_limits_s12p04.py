@@ -21,8 +21,8 @@ from typing import Any
 import pytest
 
 from test_risk_engine import (AAA, BBB, CAL, CCC, CLOSES, DAY, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT,
-                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, Fixed, Runs, buy, candidate, checked,
-                              clock_at, codes, entry_order, flat, last_review, risk, sell, store)
+                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, Fixed, Runs, backfilled, buy, candidate,
+                              checked, clock_at, codes, entry_order, flat, last_review, risk, sell, store)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import SimClock, timeline
@@ -175,7 +175,7 @@ def test_a_300_account_never_spends_unsettled_cash(tmp_path: Path, today: str, e
     q = verdict.legs[0].quantity if isinstance(verdict, Approval) else 0
     settled = D("300") - D(today)
     assert q == 0 or outlay(q, price) <= settled, (today, earlier, price)
-    others = {k: v["allows"] for k, v in checked(r).items() if k != "settled_cash"}
+    others = {k: v["allows"] for k, v in checked(r).items() if k not in ("settled_cash", "spread")}  # spread: no limit
     assert outlay(q + 1, price) > settled or q + 1 > min(others.values()), (today, earlier, price)
     assert D(checked(r)["settled_cash"]["limit"]) == settled
 
@@ -240,7 +240,7 @@ def _gapped(open_: str) -> BarStore:
     s = BarStore()
     for sid, close in CLOSES.items():
         s.add(bar(sid, close, d) for d in SESSIONS)
-    return s
+    return backfilled(s, *CLOSES)  # 21 whole sessions before each BUY (S13-P07 F2, ADR-020)
 
 
 def test_an_entry_the_cash_cannot_pay_at_the_open_is_left_unfilled(tmp_path: Path) -> None:

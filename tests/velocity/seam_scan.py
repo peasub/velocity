@@ -42,6 +42,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # stop price rule P at send time (S13-P07 task 6; ARCHITECTURE §5.2): pure rules over the reference and times given
     # to it (no broker call, no file, no clock); the reader and the calendar come through risk's wired References
     "velocity.risk.stop_price": None,
+    # the spread rule SPR (S13-P07 F2; ADR-020): pure rules over the bars and the calendar's answers given to it (no
+    # store, no file, no clock); risk reads both through its own MarketView
+    "velocity.risk.spread": None,
     # BrokerOrder: IBKR's open order as a frozen read record (S13-P04), which risk.sellers classifies; pure data with no
     # connection (velocity.broker.types imports no adapter: tests/velocity/test_broker_imports.py). AccountSnapshot:
     # the executor's fresh account read, which risk.account checks before every send (S13-P07 task 4; §3.1 check 1),
