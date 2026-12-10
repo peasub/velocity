@@ -283,9 +283,17 @@ def test_a_live_value_under_its_knob_loads(cfg: Path, local: Path) -> None:
     assert load_mode("LIVE", cfg, local).risk_contract_for_risk("velocity.risk").section["daily_halt_usd"] == 12
 
 
+def _drop_knob(cfg: Path, name: str) -> None:
+    """Remove ``[knobs.<name>]`` and its fields from the scratch registry."""
+    path = cfg / "knobs.toml"
+    text = path.read_text(encoding="utf-8")
+    start = text.index(f"[knobs.{name}]")
+    end = text.index("\n[", start)
+    path.write_text(text[:start] + text[end + 1:], encoding="utf-8")
+
+
 @pytest.mark.parametrize("change, words", [
-    (lambda c: edit(c, "knobs", "[knobs.live_daily_halt_usd]", "[knobs.live_daily_halt]"),
-     "knobs.toml: missing RISK knob live_daily_halt_usd"),
+    (lambda c: _drop_knob(c, "live_daily_halt_usd"), "knobs.toml: missing RISK knob live_daily_halt_usd"),
     (lambda c: _knob("live_max_position_usd", "150.0")(c, "live"),
      "knobs.toml: live_max_position_usd: risk.max_position_usd: write money and fractions as strings"),
     (lambda c: _knob("live_planned_loss_per_trade_usd", '"0"')(c, "live"),
@@ -299,6 +307,18 @@ def test_a_bad_team_knob_refuses_live_but_not_paper(cfg: Path, local: Path, chan
         with pytest.raises(ConfigError, match=re.escape(words)):
             load_mode(mode, cfg, local)
     assert load_mode("PAPER", cfg, local).mode is Mode.PAPER  # the live limits are not paper's
+
+
+def test_a_renamed_team_knob_refuses_live_and_paper(cfg: Path, local: Path) -> None:
+    """Renamed, ``live_daily_halt_usd`` is missing in the live modes, and its ``ceiling`` now sits on a knob that is
+    not a team D18 limit, so PAPER refuses too (Juno's S14-P01 K1 review, F1; before it, PAPER loaded)."""
+    edit(cfg, "knobs", "[knobs.live_daily_halt_usd]", "[knobs.live_daily_halt]")
+    for mode in ("LIVE", "LIVE_READ_ONLY"):
+        with pytest.raises(ConfigError, match=re.escape("knobs.toml: missing RISK knob live_daily_halt_usd")):
+            load_mode(mode, cfg, local)
+    with pytest.raises(ConfigError, match=re.escape("knobs.toml: knobs.live_daily_halt: a ceiling reference is only "
+                                                    "for the team's D18 limits")):
+        load_mode("PAPER", cfg, local)
 
 
 def test_live_runs_slippage_from_the_registry_only(cfg: Path, local: Path) -> None:

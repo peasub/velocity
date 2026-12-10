@@ -201,7 +201,8 @@ review = "2027-01-24"
 # (`ceiling`), which does not move here (above it needs Gate J, ADR-012 rule 5). The loader refuses a knob above its
 # ceiling, and a LIVE or LIVE_READ_ONLY value above its knob; config/live.toml and live_read_only.toml carry the
 # knob's value (tests/velocity/test_knobs.py). Every knob with a `ceiling` moves money; S16 makes LIVE refuse one that
-# is still PROPOSED. The total halt was labelled OPERATOR until 2026-10-29 (Juno's S12-P02 review, S3).
+# is still PROPOSED. The total halt was labelled OPERATOR until 2026-10-29 (Juno's S12-P02 review, S3). Only these
+# five carry a `ceiling`, each exactly its own D18 key: every start refuses any other (ADR-002 rule 6).
 
 [knobs.live_max_positions]
 section = "portfolio"

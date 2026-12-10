@@ -3,9 +3,11 @@
 
 ``velocity.config.loader.load()`` compares each of the 19 ``code`` knobs with the constant it names, in every mode,
 numerically (``Decimal(str(constant)) == Decimal(str(value))``, as ``tests/velocity/test_knobs.py`` does, with the same
-reader). The five ``ceiling`` knobs (``live_*``) are not compared. One ``ConfigError`` names every mismatch with both
-values; a knob with neither reference or both, a reference outside ``velocity.<module>:<attribute>`` and one that
-cannot be read refuse too. Nothing turns the check off. Scratch copies of ``config/`` only; no network, no IBKR.
+reader). The five ``ceiling`` knobs (``live_*``) are not compared; only they carry a ``ceiling``, each exactly its own
+D18 key (Juno's K1 review, F1). One ``ConfigError`` names every mismatch with both values; a knob with neither
+reference or both, a reference outside ``velocity.<module>:<attribute>`` (a part starting with ``_`` included, F3), one
+that cannot be read and a constant that is text (F4) refuse too. Nothing turns the check off. Scratch copies of
+``config/`` only; no network, no IBKR.
 """
 
 from __future__ import annotations
@@ -56,6 +58,8 @@ CHANGES: dict[str, tuple[str, Any]] = {
     "pending_result_alert_minutes": ("20", 20),
 }
 LOADER_READ = set(loader.KNOB_DEFAULTS.values())
+# the team's D18 limits, written out here rather than read from the code under test (Juno's K1 review, F1)
+TEAM_D18 = ("daily_halt_usd", "max_position_usd", "max_positions", "planned_loss_per_trade_usd", "total_halt_usd")
 
 
 @pytest.fixture()
@@ -112,6 +116,8 @@ def test_the_table_is_every_code_knob_and_no_ceiling_knob() -> None:
     assert set(CHANGES) == code and not code & ceiling and code | ceiling == set(REGISTRY)
     assert ceiling == set(loader.LIVE_RISK_KNOBS.values()) and LOADER_READ <= code
     assert "pending_result_alert_minutes" in code and REGISTRY["pending_result_alert_minutes"]["owner"] == "RISK"
+    assert loader.CEILING_REFS == {n: REGISTRY[n]["ceiling"] for n in ceiling} == {
+        f"live_{k}": f"velocity.risk.ceiling:D18.{k}" for k in TEAM_D18}
 
 
 # --- a registry value alone refuses, in every mode ----------------------------------------------------------------
@@ -178,11 +184,12 @@ def test_a_value_numerically_equal_to_its_constant_loads(cfg: Path, local: Path,
 
 @pytest.mark.parametrize("literal, constant, runs", [("true", None, "60"), ('"Infinity"', Decimal("Infinity"), "Infinity"),
                                                      ('"NaN"', None, "60"), ('"ten"', None, "60"),
-                                                     ('"ten"', "ten", "a str")])
+                                                     ('"ten"', "ten", "a str"), ("60", "60", "a str")])
 def test_a_value_or_constant_that_is_not_a_finite_number_refuses(cfg: Path, local: Path, knob_constant, literal: str,
                                                                   constant: Any, runs: str) -> None:
     """Fail closed: true/false, text and a non-finite number never count as equal, even to the same constant. A
-    constant that is not a number is named by its type, never printed."""
+    constant that is not a number is named by its type, never printed; a text constant that reads as the registry's
+    number is still text, not what a decision computes with (Juno's K1 review, F4)."""
     if constant is not None:
         knob_constant("slow_publish_minutes", constant)
     set_field(cfg, "slow_publish_minutes", "value", literal)  # a knob no setting reads: only this check sees it
@@ -248,12 +255,53 @@ def test_a_knob_with_both_references_refuses(cfg: Path, local: Path, name: str, 
         load_mode(Mode.PAPER, cfg, local)
 
 
+# --- a ceiling only on the team's D18 limits, each exactly its own (Juno's K1 review, F1) -------------------------
+
+NOT_A_TEAM_LIMIT = ("knobs.toml: knobs.earnings_blackout_sessions: a ceiling reference is only for the team's D18 "
+                    "limits (" + ", ".join(sorted(f"live_{k}" for k in TEAM_D18)) + "); every other knob names its "
+                    "code constant, so no knob runs unchecked (ADR-002 rule 6). Refusing to start.")
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+@pytest.mark.parametrize("literal", ['"velocity.risk.ceiling:D18.max_positions"', '"anything at all"', "5"])
+def test_a_code_swapped_for_a_ceiling_refuses_in_every_mode_naming_the_knob(cfg: Path, local: Path, mode: Mode,
+                                                                           literal: str) -> None:
+    """Juno's probe 4: value 10 with any ``ceiling`` in place of its ``code`` started in all five modes, so
+    ``config_loaded`` recorded 10 while every decision ran 21."""
+    set_field(cfg, "earnings_blackout_sessions", "value", "10")
+    set_field(cfg, "earnings_blackout_sessions", "code", None)
+    set_field(cfg, "earnings_blackout_sessions", "ceiling", literal)
+    with pytest.raises(ConfigError) as err:
+        load_mode(mode, cfg, local)
+    assert str(err.value) == NOT_A_TEAM_LIMIT
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+@pytest.mark.parametrize("field, literal", [
+    ("ceiling", '"velocity.risk.ceiling:D18.max_position_usd"'),  # another D18 key: still a reference of the shape
+    ("ceiling", '"velocity.risk.ceiling:D18.max_positions "'), ("ceiling", '"anything at all"'), ("ceiling", "2"),
+    ("code", '"velocity.risk.ceiling:D18.max_positions"'),  # compared with D18's own 2, it loaded before F1
+])
+def test_a_team_d18_limit_needs_exactly_its_own_ceiling_in_every_mode(cfg: Path, local: Path, mode: Mode, field: str,
+                                                                      literal: str) -> None:
+    load_mode(mode, cfg, local)  # the committed registry loads in this mode
+    if field == "code":
+        set_field(cfg, "live_max_positions", "ceiling", None)
+    set_field(cfg, "live_max_positions", field, literal)
+    with pytest.raises(ConfigError) as err:
+        load_mode(mode, cfg, local)
+    assert str(err.value) == ('knobs.toml: knobs.live_max_positions is a team D18 limit: it needs ceiling = '
+                              '"velocity.risk.ceiling:D18.max_positions" and no code reference (ADR-002 rule 6). '
+                              'Refusing to start.')
+
+
 BAD_REFS = ['"os:sep"', f'"{PROBE}:VALUE"', '"velocity"', '"velocity:MIN_PRICE"', '"velocity.data.universe"',
             '"velocity.data.universe:"', '"velocityx.data.universe:MIN_PRICE"', '"velocity_x.universe:MIN_PRICE"',
             '"velocity.data.universe:MIN PRICE"', '" velocity.data.universe:MIN_PRICE"',
             '"velocity.data.universe:MIN_PRICE\\n"', '"velocity/data/universe:MIN_PRICE"',
             '"velocity..data.universe:MIN_PRICE"', '"velocity.data.universe:MIN_PRICE()"', '""', "5", "true",
-            '"velocity.engine.costs:Schedule.__init__"', '"velocity.data.universe:_same_name"']
+            '"velocity.engine.costs:Schedule.__init__"', '"velocity.data.universe:_same_name"',
+            '"velocity.runtime.__main__:X"', '"velocity._x:Y"']  # a module part never starts with _ (K1 review, F3)
 
 
 @pytest.mark.parametrize("literal", BAD_REFS)

@@ -369,11 +369,14 @@ def test_risk_takes_its_window_from_the_settings_knob(tmp_path: Path, knob_const
     block = knobs.index("[knobs.research_stale_days]")
     (cfg / "knobs.toml").write_text(knobs[:block] + knobs[block:].replace("value = 14", "value = 2", 1),
                                     encoding="utf-8")
-    # the constant changes with the knob, or the start refuses (ADR-002 rule 6, 2026-12-10); risk's own default was
-    # bound at import (14), so a window of 2 still proves risk reads the settings
-    knob_constant("research_stale_days", 2)
+    # the constant changes with the knob, or the start refuses (ADR-002 rule 6, 2026-12-10), but only while load()
+    # runs: STALE_DAYS is 14 again before risk is built, so a window of 2 proves risk reads the settings, neither its
+    # default bound at import nor the constant read when it is built (Juno's S14-P01 K1 review, F2)
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
-    settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
+    with knob_constant("research_stale_days", 2):
+        settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
+    from velocity.research import botdata
+    assert botdata.STALE_DAYS == 14
     clock = clock_at()
     r = Risk.from_settings(settings, exposure=Fixed(flat()), market=MarketView(store(), clock, vintage=LOADED),
                            research=ResearchView(Runs(run_at(CLOSE - dt.timedelta(days=3))), clock), contracts=US,

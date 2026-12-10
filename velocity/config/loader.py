@@ -110,6 +110,8 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("execution", "participation"): "fill_participation"}
 LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
                    for name in sorted(D18_TEAM)}  # the team's limits inside D18 (S12-P02; RISK owner)
+# the only knobs with a ``ceiling``, each naming exactly its own D18 key (rule 6; Juno's S14-P01 K1 review, F1)
+CEILING_REFS = {knob: f"velocity.risk.ceiling:D18.{name}" for (_, name), knob in LIVE_RISK_KNOBS.items()}
 RISK_PAIRS = (("planned_loss_per_trade_usd", "max_position_usd"), ("daily_halt_usd", "total_halt_usd"),
               ("max_position_usd", "total_capital_usd"))  # (smaller, larger): a mode file's values must agree
 TEAM_PAIRS = tuple(pair for pair in RISK_PAIRS if set(pair) <= D18_TEAM)  # so must the team's knobs
@@ -127,8 +129,8 @@ RISK_SECTIONS = ("risk", "portfolio")  # what risk_hash covers (ADR-002 rules 3 
 RISK_OWNER = "RISK"  # entries of this owner or in RISK_SECTIONS enter risk_hash only (S14-P01)
 NON_LIVE_MAX_POSITION_PCT = SECTION_7_MAX_POSITION_PCT  # requirements §7: DEV, BACKTEST and PAPER
 RISK_CALLERS = frozenset({"velocity.risk"})  # exact match, never a prefix (ADR-002 rule 3)
-_NAME, _PUBLIC = r"[A-Za-z_][A-Za-z0-9_]*", r"[A-Za-z][A-Za-z0-9_]*"  # an attribute part never starts with _
-CODE_REF = re.compile(rf"velocity(?:\.{_NAME})+:{_PUBLIC}(?:\.{_PUBLIC})*")  # velocity.<module>:<attribute> (rule 6)
+_PUBLIC = r"[A-Za-z][A-Za-z0-9_]*"  # no part starts with _: not runtime/__main__.py (Juno's K1 review, F3)
+CODE_REF = re.compile(rf"velocity(?:\.{_PUBLIC})+:{_PUBLIC}(?:\.{_PUBLIC})*")  # velocity.<module>:<attribute> (rule 6)
 CODE_RULE = "a knob changes only with its code constant, in one commit (ADR-002 rule 6). Refusing to start."
 
 
@@ -237,9 +239,10 @@ def code_value(ref: str) -> object:
     """The constant a knob's ``code`` (or ``ceiling``) reference names, ``velocity.<module>:<attribute>``; each dotted
     part of the attribute indexes a mapping or reads an attribute (``D18.max_positions``, ``Schedule.slippage_bps``).
     The one reader for every start (``_check_code_knobs``) and for ``tests/velocity/test_knobs.py``, so CI and a start
-    compare alike (ADR-002 rule 6, change of 2026-12-10). Another shape (an attribute part starting with ``_``
-    included) refuses before anything is imported; a module or attribute that cannot be read refuses, and so does a
-    path through another module (``loader:os.environ``), so a reference reads only velocity's own constants."""
+    compare alike (ADR-002 rule 6, change of 2026-12-10). Another shape (a module or attribute part starting with
+    ``_`` included, so never ``velocity.runtime.__main__``) refuses before anything is imported; a module or attribute
+    that cannot be read refuses, and so does a path through another module (``loader:os.environ``), so a reference
+    reads only velocity's own constants."""
     if not isinstance(ref, str) or not CODE_REF.fullmatch(ref):
         raise ConfigError(f"{ref!r} is not a velocity.<module>:<attribute> reference")
     module, _, attr = ref.partition(":")
@@ -255,7 +258,8 @@ def code_value(ref: str) -> object:
 
 
 def _number(x: object) -> Decimal | None:
-    """``Decimal(str(x))`` when that is a finite number, else None (true/false, text and NaN are not)."""
+    """``Decimal(str(x))`` when that is a finite number, else None (true/false, NaN, an infinity and text that does
+    not read as a number are not). A registry value may be text (``"0.10"``); a constant may not (the caller)."""
     try:
         value = Decimal(str(x))
     except InvalidOperation:
@@ -266,10 +270,14 @@ def _number(x: object) -> Decimal | None:
 def _check_code_knobs(knobs: Mapping[str, Any]) -> None:
     """Every start, in every mode, refuses when a knob's registry value is not numerically equal to the code constant
     its ``code`` reference names, so ``knob_values`` and ``risk_hash`` record what runs (ADR-002 rule 6, change of
-    2026-12-10: Rowan's decision on Juno's S14-P01 review P2-2 (a); S14-P01 K1). The ``ceiling`` knobs (``live_*``)
-    have no constant and are not compared: ``_check_team_limits`` holds them under D18. A knob with neither reference,
-    or both, refuses, and so does a ``code`` reference of another shape, before any module is imported. One error names
-    every mismatch, sorted by knob, with both values. Nothing turns the check off (rule 5)."""
+    2026-12-10: Rowan's decision on Juno's S14-P01 review P2-2 (a); S14-P01 K1). Only the five team D18 knobs
+    (``CEILING_REFS``, the ``live_*`` limits) carry a ``ceiling``, each exactly ``velocity.risk.ceiling:D18.<name>``;
+    they have no constant and are not compared: ``_check_team_limits`` holds them under D18. Any other knob with a
+    ``ceiling``, or one of the five without its own, refuses, so a ``code`` swapped for a ``ceiling`` never starts
+    unchecked (Juno's K1 review, F1). A knob with neither reference, or both, refuses, and so does a ``code`` reference
+    of another shape; all before any module is imported. A constant counts as a number only when it is one (an int, a
+    float or a Decimal; text that reads as a number does not: F4). One error names every mismatch, sorted by knob, with
+    both values. Nothing turns the check off (rule 5)."""
     refs: dict[str, str] = {}
     for name in sorted(knobs):
         knob = knobs[name]
@@ -277,6 +285,14 @@ def _check_code_knobs(knobs: Mapping[str, Any]) -> None:
             raise ConfigError(f"knobs.toml: knobs.{name} needs a code or a ceiling reference, not "
                               f"{'both' if 'code' in knob else 'neither'}, so no knob runs unchecked (ADR-002 rule 6). "
                               "Refusing to start.")
+        ceiling = CEILING_REFS.get(name)
+        if ceiling is not None and knob.get("ceiling") != ceiling:
+            raise ConfigError(f"knobs.toml: knobs.{name} is a team D18 limit: it needs ceiling = \"{ceiling}\" and no "
+                              "code reference (ADR-002 rule 6). Refusing to start.")
+        if ceiling is None and "ceiling" in knob:
+            raise ConfigError(f"knobs.toml: knobs.{name}: a ceiling reference is only for the team's D18 limits "
+                              f"({', '.join(sorted(CEILING_REFS))}); every other knob names its code constant, so no "
+                              "knob runs unchecked (ADR-002 rule 6). Refusing to start.")
         if "code" in knob:
             if not isinstance(knob["code"], str) or not CODE_REF.fullmatch(knob["code"]):
                 raise ConfigError(f"knobs.toml: knobs.{name}: code = {knob['code']!r} is not a "
@@ -289,9 +305,10 @@ def _check_code_knobs(knobs: Mapping[str, Any]) -> None:
         except ConfigError as exc:
             raise ConfigError(f"knobs.toml: knobs.{name}: {exc}. Refusing to start.") from None
         value = knobs[name]["value"]
-        code, registry = _number(constant), _number(value)
+        numeric = isinstance(constant, (int, float, Decimal))  # a bool is an int, but _number refuses it
+        code, registry = _number(constant) if numeric else None, _number(value)
         if code is None or registry is None or code != registry:
-            runs = constant if isinstance(constant, (int, float, Decimal)) else f"a {type(constant).__name__}"
+            runs = constant if numeric else f"a {type(constant).__name__}"
             kind = "" if code is not None and registry is not None else " (both must be finite numbers)"
             mismatches.append(f"knobs.{name} = {value}, but the code runs {ref} = {runs}{kind}")
     if mismatches:

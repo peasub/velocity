@@ -11663,7 +11663,7 @@
               "done": false
             },
             {
-              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes [2026-12-10 Kai: P3-1 to P3-5 and P3-7 DONE with tests (8 of 8 mutants killed); P2-2 (c) DONE (§3 and ADR-002 rule 6 say knob_values is the registry value; the acceptance test changes slippage_bps, a loader-read knob); open: P2-2 (a) recommended, Rowan decides; P2-1 and P3-6 for S14-P07's start sequence, which has no task for them yet] [2026-12-10 Rowan: P2-2 (a) decided: load() refuses in every mode when any of the 19 `code` knobs differs from its constant (ADR-002 rule 6, change of 2026-12-10, PROPOSED); build K1 in Rowan's note] [2026-12-10 Kai: K1 built: load() refuses in every mode when any of the 19 code knobs differs from its constant, one error naming each with both values (velocity.config.loader._check_code_knobs; tests in tests/velocity/test_config_code_knobs_s14p01.py; 26 of 26 mutants killed); P2-2 closed. P2-1 and P3-6 are S14-P07's task. PROPOSED until Juno's code review]",
+              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes [2026-12-10 Kai: P3-1 to P3-5 and P3-7 DONE with tests (8 of 8 mutants killed); P2-2 (c) DONE (§3 and ADR-002 rule 6 say knob_values is the registry value; the acceptance test changes slippage_bps, a loader-read knob); open: P2-2 (a) recommended, Rowan decides; P2-1 and P3-6 for S14-P07's start sequence, which has no task for them yet] [2026-12-10 Rowan: P2-2 (a) decided: load() refuses in every mode when any of the 19 `code` knobs differs from its constant (ADR-002 rule 6, change of 2026-12-10, PROPOSED); build K1 in Rowan's note] [2026-12-10 Kai: K1 built: load() refuses in every mode when any of the 19 code knobs differs from its constant, one error naming each with both values (velocity.config.loader._check_code_knobs; tests in tests/velocity/test_config_code_knobs_s14p01.py; 26 of 26 mutants killed); P2-2 closed. P2-1 and P3-6 are S14-P07's task. PROPOSED until Juno's code review] [2026-12-10 Kai: Juno's K1 review (docs/reviews/S14-P01_JUNO_K1_REVIEW_2026-12-10.md) F1 to F4 fixed on wip/S14-P01: a ceiling only on the five live_* knobs, each exactly its own D18 key (F1, with the DATA_CONTRACTS §3 sentence); the settings-reader tests patch the constant only around load() (F2); no reference part starts with _ (F3); a text constant is not a number (F4)]",
               "done": true
             },
             {
@@ -11720,6 +11720,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed K1 (9ba71c8): PASS WITH FIXES, no P0/P1 (docs/reviews/S14-P01_JUNO_K1_REVIEW_2026-12-10.md). Refusal proven in all 5 modes, exact Decimal compare, live_* excluded, no value leak; tests 5180 and resources 297 pass; 14 of 17 of my mutants killed. Fix before merge, F1 (P2): swapping a knob's code for any ceiling key still starts with a value that does not run (all 5 modes, LIVE too), and DATA_CONTRACTS §3 says a knobs.toml edit alone never starts; allow ceiling only on the 5 live_* knobs with their D18 reference, plus one test and the §3 sentence. Nova can check it by test and grep. P3s: F2 three tests patched by K1 no longer tell settings from constant (mutants C2, C4 survive; killed before K1); F3 the ref filter lets velocity.runtime.__main__ through; F4 a numeric text constant counts as equal (optional). Keep the follow-ups task unticked until F1 lands."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's K1 review F1 to F4 on wip/S14-P01. F1: a ceiling key is allowed only on the five live_* knobs, each exactly velocity.risk.ceiling:D18.<name>, and each of the five must carry it, so swapping a knob's code for any ceiling refuses in all five modes, naming the knob; §3 now says a knob's value alone never starts and names the code re-point limit in the ADR's words. F2: the three settings-reader tests set the constant only around load() (knob_constant works as a with block). F3: no module part may start with _ (velocity.runtime.__main__ refused before import). F4: a text constant is never counted as a number. One existing test renamed a live knob and expected PAPER to load; F1 now refuses that, so it has its own test and the 'missing' case deletes the knob instead. 9 of 9 mutants killed (F1 x3, F3, F4, C1 to C4). tests 5224 pass, resources 297 pass. Nova can check F1 with test_a_code_swapped_for_a_ceiling_refuses_in_every_mode_naming_the_knob."
             }
           ]
         },
@@ -21526,6 +21533,12 @@
         "by": "juno",
         "item": "S14-P01",
         "did": "Reviewed K1 (9ba71c8): PASS WITH FIXES; F1 P2 ceiling swap bypasses the check and §3 overclaims; F2-F4 P3; tests 5180 + resources 297 pass; 14 of 17 mutants killed (1 equivalent, 2 = F2)"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S14-P01",
+        "did": "Fixed Juno's K1 review F1 (ceiling only on the 5 live_* knobs, exact D18 ref; §3 wording), F2 (constants patched only around load()), F3 (no _ module part), F4 (text constant refused); 9 of 9 mutants killed; tests 5224 + resources 297 pass"
       }
     ],
     "last_weekly": "2026-W50"

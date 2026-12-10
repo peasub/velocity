@@ -18,6 +18,7 @@ the stop slippage of the cost model (S11-P08 finding 3). Nothing connects to any
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import itertools
 import shutil
@@ -466,9 +467,10 @@ def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: P
     from velocity.orchestrator.entry import EntryRules
     from velocity.risk.engine import Risk
 
-    cfg = _config_with(tmp_path, knob_constant, stop_slippage_bps="25")
-    settings = _load(cfg, tmp_path)
-    assert settings.get("execution", "stop_slippage_bps") == D("25")
+    knobs = {"stop_slippage_bps": "25"}
+    cfg = _config_with(tmp_path, **knobs)
+    settings = _load(cfg, tmp_path, knob_constant, **knobs)
+    assert settings.get("execution", "stop_slippage_bps") == D("25") and Schedule.stop_slippage_bps == D("10")
     r = Risk.from_settings(settings, exposure=Fixed(flat()), market=MarketView(store(), clock_at(), vintage=LOADED),
                            contracts=US, ledger=AppendLog.open(tmp_path / "bt.jsonl"))
     assert EntryRules.from_settings(settings).fees == Schedule(stop_slippage_bps=D("25"))
@@ -477,32 +479,37 @@ def test_risk_and_the_rules_read_the_stop_slippage_from_the_settings(tmp_path: P
     mode_file.write_text(mode_file.read_text(encoding="utf-8") + '\n[execution]\nstop_slippage_bps = "0"\n',
                          encoding="utf-8")
     with pytest.raises(ConfigError, match="execution.stop_slippage_bps may not differ by mode"):
-        _load(cfg, tmp_path)
+        _load(cfg, tmp_path, knob_constant, **knobs)
 
 
 # --------------------------------------------------------------------------- Juno's S12-P03 review, round 1
 
 
-def _config_with(tmp_path: Path, knob_constant: Any, **knobs: str) -> Path:
-    """A copy of ``config/`` with knobs.toml values changed (each knob's committed value is "10"), each with its code
-    constant, as one commit changes both (ADR-002 rule 6, change of 2026-12-10: a start refuses them apart)."""
+def _config_with(tmp_path: Path, **knobs: str) -> Path:
+    """A copy of ``config/`` with knobs.toml values changed (each knob's committed value is "10")."""
     cfg = tmp_path / "config"
     shutil.copytree(ROOT / "config", cfg)
     text = (cfg / "knobs.toml").read_text(encoding="utf-8")
     for name, value in knobs.items():
         block = text.index(f"[knobs.{name}]")
         text = text[:block] + text[block:].replace('value = "10"', f'value = "{value}"', 1)
-        knob_constant(name, D(value))
     (cfg / "knobs.toml").write_text(text, encoding="utf-8")
     return cfg
 
 
-def _load(cfg: Path, tmp_path: Path) -> Any:
+def _load(cfg: Path, tmp_path: Path, knob_constant: Any, **knobs: str) -> Any:
+    """BACKTEST from ``cfg``, with each changed knob's code constant set as ``_config_with`` set the knob, as one
+    commit changes both (ADR-002 rule 6, change of 2026-12-10: a start refuses them apart). The constants are set
+    only while ``load()`` runs, so they are "10" again when a test builds risk or the rules: a reader of the constant
+    fails it, not only a reader of the default bound at import (Juno's S14-P01 K1 review, F2)."""
     from velocity.config import load
     from velocity.config.loader import RECEIPT_KEY
 
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
-    return load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
+    with contextlib.ExitStack() as constants:
+        for name, value in knobs.items():
+            constants.enter_context(knob_constant(name, D(value)))
+        return load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
 
 
 @pytest.mark.parametrize("knobs, words", [
@@ -518,9 +525,10 @@ def test_the_loader_refuses_a_stop_slippage_below_the_slippage_or_out_of_range(t
     from velocity.config.loader import ConfigError
 
     with pytest.raises(ConfigError, match=words):
-        _load(_config_with(tmp_path, knob_constant, **knobs), tmp_path)
-    assert _load(_config_with(tmp_path / "equal", knob_constant, slippage_bps="25", stop_slippage_bps="25"),
-                 tmp_path).get("execution", "stop_slippage_bps") == D("25")  # equal is allowed
+        _load(_config_with(tmp_path, **knobs), tmp_path, knob_constant, **knobs)
+    equal = {"slippage_bps": "25", "stop_slippage_bps": "25"}
+    assert _load(_config_with(tmp_path / "equal", **equal), tmp_path, knob_constant,
+                 **equal).get("execution", "stop_slippage_bps") == D("25")  # equal is allowed
 
 
 class _Hold:

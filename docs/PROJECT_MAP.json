@@ -1653,6 +1653,7 @@
     "tests/velocity/test_botdata_s06_p11_review.py",
     "tests/velocity/test_drive_match.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_report_check.py",
     "tests/velocity/test_report_check_fixes.py",
     "tests/velocity/test_report_check_review.py",
