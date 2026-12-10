@@ -10709,15 +10709,15 @@
               "done": true
             },
             {
-              "t": "Juno round 1 P2-1 (Atlas routes to S14, S16 depends on it): an IBKR rename of a held stock makes risk veto everything for it, protective stop and exits included; decide whether protective/exit orders on the same conId are allowed; Sage checks whether IBKR keeps a resting stop through a symbol change",
+              "t": "Juno round 1 P2-1 (Atlas routes to S14, S16 depends on it): an IBKR rename of a held stock makes risk veto everything for it, protective stop and exits included; decide whether protective/exit orders on the same conId are allowed; Sage checks whether IBKR keeps a resting stop through a symbol change [Routed 2026-12-10 (Atlas): the decision and build moved to S14-P01's new task; this task closes when that one does]",
               "done": false
             },
             {
-              "t": "Juno round 1 P2-4 (Atlas routes wiring tasks to S13-P08/S17-P03): nothing calls qualify/record/with_market_rule/qualified_contracts/research_provider; say which identifier to qualify by (an ADR's research ISIN is the home listing's); a stock qualified after the close gets CONTRACT_UNKNOWN on its first close",
+              "t": "Juno round 1 P2-4 (Atlas routes wiring tasks to S13-P08/S17-P03): nothing calls qualify/record/with_market_rule/qualified_contracts/research_provider; say which identifier to qualify by (an ADR's research ISIN is the home listing's); a stock qualified after the close gets CONTRACT_UNKNOWN on its first close [Routed 2026-12-10 (Atlas): the wiring moved to S13-P08's new task]",
               "done": false
             },
             {
-              "t": "Juno round 1 P3s (Kai): P3-1 error 200 raises under RaiseRequestErrors; P3-2 add a fixture where SMART is not first (mutant M27); P3-3 one meaning of known_at in DATA_CONTRACTS; P3-4 Rowan/Remy decide accepted stock types (ETF, ETN, UNIT, RIGHT); P3-5 Qualification.__post_init__ rejects any match refusal() refuses; P3-6 S13-P08 tick task uses tick_at and refuses on None; P3-7 delete origin/wip/S13-P06 [2026-12-05 Kai: P3-1, P3-2, P3-3 (record needs now=), P3-5 DONE; open: P3-4, P3-6 (reword S13-P08 tick task), P3-7; Sage: CUSIP error 200 entitlement question; Juno round 2 next]",
+              "t": "Juno round 1 P3s (Kai): P3-1 error 200 raises under RaiseRequestErrors; P3-2 add a fixture where SMART is not first (mutant M27); P3-3 one meaning of known_at in DATA_CONTRACTS; P3-4 Rowan/Remy decide accepted stock types (ETF, ETN, UNIT, RIGHT); P3-5 Qualification.__post_init__ rejects any match refusal() refuses; P3-6 S13-P08 tick task uses tick_at and refuses on None; P3-7 delete origin/wip/S13-P06 [2026-12-05 Kai: P3-1, P3-2, P3-3 (record needs now=), P3-5 DONE; open: P3-4, P3-6 (reword S13-P08 tick task), P3-7; Sage: CUSIP error 200 entitlement question; Juno round 2 next] [2026-12-10 Atlas: P3-6 reworded in S13-P08 task 3. P3-7: origin/wip/S13-P06 is not merged into main, so it was not deleted; check it first. Open: P3-4 (Rowan with Remy)]",
               "done": false
             }
           ],
@@ -10777,6 +10777,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Still open, so S13-P06 stays IN PROGRESS: task 7 (Sage's IBKR facts, plus the error-200 and resting-stop-through-rename questions; Mac), tasks 10 and 11 (split and ISIN_CONFLICT; Mac, a rule decision), P2-1 and P2-4 routing (Atlas), P3-4 (Rowan with Remy), P3-6 (reword S13-P08's tick task), P3-7 (delete origin/wip/S13-P06)."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Routed S13-P06's open items: P2-1 (rename of a held stock) to S14-P01, P2-4 (wiring) and P3-6 (tick rule) to S13-P08. Still open here: task 7 and tasks 10-11 (need the Mac), P3-4 (Rowan with Remy)."
             }
           ]
         },
@@ -10947,7 +10954,7 @@
               "done": false
             },
             {
-              "t": "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
+              "t": "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4) [Reworded 2026-12-10 (Atlas, Juno S13-P06 P3-6): read the tick with ContractDetails.tick_at(price) (after contracts.with_market_rule); a None tick, an unanswered market rule or a price below the first band's lowEdge is a refusal, never a default tick; test each]",
               "done": false
             },
             {
@@ -10996,6 +11003,10 @@
             },
             {
               "t": "Contract from Juno's S13-P07 F3 review, P2-2 (Rowan, PROPOSED): every Velocity sell, FLATTEN's exit included, is sized at send to Invariant S (a), never to an orphan's or an unexplained quantity (ARCHITECTURE §5.3 wins over kill_sales' 'every share held'; §3.2). Its test: a kept BUY that fills under a whole-account FLATTEN is not sold. Today that is the strict xfail test_a_kept_buy_that_fills_under_a_whole_account_flatten_is_not_sold (tests/velocity/test_s13_p07_foreign_orders.py), which watches only what leaves Risk (kill_sales, review, confirm): size it there and the marker comes off; if S13-P08 sizes in the executor instead, move that test to the executor or replace it, so it never stays xfailed with no warning. Owner: Kai",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno S13-P06 P2-4 (Atlas, 2026-12-10): wire the contract path the send uses: contracts.qualify (by the ISIN or CUSIP the decision names; an ADR's research ISIN is the home listing's, so qualify by the IBKR listing's own identifier), contracts.record (with now=), with_market_rule and BarStore.qualified_con_id feed the executor's conId check; a stock first qualified after a close is CONTRACT_UNKNOWN on that close's first send, so qualification runs in the pre-open before any entry is sent; test each on the fake broker",
               "done": false
             }
           ],
@@ -11653,6 +11664,10 @@
             },
             {
               "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno S13-P06 P2-1 (Atlas, 2026-12-10; S16 depends on it): an IBKR rename of a held stock makes risk veto everything for that stock, protective stop and exits included. Rowan decides whether protective and exit orders on the same conId stay allowed when the symbol or name changed (conId is the key, ADR-009), then Kai builds it with a test; Sage checks whether IBKR keeps a resting stop through a symbol change (Mac, read-only)",
               "done": false
             }
           ],
@@ -21430,6 +21445,12 @@
         "by": "nova",
         "item": "S13-P10",
         "did": "Claimed S13-P10, ran Kai then Juno, released claim"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "atlas",
+        "item": "S13-P06",
+        "did": "Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08"
       }
     ],
     "last_weekly": "2026-W50"
