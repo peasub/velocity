@@ -694,14 +694,17 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
      - Abdi and Ranaldo's close-high-low estimator (2017, *Review of Financial Studies*), in Decimal;
      - floored at one tick over the close (Rule 612);
      - read only through risk's `MarketView` (known-at rules, no leak);
-     - in a pure module, `velocity/risk/spread.py`.
-  2. **The stop's sale** is priced in the planned loss at the larger of `stop_slippage_bps` and half the estimate.
+     - in a pure module, `velocity/risk/spread.py`;
+     - recording, as evidence only, the signed mean of the 20 products and its standard error, so S17 can calibrate it.
+     - **Open (PROPOSED; settled in S13-P07 before Kai builds F2):** whether the planned loss uses this point estimate, accepted as a strict cost by Remy or Quinn, or another form (a one-sided lower bound, or the EDGE estimator after a comparison). Design §4.1 O-1.
+  2. **The stop's sale** is priced in the planned loss at the larger of `stop_slippage_bps` and half the estimate. Only the stop's sale: the entry side is unchanged.
   3. **`SPREAD_WIDE`:** the entry is vetoed when the estimate is larger than the entry's own stop distance, `(limit − stop) / limit`: the round trip alone would cost more than a stop-out.
   4. **`SPREAD_UNKNOWN`:** the entry is vetoed when the window is not whole (a missing session, a bad bar, short history).
   5. **Scope:** at review and again at `risk.confirm(ENTRY)` (§3.1 check 2), in every mode (DE-4).
+     - Each of those calls reads the window afresh; no estimate is carried from one call to the next, so a restarted process gives the same verdict as the one that reviewed.
      - Never on an exit, a TRIM, a stop or a kill sale (RK-4).
      - Not a halt.
-  6. **No new knob.** The window is DE-2's 20-session liquidity window (`liquidity_min_dollar_volume_20d`), one definition moved to `velocity.data.universe`. The threshold is the entry's own stop distance. The budget stays at 24 of 25.
+  6. **No new knob.** The window is risk's own constant, `SPREAD_SESSIONS = 21` in `velocity/risk/spread.py` (Abdi and Ranaldo's monthly estimate; method, not a knob, as `GAP_DAYS` is). The threshold is the entry's own stop distance. The budget stays at 24 of 25.
 - **Alternatives:**
   - a send-time veto on IBKR's delayed bid and ask: rejected for now. The quote at the pre-open send is pre-market and late; a backtest has no quotes (DE-4); its availability is UNVERIFIED (V13-09); and fail closed on "no quote" would block every entry. It is kept as evidence-only recording in S17 paper (PROPOSED);
   - paid real-time quotes: rejected (D5, D6);
@@ -710,19 +713,31 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - an Orchestrator filter alone: rejected, because risk must not trust the Orchestrator (RK-1).
 - **Consequences:**
   - Entries in wide or broken markets are refused or shrunk.
+  - With the point estimate, about half of all entries in narrow markets also carry a random extra 20-260 bps of planned stop slippage (Evidence): a shrink of a few percent of quantity at paper scale, and up to a whole share at D18's share counts. The S08 and Gate D reports show SPR's shrink and veto counts.
   - Backtests apply the same rule, while the simulator's fills keep the knob alone; PARITY.md says so.
   - Short test fixtures need 21 sessions.
   - The `stop_slippage_bps` knob keeps its value; its evidence text names the new use.
 - **Evidence:**
   - PROVEN: the code facts above (design §2.1);
   - PROVEN by citation: the estimator's formula;
-  - INFERRED: that it overstates small spreads (errs strict), and that a spread above the stop distance means costs of at least 1R;
-  - UNVERIFIED: its accuracy on SI2601 names, and whether IBKR's daily bars are split-adjusted (if not, a split inflates the estimate and fails closed).
+  - PROVEN by simulation under the estimator's own model (Juno's S13-P07 round 1 review, P2-1; 4,000 trials, 21 sessions): twenty daily pairs cannot resolve a spread below about 1-2% on a volatile name. On a true 0.05% spread the median estimate is 0.00%, but p90 is 1.19% at daily σ 2% and 2.35% at σ 4%, and half the estimate exceeds the 10 bps knob in 48-49% of trials. A 252-session window still does so in 43-50%. Against entry.v1's 3×ATR stop the noise never fired the wide-spread veto (0 of 4,000); against a 3% stop on a σ 4% name it fired in 2.4%. So the rule errs strict (it only shrinks), but with noise, not a measured spread;
+  - PROVEN by simulation (same review, P2-2): a split in the window moves the estimate up or down about equally often (an unadjusted 2:1 split put it at the tick floor in 50.3% of trials). SPR does not detect splits; ADR-001's split-basis caveat and Sage's S17 check stay the guard;
+  - INFERRED: that a spread above the stop distance means costs of at least 1R;
+  - UNVERIFIED: its accuracy on real SI2601 names, and whether IBKR's daily bars are split-adjusted.
 - **Rollback:** remove the call in `_size` and the module; the stop's sale returns to `stop_slippage_bps` alone. One reviewed commit; no data migration (only new `spread` checks in `risk_review` records, which stay as history).
-- **Status:** PROPOSED until Juno's review.
-  - It adds no number and only refuses or shrinks, so it is an engineering choice inside the requirements (requirements §8).
-  - In LIVE it tightens inside the D18 ceiling (ADR-002 rule 3). A later numeric cap there would be a RISK knob inside the $300, under the operator's D18 answer of 2026-10-12, quoted in ADR-002 rule 2. Juno checks that reach.
+- **Status:** PROPOSED. Juno's round 1 (`docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`): PASS WITH FIXES, not yet marked reviewed; round 2 pending on the change line below.
+  - It adds no number and only refuses or shrinks, so it is an engineering choice inside the requirements (requirements §8; Juno confirmed this for the rule as designed, round 1).
+  - In LIVE it tightens inside the D18 ceiling (ADR-002 rule 3).
   - No operator question.
+- **Change, 2026-12-10 (S13-P07 round 1 fixes, by Rowan after Juno's review `docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`, PASS WITH FIXES; PROPOSED until her round 2, on branch `wip/S13-P07`):** decision items 1, 2, 5 and 6, the consequences, the evidence and the status above were edited; the replaced wording is quoted here. Detail: the design's §6, 2026-12-10. Nothing here is the operator's answer.
+  - **P1-1, the send-time read.** Item 5 said only "at review and again at `risk.confirm(ENTRY)`", while the design cached the estimate "once per close per security", which survived into the send in the process that reviewed and not in a restarted one. Now each call reads the window afresh.
+  - **P2-1, the noise.** The evidence said "INFERRED: that it overstates small spreads (errs strict)". Now it carries Juno's measured numbers, the record adds the signed mean and its standard error as evidence only, and the choice of form is an open item of item 1 (Remy or Quinn signs; design §4.1 O-1).
+  - **P2-2, splits.** The evidence said "(if not, a split inflates the estimate and fails closed)". Now: a split moves the estimate either way about equally often; SPR is not a split detector.
+  - **P3-1, the window.** Item 6 said "The window is DE-2's 20-session liquidity window (`liquidity_min_dollar_volume_20d`), one definition moved to `velocity.data.universe`." Now it is risk's own `SPREAD_SESSIONS = 21`; `orchestrator/entry.py` is not touched.
+  - **P3-2, reach.** The status said "A later numeric cap there would be a RISK knob inside the $300, under the operator's D18 answer of 2026-10-12, quoted in ADR-002 rule 2. Juno checks that reach." Deleted: D18's answer delegates money limits, not a new kind of limit; any later cap is classified when it is proposed.
+  - **The status's first line** said "PROPOSED until Juno's review."; it now names round 1 and the pending round 2, and its requirements §8 line adds Juno's confirmation.
+  - **Added, nothing replaced:** item 2's "Only the stop's sale: the entry side is unchanged" (P3-4), and the consequences' line on the noise's cost and SPR's counts in the S08 and Gate D reports (P2-1).
+  - **Rollback:** text only until Kai builds; each item reverts by a reviewed text change. Reverting P1-1 reopens the process-lifetime split, so it is not reverted without Juno's review.
 
 ## Deferred decisions
 
