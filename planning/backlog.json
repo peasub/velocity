@@ -10784,6 +10784,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Routed S13-P06's open items: P2-1 (rename of a held stock) to S14-P01, P2-4 (wiring) and P3-6 (tick rule) to S13-P08. Still open here: task 7 and tasks 10-11 (need the Mac), P3-4 (Rowan with Remy)."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Sage's IBKR facts note: docs/research/S13-P06_IBKR_FACTS_2026-12-10.md. IBKR pages cannot be fetched from the cloud, so nothing is PROVEN; ISIN lookup INFERRED; CUSIP entitlement, Canadian-account answer and blank-currency listings UNVERIFIED (need the Mac, read-only). SEC half-penny tick is deferred, not in force. Task stays open for the Mac check."
             }
           ]
         },
@@ -15541,6 +15548,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S14-P02 is done: after a restart, each held position's exit plan is rebuilt from the record of the buy that opened it. Kai fixed Juno's follow-ups; she re-checked, one wording fix applied. Two small checks (start-up plan check, ledger schema check) moved to S14-P07. Nothing needs you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S13-P06: Sage wrote the IBKR facts note. The cloud cannot reach IBKR's pages, so the lookups stay unverified until a local read-only check on the Mac. The SEC half-penny tick is deferred, so it is not in force. Nothing needs you."
     }
   ],
   "breakthroughs": [

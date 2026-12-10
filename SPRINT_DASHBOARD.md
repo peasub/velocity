@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-10:** S13-P06: Sage wrote the IBKR facts note. The cloud cannot reach IBKR's pages, so the lookups stay unverified until a local read-only check on the Mac. The SEC half-penny tick is deferred, so it is not in force. Nothing needs you.
 - **2026-12-10:** S14-P02 is done: after a restart, each held position's exit plan is rebuilt from the record of the buy that opened it. Kai fixed Juno's follow-ups; she re-checked, one wording fix applied. Two small checks (start-up plan check, ledger schema check) moved to S14-P07. Nothing needs you.
 - **2026-12-10:** S14-P01: Kai fixed the small findings on the startup settings records and Juno's check passed after one wording fix, which is now done. Still open: a start-up safety check on settings (Rowan to decide) and a retry for a failed allow-list alert (planned under S14-P07). Nothing needs you.
-- **2026-12-10:** S13-P10: Kai fixed Juno's small review findings on the executions reader and Juno's second review passed, no blockers. A few small follow-ups remain, so the package stays in progress. Nothing needs you.
 
 ## Breakthroughs
 
