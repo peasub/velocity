@@ -11155,6 +11155,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review of Kai's build: PASS WITH FOLLOW-UPS, no P0-P2, 8 P3 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md; 13 of 16 mutants caught). Tasks 9 (wiring, waits for S17-P02), 11 (Rowan's design) and 12 (small Kai follow-up) must move or finish before DONE."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's P3-1, P3-2, P3-3, P3-4, P3-5 and P3-7 (8 new tests, 9 of 9 mutants killed); P3-8's unverified IBKR facts listed in ARCHITECTURE §4.2 for S17-P07. Found: live_exposure.py:304 takes a CAD commission as USD."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FOLLOW-UPS, no P0-P2 (docs/reviews/S13-P10_JUNO_ROUND2_2026-12-10.md). Open P3s: R2-P3-1 (restart: Flex row with empty orderReference writes no commission record), R2-P3-2 (live_exposure.py:304 CAD fee as USD), R2-P3-3 (anchor_read allowed after the open; settle before task 9 wiring), R2-P3-4 (add §4.2 checks and the account-cash delay to S17-P07), R2-P3-5 (DATA_CONTRACTS lines 272, 276 wording), P3-6 (tasks 9, 11, 12 need a home)."
             }
           ]
         },
@@ -15423,6 +15437,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S13-P07: the spread rule (F2) is built and Juno's review passed, no blockers. It sizes the stop's sale from a 21-bar spread estimate and vetoes a wide-spread BUY. Three small P3 follow-ups remain; the package stays in progress. Nothing needs you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S13-P10: Kai fixed Juno's small review findings on the executions reader and Juno's second review passed, no blockers. A few small follow-ups remain, so the package stays in progress. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21391,6 +21412,24 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Claimed, ran Kai then Juno, merged wip/S13-P07 to main, released claim"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P10",
+        "did": "Fixed Juno's S13-P10 P3-1,2,3,4,5,7; routed P3-8 to ARCHITECTURE; 8 new tests"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S13-P10",
+        "did": "S13-P10 round 2 review: PASS WITH FOLLOW-UPS, no P0-P2"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P10",
+        "did": "Claimed S13-P10, ran Kai then Juno, released claim"
       }
     ],
     "last_weekly": "2026-W50"

@@ -185,6 +185,71 @@ def test_a_correction_whose_commission_comes_later_keeps_the_last_known_one_book
     assert money.book.halts.results() == {}
 
 
+def test_rows_of_one_base_that_are_not_one_order_are_refused(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-7: rows that share a base are merged only when they can be one execution. Another
+    security, side or permanent order id is refused (the suffix format is UNVERIFIED: two executions sharing a base
+    would otherwise drop one, and a dropped buy overstates the cash); the book is left as it was. A row with no
+    permanent order id (a Flex row without ``ibOrderID``) cannot be compared on it and is taken as the correction."""
+    account, money, _ = setup(tmp_path)
+    e = account.fill(working(account, "VEL-1", Side.BUY, 10), 10, D("250.00"), at(MON, 1), commission=D("1.00"))
+    assert money.cash(MON, NOTHING) == D("7499.00")
+    base = exec_base(e.exec_id)
+    other = Execution(**{**e.__dict__, "exec_id": f"{base}.02", "known_at": at(MON, 20)})
+    perm = e.broker_ref.perm_id or 0
+    for changed in ({"side": "SLD"}, {"con_id": CON + 1},
+                    {"broker_ref": BrokerRef(e.order_ref, e.broker_ref.order_id, CLIENT, perm + 1)}):
+        with pytest.raises(BrokerDataError, match="share a base"):
+            money.book.ingest([Execution(**{**other.__dict__, **changed})])
+        assert money.book.rows(base) == (e,)
+    assert money.book.cash(MON, money.anchored) == D("7499.00")  # type: ignore[arg-type]
+    flex_like = Execution(**{**other.__dict__, "price": D("249.90"), "broker_ref": BrokerRef("", 0, 0, None),
+                             "source": "FLEX"})
+    money.book.ingest([flex_like])
+    assert money.book.cash(MON, money.anchored) == D("10000") - D("2499.00") - D("1.00")  # type: ignore[arg-type]
+
+
+def test_only_the_newest_rows_commission_resolves_a_corrected_execution(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-3 (M2): the original is pending, a correction comes with no commission, then the
+    original's own report: the result stays pending (that report is of a superseded row), and only the correction's
+    report resolves it. The superseded row's report is still kept as a ``commission`` record, which follows no
+    resolution (P3-5)."""
+    log = ledger(tmp_path)
+    account, money, _ = setup(tmp_path, log=log)
+    first = account.fill(working(account, "VEL-1", Side.BUY, 10, order_id=9), 10, D("250.00"), at(MON, 1))
+    assert money.cash(MON, NOTHING) == D("7500.00")
+    second = account.correct(first.exec_id, at(MON, 20), price=D("249.00"))
+    assert money.cash(MON, NOTHING) == D("7510.00")
+    account.report_commission(first.exec_id, D("1.00"), at(MON, 21))
+    base = exec_base(first.exec_id)
+    halts = money.book.halts
+    assert money.cash(MON, NOTHING) == D("7510.00") and halts.results() == {base: None}
+    assert halts.result(base, at(MON, 21)) is ResultState.PENDING
+    assert [(c["exec_id"], c["commission"]) for c in log.records("commission")] == [(first.exec_id, "1.00")]
+    account.report_commission(second.exec_id, D("1.20"), at(MON, 22))
+    assert money.cash(MON, NOTHING) == D("7508.80") == account.cash
+    assert halts.results() == {base: D("-1.20")}
+    (release,) = halts.releases()
+    assert release.by == "commissionReport" and second.exec_id in release.words
+
+
+def test_a_correction_that_raises_the_worst_case_makes_the_money_unknown_until_it_resolves(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-4: 1 share at 10.00 is pending at its worst case, $1.00; a correction to 500 shares
+    plans $2.50. The registered estimate is never registered again, so the halt book would count the smaller one:
+    the money is unknown instead (a daily halt through risk), until the correction's own commission resolves it."""
+    account, money, _ = setup(tmp_path)
+    first = account.fill(working(account, "VEL-1", Side.BUY, 500, price="10.00"), 1, D("10.00"), at(MON, 1))
+    assert money.cash(MON, NOTHING) == D("9990.00")
+    (pending,) = money.book.halts.pending_results()
+    assert pending.estimate == D("-1.00")
+    second = account.correct(first.exec_id, at(MON, 20), quantity=500)
+    with pytest.raises(ExecutionsRefused, match=r"worst case.*-2\.50.*-1\.00"):
+        money.cash(MON, NOTHING)
+    assert [r.exec_id for r in money.book.rows(exec_base(first.exec_id))] == [first.exec_id, second.exec_id]
+    account.report_commission(second.exec_id, D("2.50"), at(MON, 21))
+    assert money.cash(MON, NOTHING) == D("10000") - D("5000.00") - D("2.50") == account.cash
+    assert money.book.halts.results() == {exec_base(first.exec_id): D("-2.50")}
+
+
 # --------------------------------------------------------------------------------------------------- never at zero
 
 
@@ -214,6 +279,20 @@ def test_a_result_without_its_commission_stays_pending_and_resolves_from_the_com
     (later,) = log.records("commission")
     assert (later["exec_id"], later["commission"], later["source"]) == (e.exec_id, "1.00", "API")
     assert money.cash(MON, NOTHING) == D("7499.00") and len(list(log.records("commission"))) == 1  # once
+
+
+def test_a_pending_result_is_dated_at_the_execution_never_at_the_read(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-3 (M11): ``IbkrReader`` stamps each row's ``known_at`` at the read, which can be long
+    after the execution (a restart, a late read). The pending result and its halt carry IBKR's execution time
+    (R5-P3-1), never the read's. The fake keeps the fill's own time, so the row is read late here."""
+    account, money, clock = setup(tmp_path)
+    e = account.fill(working(account, "VEL-1", Side.BUY, 10), 10, D("250.00"), at(MON, 1))
+    account.executions[-1] = Execution(**{**e.__dict__, "known_at": clock.at})  # as IbkrReader stamps it
+    money.cash(MON, NOTHING)
+    (pending,) = money.book.halts.pending_results()
+    assert pending.set_at == e.executed_at != clock.at
+    (halt,) = [h for h in money.book.halts.halts() if h.trigger is Trigger.UNKNOWN_RESULT]
+    assert halt.set_at == e.executed_at
 
 
 def test_then_the_next_days_flex_resolves_it(tmp_path: Path) -> None:
@@ -277,6 +356,31 @@ def test_a_price_that_differs_between_the_api_and_flex_is_listed_never_a_block(t
         money.book.ingest([Execution(**{**e.__dict__, "quantity": 9})])
 
 
+def test_a_flex_row_without_its_order_reference_keeps_the_fills_identity(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-2: Flex has no order or client id, may lack the Order Reference column, and its time
+    zone is UNVERIFIED. When it brings the commission of a recorded fill, the row keeps the API's identity and time and
+    takes only the commission, its currency, ``known_at`` and ``source``: the fill is still Velocity's, so the
+    ``commission`` record is written."""
+    log = ledger(tmp_path)
+    flex = Flex()
+    account, money, clock = setup(tmp_path, log=log, flex=flex)
+    e = account.fill(working(account, "VEL-1", Side.BUY, 10, order_id=9), 10, D("250.00"), at(MON, 1))
+    assert money.cash(MON, NOTHING) == D("7500.00")
+    clock.at = at(TUE, 30)
+    flex.rows = [Execution(e.exec_id, "", BrokerRef("", 0, 0, e.broker_ref.perm_id), CON, "BOT", 10, D("250.00"),
+                           "USD", e.executed_at + dt.timedelta(hours=1), clock.at, "FLEX", D("1.00"), "USD")]
+    assert money.cash(TUE, NOTHING) == D("7499.00")
+    (row,) = money.book.rows(exec_base(e.exec_id))
+    assert (row.order_ref, row.broker_ref, row.executed_at) == (e.order_ref, e.broker_ref, e.executed_at)
+    assert (row.commission, row.commission_currency, row.known_at, row.source) == (D("1.00"), "USD", clock.at, "FLEX")
+    (release,) = money.book.halts.releases()
+    assert release.by == "flex"
+    (fill,) = log.records("fill")
+    (later,) = log.records("commission")
+    assert (later["exec_id"], later["intent_id"], later["commission"], later["source"]) == (
+        e.exec_id, fill["intent_id"], "1.00", "FLEX")
+
+
 def test_a_flex_failure_never_shows_the_flex_token(tmp_path: Path) -> None:
     """ADR-002 rule 7: the Flex token comes only from the Keychain (``velocity.broker.flex``; tested there, with the
     missing token blocking entries in ``test_config``), and a Flex failure the money source keeps for the operator
@@ -316,11 +420,15 @@ def test_an_execution_in_another_currency_makes_the_cash_unknown(tmp_path: Path)
 
 def test_the_anchor_waits_for_every_commission_before_it(tmp_path: Path) -> None:
     """An anchor is the account's cash with every earlier execution and commission in it: refused while one is
-    still pending (IBKR's cash may or may not hold it), and it only moves forward. No anchor: unknown."""
+    still pending (IBKR's cash may or may not hold it), and it only moves forward. No anchor: unknown. An anchor after
+    the reader's now is refused (Juno's S13-P10 review, P3-1): the executions between would be skipped."""
     account, money, clock = setup(tmp_path)
     e = account.fill(working(account, "VEL-1", Side.BUY, 10), 10, D("250.00"), at(MON, 1))
     money.cash(MON, NOTHING)
     after_close = CAL.close_utc(MON) + dt.timedelta(hours=1)
+    with pytest.raises(ValueError, match="after the reader's now"):
+        money.anchor(D("7499.00"), at=after_close, session=MON, source="test")
+    clock.at = after_close
     with pytest.raises(ExecutionsRefused, match="no booked commission"):
         money.anchor(D("7499.00"), at=after_close, session=MON, source="test")
     account.report_commission(e.exec_id, D("1.00"), at(MON, 2))
@@ -333,6 +441,25 @@ def test_the_anchor_waits_for_every_commission_before_it(tmp_path: Path) -> None
         money.book.cash(FRI, money.anchored)  # type: ignore[arg-type]
     fresh = ExecutionMoney(money.book, money.reader, session_start=money.session_start)
     assert fresh.cash(MON, NOTHING) is None
+
+
+def test_the_wirings_anchor_is_a_fresh_account_read_at_its_own_time(tmp_path: Path) -> None:
+    """Juno's S13-P10 review, P3-1: the anchor is taken from a fresh pre-open account read, its ``at`` that read's own
+    time (never a time the caller picks), as close to the open as the wiring can. An account read in another currency
+    is never converted."""
+    account, money, clock = setup(tmp_path)
+    account.fill(working(account, "VEL-1", Side.BUY, 10), 10, D("250.00"), at(MON, 1), commission=D("1.00"))
+    assert money.cash(MON, NOTHING) == D("7499.00")
+    clock.at = at(TUE, -5)
+    made = money.anchor_read(MON)
+    assert (made.cash, made.at, made.session) == (account.cash, clock.at, MON) and made is money.anchored
+    assert "account read" in made.source and account.account_id not in made.source
+    assert money.cash(TUE, NOTHING) == D("7499.00")  # Monday's execution is inside the anchor now: once
+    account.currency = "CAD"
+    clock.at = at(TUE, -1)
+    with pytest.raises(ExecutionsRefused, match="not USD"):
+        money.anchor_read(MON)
+    assert money.anchored is made
 
 
 # --------------------------------------------------------------------------------------------------- P2-4, R2-P3-6
@@ -586,6 +713,25 @@ def test_risks_exposure_counts_a_corrected_sale_and_a_corrected_fill_once() -> N
     assert [(s.quantity, s.proceeds) for s in e.sales] == [(10, D("204.00"))]
     (entry,) = e.working[AAA]
     assert (entry.leg, entry.quantity) == ("entry", 4)  # 8 less the 4 the corrected fill shows, never 8 - 7
+
+
+@pytest.mark.parametrize("currency, proceeds", [("CAD", "97.50"), ("USD", "96.63")])
+def test_a_later_commission_in_another_currency_is_never_a_sales_usd_fee(currency: str, proceeds: str) -> None:
+    """Juno's S13-P10 review, P3-3 (M16): Monday's recorded sale (the API no longer shows it) whose commission came
+    later as a ``commission`` record. A USD one is netted; a CAD one is never converted nor read as USD, so the sale
+    counts gross (more unsettled cash: the safe side)."""
+    exec_id = "0000ab.0008.01.01"
+    ledger_ = Records(
+        order_intent=[exposure_intent("VEL-8", purpose="EXIT", type_="MOO", qty=5, order_id=108)],
+        order_event=[{"intent_id": "VEL-8", "state": "FILLED"}],
+        fill=[{"intent_id": "VEL-8", "exec_id": exec_id, "exec_id_base": exec_base(exec_id), "supersedes": None,
+               "quantity": 5, "price": "19.50", "commission": None, "commission_currency": None,
+               "executed_at": "2026-10-12T19:00:00+00:00"}],
+        commission=[{"intent_id": "VEL-8", "exec_id": exec_id, "exec_id_base": exec_base(exec_id),
+                     "commission": "0.87", "commission_currency": currency, "source": "API",
+                     "known_at": "2026-10-12T19:01:00+00:00", "mode": "PAPER"}])
+    (sale,) = live(exposure_book(), ledger_).exposure().sales
+    assert (sale.security_id, sale.session, sale.quantity, sale.proceeds) == (AAA, MON, 5, D(proceeds))
 
 
 # --------------------------------------------------------------------------------------------------- read only

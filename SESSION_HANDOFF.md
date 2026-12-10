@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-10 (cloud, Nova/Kai/Juno), S13-P10:** Kai (Opus xhigh) fixed Juno's P3-1, 2, 3, 4, 5, 7 (8 new tests, 9 of 9 mutants killed); P3-8 facts listed in ARCHITECTURE §4.2. Juno round 2: PASS WITH FOLLOW-UPS, no P0-P2 (`docs/reviews/S13-P10_JUNO_ROUND2_2026-12-10.md`). tests/velocity 4666, resources 297 pass. Open P3s: R2-P3-1 (restart, empty orderReference), R2-P3-2 (live_exposure.py:304 CAD fee), R2-P3-3 (anchor_read after the open), R2-P3-4 (S17-P07 task text), P3-6 (tasks 9, 11, 12 need a home). Claim released.
+
 - **2026-12-10 (cloud, Nova/Kai/Juno), S13-P07:** F2 (spread rule SPR, ADR-020) built by Kai (Opus xhigh) with R2-1 fresh reads at confirm; Juno code review PASS, no P0-P2 (`docs/reviews/S13-P07_JUNO_F2_REVIEW_2026-12-10.md`). tests 5357, resources included, pass. Open P3s: R2-3 text for closes under $1, a test for `_own_reads`' new-close branch (M17), N-1, GATE_F_EVIDENCE F2 row, O-4 SPREAD_UNKNOWN rate. Claim released.
 
 - **2026-12-10 (cloud, Nova/Rowan/Juno), S13-P07:** Rowan (Opus xhigh) fixed F2 design R2-1/R2-2/O-1; Juno diff check PASS WITH FIXES: Kai may build F2 now; constant 2 ruled method (knob budget 24/25). Open: test 3 needs a session date outside FINRA's fee holiday (D-1), test 8 uses test 12's bars (D-2), Atlas adds N-1 backlog task, task 10 text. Claim released. Reviews: `docs/reviews/S13-P07_JUNO_F2_DIFFCHECK_2026-12-10.md`.
