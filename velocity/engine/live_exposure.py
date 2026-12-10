@@ -301,9 +301,12 @@ class LiveExposure:
             price = _decimal(f.get("price"), f"fill {f.get('exec_id')}'s price")
             if price is None:
                 raise ExposureUnreadable(f"fill {f.get('exec_id')} has no price")
-            fee = f.get("commission")
-            if fee is None and f.get("exec_id") in later:  # its commission came later (velocity.commission.v1)
-                fee = later[f.get("exec_id")].get("commission")
+            if f.get("commission") is not None:
+                # the fill's own commission nets only in USD, never converted: another currency, or none named,
+                # counts the sale gross, the safe side (Juno's S13-P10 round 2, R2-P3-2)
+                fee = f["commission"] if f.get("commission_currency") == "USD" else None
+            else:  # its commission came later (velocity.commission.v1), or not yet
+                fee = later.get(f.get("exec_id"), {}).get("commission")
             sales[base] = self._sale(
                 str(intent.get("security_id")), when, _shares(f.get("quantity"), f"fill {f.get('exec_id')}'s quantity"),
                 price, _decimal(fee, f"fill {f.get('exec_id')}'s commission"), session)

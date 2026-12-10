@@ -381,6 +381,38 @@ def test_a_flex_row_without_its_order_reference_keeps_the_fills_identity(tmp_pat
         e.exec_id, fill["intent_id"], "1.00", "FLEX")
 
 
+def test_after_a_restart_a_flex_row_without_its_order_reference_still_writes_the_commission_record(
+        tmp_path: Path) -> None:
+    """Juno's S13-P10 round 2, R2-P3-1: Monday's process recorded the fill with no commission, then stopped. Tuesday's
+    new process holds only Flex's row (the API window cannot see Monday), and that row has no order reference and no
+    order or client id. The recorded fill names its intent, so the ``commission`` record is still written, once."""
+    log = ledger(tmp_path)
+    flex = Flex()
+    account, money, clock = setup(tmp_path, log=log, flex=flex)
+    e = account.fill(working(account, "VEL-1", Side.BUY, 10, order_id=9), 10, D("250.00"), at(MON, 1))
+    assert money.cash(MON, NOTHING) == D("7500.00")
+    (fill,) = log.records("fill")
+    assert fill["commission"] is None
+    log.close()
+    clock.at = at(TUE, -60)
+    flex.rows = [Execution(e.exec_id, "", BrokerRef("", 0, 0, e.broker_ref.perm_id), CON, "BOT", 10, D("250.00"),
+                           "USD", e.executed_at + dt.timedelta(hours=1), clock.at, "FLEX", D("1.00"), "USD")]
+    account.report_commission(e.exec_id, D("1.00"), clock.at)  # IBKR's cash has paid it
+    with AppendLog.open(tmp_path / "ledger.jsonl") as again_log:  # the new process's
+        halts = HaltBook("PAPER", HaltFile(tmp_path / "halts-PAPER.json"), sessions=CAL)
+        again = ExecutionMoney(ExecutionBook(halts, "PAPER", securities={CON: SID}, ledger=again_log), money.reader,
+                               session_start=money.session_start, history=flex)
+        again.anchor_read(MON)
+        assert halts.results() == {exec_base(e.exec_id): D("-1.00")}
+        (later,) = again_log.records("commission")
+        assert (later["exec_id"], later["intent_id"], later["commission"], later["source"]) == (
+            e.exec_id, fill["intent_id"], "1.00", "FLEX")
+        assert [f["exec_id"] for f in again_log.records("fill")] == [e.exec_id]  # no second fill
+        assert again.cash(MON, NOTHING) == D("7499.00") == account.cash
+        again.refresh()  # a later read writes nothing more
+        assert len(list(again_log.records("commission"))) == 1
+
+
 def test_a_flex_failure_never_shows_the_flex_token(tmp_path: Path) -> None:
     """ADR-002 rule 7: the Flex token comes only from the Keychain (``velocity.broker.flex``; tested there, with the
     missing token blocking entries in ``test_config``), and a Flex failure the money source keeps for the operator
@@ -460,6 +492,27 @@ def test_the_wirings_anchor_is_a_fresh_account_read_at_its_own_time(tmp_path: Pa
     with pytest.raises(ExecutionsRefused, match="not USD"):
         money.anchor_read(MON)
     assert money.anchored is made
+
+
+def test_the_wirings_anchor_is_refused_once_todays_session_has_opened(tmp_path: Path) -> None:
+    """Juno's S13-P10 round 2, R2-P3-3: ``anchor_read`` is pre-open only. IBKR's account values may lag a fill
+    (UNVERIFIED until S17-P07); an anchor read just after one would hold neither the fill nor count it, as ``cash``
+    skips rows before the anchor. Here the read still shows the cash before Monday's buy: at the open, a minute after
+    the buy and after the close, it is refused, and the money stays right. Tuesday's pre-open read anchors."""
+    account, money, clock = setup(tmp_path)
+    account.fill(working(account, "VEL-1", Side.BUY, 10), 10, D("250.00"), at(MON, 1), commission=D("1.00"))
+    paid, account.cash = account.cash, D("10000")  # IBKR's account values lag the fill (simulated)
+    first = money.anchored
+    for minutes in (0, 2, 7 * 60):  # at the open, a minute after the buy, after the close (16:30 New York)
+        clock.at = at(MON, minutes)
+        with pytest.raises(ExecutionsRefused, match="not before the open"):
+            money.anchor_read(FRI)
+        assert money.anchored is first
+    assert money.cash(MON, NOTHING) == D("7499.00") == paid  # never the lagging 10000
+    account.cash = paid
+    clock.at = at(TUE, -1)
+    made = money.anchor_read(MON)
+    assert (made.cash, made.at) == (D("7499.00"), clock.at) and money.cash(TUE, NOTHING) == D("7499.00")
 
 
 # --------------------------------------------------------------------------------------------------- P2-4, R2-P3-6
@@ -715,21 +768,29 @@ def test_risks_exposure_counts_a_corrected_sale_and_a_corrected_fill_once() -> N
     assert (entry.leg, entry.quantity) == ("entry", 4)  # 8 less the 4 the corrected fill shows, never 8 - 7
 
 
-@pytest.mark.parametrize("currency, proceeds", [("CAD", "97.50"), ("USD", "96.63")])
-def test_a_later_commission_in_another_currency_is_never_a_sales_usd_fee(currency: str, proceeds: str) -> None:
-    """Juno's S13-P10 review, P3-3 (M16): Monday's recorded sale (the API no longer shows it) whose commission came
-    later as a ``commission`` record. A USD one is netted; a CAD one is never converted nor read as USD, so the sale
-    counts gross (more unsettled cash: the safe side)."""
+@pytest.mark.parametrize("on_fill, later, proceeds", [
+    (None, "CAD", "97.50"), (None, "USD", "96.63"),  # P3-3 (M16): the commission came later
+    ("CAD", None, "97.50"), ("USD", None, "96.63"),  # R2-P3-2: the fill's own commission
+    ("?", None, "97.50"),  # the fill's own commission, its currency not named
+    ("CAD", "USD", "97.50")])  # both (the ledger refuses this pair): the fill's own decides, never mixed
+def test_a_later_commission_in_another_currency_is_never_a_sales_usd_fee(on_fill: str | None, later: str | None,
+                                                                         proceeds: str) -> None:
+    """Monday's recorded sale (the API no longer shows it). Its commission came later as a ``commission`` record
+    (Juno's S13-P10 review, P3-3, M16), or with the fill itself (round 2, R2-P3-2). A USD one is netted; a CAD one, or
+    one whose currency is not named, is never converted nor read as USD, so the sale counts gross (more unsettled cash:
+    the safe side). ``on_fill`` and ``later`` name each commission's currency (None: no such commission)."""
     exec_id = "0000ab.0008.01.01"
     ledger_ = Records(
         order_intent=[exposure_intent("VEL-8", purpose="EXIT", type_="MOO", qty=5, order_id=108)],
         order_event=[{"intent_id": "VEL-8", "state": "FILLED"}],
         fill=[{"intent_id": "VEL-8", "exec_id": exec_id, "exec_id_base": exec_base(exec_id), "supersedes": None,
-               "quantity": 5, "price": "19.50", "commission": None, "commission_currency": None,
+               "quantity": 5, "price": "19.50", "commission": None if on_fill is None else "0.87",
+               "commission_currency": None if on_fill in (None, "?") else on_fill,
                "executed_at": "2026-10-12T19:00:00+00:00"}],
-        commission=[{"intent_id": "VEL-8", "exec_id": exec_id, "exec_id_base": exec_base(exec_id),
-                     "commission": "0.87", "commission_currency": currency, "source": "API",
-                     "known_at": "2026-10-12T19:01:00+00:00", "mode": "PAPER"}])
+        commission=[] if later is None else [
+            {"intent_id": "VEL-8", "exec_id": exec_id, "exec_id_base": exec_base(exec_id), "commission": "0.87",
+             "commission_currency": later, "source": "API", "known_at": "2026-10-12T19:01:00+00:00",
+             "mode": "PAPER"}])
     (sale,) = live(exposure_book(), ledger_).exposure().sales
     assert (sale.security_id, sale.session, sale.quantity, sale.proceeds) == (AAA, MON, 5, D(proceeds))
 

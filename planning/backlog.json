@@ -11165,8 +11165,8 @@
               "done": true
             },
             {
-              "t": "Juno's S13-P10 review P3s (Kai): P3-1 anchor from a fresh pre-open read; P3-2 on a Flex repeat keep the first row's identity, take only commission fields; P3-3 three test gaps (newest-row resolve, pending dated at execution time, CAD commission as USD fee); P3-4 worst case after a correction; P3-5 DATA_CONTRACTS wording for commission records; P3-7 refuse merged rows that differ in security, side or permId; P3-8 UNVERIFIED IBKR facts go to S17-P07 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md)",
-              "done": false
+              "t": "Juno's S13-P10 review P3s (Kai): P3-1 anchor from a fresh pre-open read; P3-2 on a Flex repeat keep the first row's identity, take only commission fields; P3-3 three test gaps (newest-row resolve, pending dated at execution time, CAD commission as USD fee); P3-4 worst case after a correction; P3-5 DATA_CONTRACTS wording for commission records; P3-7 refuse merged rows that differ in security, side or permId; P3-8 UNVERIFIED IBKR facts go to S17-P07 (docs/reviews/S13-P10_JUNO_REVIEW_2026-12-09.md) DONE 2026-12-10 (Kai): P3-1, 2, 3, 4, 5 and 7 in b096be0 (Juno's round 2: fixed, 19 of 19 mutants killed); their round-2 residuals on wip/S13-P10, PROPOSED until Juno's check: R2-P3-3 anchor_read refused at or after today's session start (pre-open only), R2-P3-1 a recorded fill names its intent so Flex's row alone writes the commission record after a restart, R2-P3-2 a fill's own commission nets only in USD in live_exposure._sales, R2-P3-5 DATA_CONTRACTS §4 wording; P3-8 (R2-P3-4) is a task of S17-P07 (docs/reviews/S13-P10_JUNO_ROUND2_2026-12-10.md)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -11208,6 +11208,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2: PASS WITH FOLLOW-UPS, no P0-P2 (docs/reviews/S13-P10_JUNO_ROUND2_2026-12-10.md). Open P3s: R2-P3-1 (restart: Flex row with empty orderReference writes no commission record), R2-P3-2 (live_exposure.py:304 CAD fee as USD), R2-P3-3 (anchor_read allowed after the open; settle before task 9 wiring), R2-P3-4 (add §4.2 checks and the account-cash delay to S17-P07), R2-P3-5 (DATA_CONTRACTS lines 272, 276 wording), P3-6 (tasks 9, 11, 12 need a home)."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Round-1 P3s: P3-1, 2, 3, 4, 5 and 7 were already fixed on main (b096be0, Juno round 2). On wip/S13-P10 I closed their round-2 gaps: anchor_read is pre-open only (R2-P3-3); after a restart, Flex's row without an order reference still writes the commission record (R2-P3-1); a fill's own CAD commission is no longer netted as USD (R2-P3-2); DATA_CONTRACTS wording (R2-P3-5). P3-8's IBKR facts are now an S17-P07 task (R2-P3-4). 2 new tests, 4 new cases, 6 of 6 mutants killed. Still open: P3-6 (tasks 9, 11 and 12 need a home), for Atlas."
             }
           ]
         },
@@ -12568,6 +12575,10 @@
             },
             {
               "t": "Sage (from S12-P03 and S11-P08): settle IBKR's commission rule when 1% of value is under $1, and the $1 minimum, with a paper order under $100 or IBKR's page read from a local session, before S16",
+              "done": false
+            },
+            {
+              "t": "From Juno's S13-P10 reviews (P3-8; round 2, R2-P3-3 and R2-P3-4), each observed on paper with its label (ARCHITECTURE §4.2 lists them under S13-P10): whether reqExecutions on a new connection returns the commission reports with the fills; whether the commission report includes the SEC and FINRA TAF fees; how IBKR charges a correction's commission (the fake's cash agreeing is no evidence: it is Velocity's own assumption); how and when IBKR lists a late correction of an earlier day (its time, and whether reqExecutions shows it); whether Flex's ibOrderID is the API's permId (if not, velocity/broker/flex.py must stop putting it in perm_id, else P3-7 refuses every read while a result is pending: a daily halt that only a restart clears); whether Flex's ibExecID equals the API's execId and its ibCommission the commission report; whether the API still lists a corrected row; and how soon accountValues shows a fill's cash (anchor_read is pre-open only until then). Read-only observations of Velocity's own paper executions; no special order",
               "done": false
             }
           ],
@@ -21613,6 +21624,12 @@
         "by": "kai",
         "item": "S13-P07",
         "did": "Rebased wip/S13-P07-f3 onto main: all 4 commits already on main (same patch ids), dropped with no conflict; no code change; suites 4850/402/292 pass, IBKR-class 9 pass"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P10",
+        "did": "Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed"
       }
     ],
     "last_weekly": "2026-W50"

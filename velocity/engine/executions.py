@@ -42,21 +42,23 @@ each execution once:
   that execution, ``source`` API or FLEX) once; a commission that arrives after its fill was recorded is appended as a
   ``commission`` (``velocity.commission.v1``), once, after the halt book has settled it: a record of the fact, which
   books nothing by itself (a commission in another currency, of a row a correction superseded, or of a correction
-  whose execution's first commission came with it, resolves nothing).
+  whose execution's first commission came with it, resolves nothing). The recorded fill names its intent, so the
+  later row needs no order reference: after a restart, Flex's row alone still writes it (Juno's S13-P10 round 2,
+  R2-P3-1).
   A foreign execution (no Velocity intent) counts in the account's money and is left to reconciliation (S14), never
   written as a fill.
 
 **``ExecutionMoney``** is the halts' money source (``velocity.risk.halts.HaltMoney``) in PAPER, LIVE_READ_ONLY and
 LIVE. The cash at a session's close is an **anchor** (the account's cash at a moment when every execution before it,
-commission included, is in it: the wiring's fresh pre-open account read, ``anchor_read``, at that read's own time; an
-``at`` after the reader's now is refused) plus every execution counted since, at its real price (a stop the open gaps
-through counts at the gap's price, ARCHITECTURE §5.4), less each commission as booked. Each ``cash`` call first
-reads today's executions afresh and, while an earlier day's result is pending, the Flex statement for those days; a
-Flex failure leaves the result pending at its worst case (UNRESOLVED and alerted past its deadline,
-``HaltBook.overdue``), never resolved. Any read or count it cannot finish raises, which risk reads as an
-unknown figure: a daily halt (fail closed). An execution in another currency than USD, or a commission that is only
-known in another currency (UNVERIFIED on a CAD-base account until S13-P12 and S17), is never converted: the cash is
-then unknown, or the result stays pending.
+commission included, is in it: the wiring's fresh pre-open account read, ``anchor_read``, at that read's own time and
+refused at or after the open (R2-P3-3); an ``at`` after the reader's now is refused) plus every execution counted
+since, at its real price (a stop the open gaps through counts at the gap's price, ARCHITECTURE §5.4), less each
+commission as booked. Each ``cash`` call first reads today's executions afresh and, while an earlier day's result is
+pending, the Flex statement for those days; a Flex failure leaves the result pending at its worst case (UNRESOLVED and
+alerted past its deadline, ``HaltBook.overdue``), never resolved. Any read or count it cannot finish raises, which risk
+reads as an unknown figure: a daily halt (fail closed). An execution in another currency than USD, or a commission
+that is only known in another currency (UNVERIFIED on a CAD-base account until S13-P12 and S17), is never converted:
+the cash is then unknown, or the result stays pending.
 
 **One session late** (Juno's S13-P10 review, P3-1; UNVERIFIED IBKR behavior until S17-P07): what today's API read
 cannot see enters the cash only at the next anchor. That is a correction IBKR makes on a later day to an earlier
@@ -368,25 +370,29 @@ class ExecutionBook:
         commissioned = {r["exec_id"] for r in self.ledger.records("commission")}
         for base in sorted(self._bases):
             for e in self.rows(base):
+                recorded = fills.get(e.exec_id)
+                if recorded is not None:
+                    # a recorded fill names its intent itself, so a later row of it needs no lookup: after a restart
+                    # this process may hold only Flex's row, which can lack the order reference and has no order or
+                    # client id (Juno's S13-P10 round 2, R2-P3-1)
+                    if recorded.get("commission") is None and e.commission is not None \
+                            and e.exec_id not in commissioned:
+                        self.ledger.append("commission", commission_record(e, recorded, mode=self.mode))
+                        commissioned.add(e.exec_id)
+                    continue
                 intent = by_ref.get(e.order_ref) or (
                     by_ids.get((e.broker_ref.order_id, e.broker_ref.client_id)) if e.broker_ref.order_id else None)
                 if intent is None:
                     continue  # a foreign execution: counted in the money, left to reconciliation (S14)
-                recorded = fills.get(e.exec_id)
-                if recorded is None:
-                    # it supersedes the newest recorded row of its execution when that row is older; a row older
-                    # than one recorded already (read late) supersedes nothing: readers count the highest suffix
-                    top = max((f for f in fills.values() if f.get("exec_id_base") == base),
-                              key=lambda f: exec_id_parts(f["exec_id"])[1], default=None)
-                    older = top is not None and exec_id_parts(top["exec_id"])[1] < _suffix(e)
-                    record = fill_record(e, intent, mode=self.mode, security_id=self.name_of(intent, e),
-                                         supersedes=top["exec_id"] if older else None)  # type: ignore[index]
-                    self.ledger.append("fill", record)
-                    fills[e.exec_id] = record
-                elif recorded.get("commission") is None and e.commission is not None \
-                        and e.exec_id not in commissioned:
-                    self.ledger.append("commission", commission_record(e, recorded, mode=self.mode))
-                    commissioned.add(e.exec_id)
+                # it supersedes the newest recorded row of its execution when that row is older; a row older than one
+                # recorded already (read late) supersedes nothing: readers count the highest suffix
+                top = max((f for f in fills.values() if f.get("exec_id_base") == base),
+                          key=lambda f: exec_id_parts(f["exec_id"])[1], default=None)
+                older = top is not None and exec_id_parts(top["exec_id"])[1] < _suffix(e)
+                record = fill_record(e, intent, mode=self.mode, security_id=self.name_of(intent, e),
+                                     supersedes=top["exec_id"] if older else None)  # type: ignore[index]
+                self.ledger.append("fill", record)
+                fills[e.exec_id] = record
         self._synced |= rows
 
     def name_of(self, intent: Mapping[str, Any], e: Execution) -> str:
@@ -438,13 +444,26 @@ class ExecutionMoney:
         in). Refused when ``at`` is after the reader's now (a fresh account read's time): the executions between the
         two would be skipped (Juno's S13-P10 review, P3-1). It reads the executions first (``refresh``), then is
         refused while an execution before ``at`` has a commission not booked yet, in this book or pending in the halt
-        book (IBKR's cash may or may not hold it), and before the current anchor (it only moves forward)."""
+        book (IBKR's cash may or may not hold it), and before the current anchor (it only moves forward). It takes
+        ``at`` as given, so ``cash`` must be known to hold every execution before it; the wiring uses ``anchor_read``,
+        which is pre-open only (R2-P3-3)."""
         return self._start(Anchor(cash, at, session, source), now=self.reader.account().as_of)
 
     def anchor_read(self, session: dt.date) -> Anchor:
         """The anchor from a fresh account read, at that read's own time (P3-1): the wiring calls it before the open,
-        as close to it as it can. ``session`` is the decision session in progress (the last closed one)."""
+        as close to it as it can. ``session`` is the decision session in progress (the last closed one).
+
+        Pre-open only (Juno's S13-P10 round 2, R2-P3-3): a read at or after today's session start (the reader's own,
+        where its executions window begins) is refused, so no execution that window shows comes before the anchor.
+        IBKR's account values may lag a fill (UNVERIFIED until S17-P07), and a fill before the read would then be in
+        neither the anchor's cash nor the count (``cash`` skips rows before ``at``). So a restart after the open has no
+        anchor, an unknown figure and a daily halt, until the next pre-open read."""
         read = self.reader.account()
+        opens = utc(self.session_start(), "session_start")
+        if read.as_of >= opens:
+            raise ExecutionsRefused(f"the account read at {read.as_of.isoformat()} is not before the open "
+                                    f"({opens.isoformat()}): IBKR's cash may not hold a fill just before it yet, so "
+                                    "the money waits for the next pre-open read (R2-P3-3)")
         if read.currency != "USD":
             raise ExecutionsRefused(f"the account is read in {read.currency}, not USD: never converted (SC-6)")
         made = Anchor(read.cash, read.as_of, session, f"IBKR's account read at {read.as_of.isoformat()}")

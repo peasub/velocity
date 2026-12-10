@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 278 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 53 · Kai 152 · Vera 28 · Juno 199 · Piper 15 · Finch 2 · Orion 5 · Iris 40 · Ari 46 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 278 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 53 · Kai 153 · Vera 28 · Juno 199 · Piper 15 · Finch 2 · Orion 5 · Iris 40 · Ari 46 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-10 · S14-P01: Decided P2-2 (a): load() refuses in every mode when any of the 19 code knobs differs from its constant (ADR-002 rule 6 change); decided S13-P06 P2-1 rule RN: stop and exits pass on the same conId after an IBKR rename, entries vetoed (ADR-009 change); build tasks K1 and K2 for Kai in a signed note |
-| 🔧 Kai | Senior developer | 2026-12-10 · S13-P07: Rebased wip/S13-P07-f3 onto main: all 4 commits already on main (same patch ids), dropped with no conflict; no code change; suites 4850/402/292 pass, IBKR-class 9 pass |
+| 🔧 Kai | Senior developer | 2026-12-10 · S13-P10: Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-10 · S14-P02: Diff check of d44b7c4: PASS WITH FIXES (doc-only DC-1, DC-2); 7 of 7 own mutants killed; 6,000-record fuzz clean |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
