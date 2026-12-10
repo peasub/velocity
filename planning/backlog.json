@@ -11663,7 +11663,7 @@
               "done": false
             },
             {
-              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes",
+              "t": "Juno S14-P01 follow-ups (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md): P2-1 alert failure never retried (route via alert outbox, S14-P07); P2-2 knob_values can record a value the code does not run (Kai+Rowan decide); P3-1..P3-7 small fixes [2026-12-10 Kai: P3-1 to P3-5 and P3-7 DONE with tests (8 of 8 mutants killed); P2-2 (c) DONE (§3 and ADR-002 rule 6 say knob_values is the registry value; the acceptance test changes slippage_bps, a loader-read knob); open: P2-2 (a) recommended, Rowan decides; P2-1 and P3-6 for S14-P07's start sequence, which has no task for them yet]",
               "done": false
             },
             {
@@ -11692,6 +11692,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review of tasks 1-7 (commit 50bde05): PASS WITH FOLLOW-UPS, no P0/P1. I agree with Kai's rule 3 decision: RISK knobs go into risk_hash, not knob_values (rule 3 keeps them from other modules; rule 6 holds through risk_hash). Hashes recomputed independently in all 5 modes; 18 of 19 mutants killed; tests/ 4802 pass. Task 7 (no secrets) ticked. Follow-ups: P2-1 a failed allow-list alert is never retried (use the outbox, S14-P07); P2-2 knob_values can show a registry value the code does not run (12 knobs are code constants); P3-1..P3-7 hygiene and docs. Tasks 8-10 still open. Review: docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's P3-1 to P3-5 and P3-7 on wip/S14-P01 (260d0cd), with tests; 8 of 8 mutants killed. config_changed never names a risk.* key or RISK knob, whatever the previous record holds; §3 and ADR-002 now say the portfolio section is listed and hashed; risk_hash's definition names the RISK knobs. P2-2, my pick for Rowan: (a) at load, refuse to start in every mode when a knob the loader does not read differs from its code constant (test_knobs' `code` check, run at start). Why: it makes knob_values true by construction, fails closed, and needs no git on the runtime host. (b) (dirty-tree flag) also catches code edits, so keep it for S18-P02. (c) alone only documents the gap. I did (c) now: wording, and the acceptance test uses slippage_bps. (a) is not built: it adds lazy imports to the loader and changes what load refuses. tests/ 5073 pass."
             }
           ]
         },
@@ -21451,6 +21458,12 @@
         "by": "atlas",
         "item": "S13-P06",
         "did": "Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S14-P01",
+        "did": "Fixed Juno's P3-1 to P3-5 and P3-7 with tests (8/8 mutants killed), P2-2 (c); recommended P2-2 (a) for Rowan"
       }
     ],
     "last_weekly": "2026-W50"
