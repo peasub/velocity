@@ -10948,6 +10948,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Rebase of wip/S13-P07-f3 onto main: nothing to carry. F3 is already on main (7592b2c, 6813c83, d42d916, dd14f52, closed by 3ede925); git's patch ids match all 4 branch commits, so the rebase drops them with no conflict. The 6-file conflict came from merging old copies of commits main already has. wip/S13-P07-f3-rebase holds only this note. Juno has no code diff to check; wip/S13-P07-f3 can be deleted. Suites: 4850/402/292 pass, 1 strict xfail (F3's P2-2)."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Corrected my earlier note: F3 was already on main (same four commits, same patches), so there was no conflict to fix. Branch wip/S13-P07-f3 deleted. Claim released. Nothing else changed."
             }
           ]
         },

@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+
+- **2026-12-10 (cloud, Nova/Kai), S13-P07:** the F3 'merge conflict' was a false alarm: F3's four commits are already on main (same patches, `git cherry` all '-'). Kai checked by hand and ran all suites (4850, 402, 292 pass). Deleted wip/S13-P07-f3 and its rebase branch. Claim released.
 - **2026-12-10 (cloud, Nova/Kai/Juno), S14-P02:** Kai (Opus xhigh) fixed Juno's P3-1 (one `Proposal.from_record` for ledger and outcome reader), P3-2, P3-3, P3-4, P3-6 and kept the P2-1 alert under 600 characters. Juno diff check PASS WITH FIXES (`docs/reviews/S14-P02_JUNO_DIFFCHECK_2026-12-10.md`); DC-1 wording applied. tests/velocity 4850, tests 402, resources 292 pass. Merged to main (wip/S14-P02 kept for a local check of delete). Moved to S14-P07: P3-5 (start-time plan check), the ledger's `schema` and BUY-`plan` key check, `log.py:785` TypeError. Claim released.
 
 
