@@ -37,7 +37,10 @@ DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 11, 6), "security_id": "
             "mode": "PAPER", "engine_version": "0.1", "config_hash": "c" * 64, "research_engine_key": None,
             "feature_versions": {}, "feature_snapshot_ref": "f" * 64, "strategy_version": "control", "regime": None,
             "portfolio_state_ref": "p", "risk_state_ref": "r", "model_id": None, "model_version": None,
-            "prediction": None, "calibration": None}
+            "prediction": None, "calibration": None,
+            # the decision's own entry: the ledger reads the whole decision on append (S14-P02, Juno's P3-1)
+            "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": Decimal("100"),
+                      "stop": None, "trail": None, "tif": "DAY"}]}
 LEGS = [{"leg": "entry", "side": "BUY", "kind": "LMT", "proposed": 10, "approved": 10},
         {"leg": "protective", "side": "SELL", "kind": "STP", "proposed": 10, "approved": 10}]
 INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg": "entry", "purpose": "ENTRY",

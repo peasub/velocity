@@ -107,7 +107,7 @@ from velocity.ledger.log import MODES, stored
 from velocity.ledger.outcome import (BASIS, CENSOR_REASONS, EXIT_READS, FLAT, HELD_BASIS, POSITION, SCHEMA, SELL,
                                      SIM_MODES, TRAIL_LOOKBACK, OutcomeInvalid, held_return, net_return,
                                      notional_shares)
-from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
+from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal
 
 NOTIONAL = Decimal("10000")  # the studies' notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
 MEASURED = tuple(Action)  # every decision is measured: HOLD, TRIM and EXIT on its position (DE3-2 (b))
@@ -317,8 +317,7 @@ def _typed(raw: Any) -> dict[str, Any]:
             raise ValueError(f"a working sell names exactly {', '.join(SELL)}")
         sells.append(None if sell is None else {**sell, **{k: _price(sell[k]) for k in ("level", "limit", "trail")}})
     return {**raw, "opened": None if opened is None else dt.date.fromisoformat(opened), "sells": sells,
-            "plan": None if plan is None else asdict(ExitPlan(plan["version"], plan["hold_sessions"],
-                                                              plan["exit_before_release"])),
+            "plan": None if plan is None else asdict(ExitPlan.from_record(plan)),  # the restart's reader (P3-6)
             "unreadable": list(raw["unreadable"])}
 
 
@@ -439,13 +438,8 @@ def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str, Any]:
     if plain.get("mode") not in MODES:
         raise OutcomeRefused(f"the decision's mode must be one of {list(MODES)}")
     try:
-        legs = tuple(Leg.from_record(g) for g in plain.get("legs") or ())  # the ledger's own check on append
-        plan = plain.get("plan")
-        proposal = Proposal(plain["decision_id"], dt.date.fromisoformat(plain["as_of"]), plain["security_id"],
-                            Action(plain["action"]), tuple(Reason(r["code"], r["text"]) for r in plain["reasons"]),
-                            legs=legs, plan=None if plan is None else ExitPlan(plan["version"], plan["hold_sessions"],
-                                                                               plan["exit_before_release"]))
-    except (KeyError, TypeError, ValueError) as exc:
+        proposal = Proposal.from_record(plain)  # the ledger's own check on append (S14-P02, P3-1)
+    except ValueError as exc:
         raise OutcomeRefused(f"the decision record cannot be read as a decision: {exc}") from None
     return proposal, plain["mode"], plain.get("position")
 

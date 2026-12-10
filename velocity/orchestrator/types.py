@@ -119,9 +119,10 @@ class Leg:
     def from_record(cls, record: object) -> "Leg":
         """A leg as ``velocity.engine.journal.decision_record`` writes it (``leg``, ``side``, ``kind``, ``quantity``,
         ``limit``, ``stop``, ``trail``, ``tif``), in the ledger's stored form (prices as decimal text) or as built
-        (Decimals), checked as any ``Leg`` is built. The one reader of a recorded leg: the decision ledger runs it on
-        append, so a leg a reader would refuse is refused at write time (S14-P02; Juno's S11-P12 build review,
-        P3-R2-1), and the outcome reader reads with it. Anything it cannot read raises ``ValueError``."""
+        (Decimals), checked as any ``Leg`` is built. The one reader of a recorded leg, through ``Proposal.from_record``:
+        the decision ledger runs it on append, so a leg a reader would refuse is refused at write time (S14-P02;
+        Juno's S11-P12 build review, P3-R2-1), and the outcome reader reads with it. Anything it cannot read raises
+        ``ValueError``."""
         if not isinstance(record, AbcMapping):
             raise ValueError("a recorded leg is a mapping of its fields")
         try:
@@ -235,6 +236,43 @@ class Proposal:
             raise ValueError("only a BUY carries an exit plan, as an ExitPlan (OR-1, OR-3)")
         if not isinstance(self.inputs, AbcMapping):
             raise ValueError("a proposal's inputs are a mapping of the values its rules read (OR-6)")
+
+    @classmethod
+    def from_record(cls, record: object) -> "Proposal":
+        """The decision a ``velocity.engine.journal.decision_record`` record holds, checked as any ``Proposal`` is
+        built: its ``decision_id``, session (``as_of``), ``security_id``, ``action``, ``reasons``, ``legs`` (each
+        through ``Leg.from_record``; missing or null: none) and ``plan`` (through ``ExitPlan.from_record``; missing or
+        null: none), in the ledger's stored form (``as_of`` as ISO date text, prices as decimal text) or as built. The
+        record's other fields (``inputs``, ``research``, ``feature_versions``, ``con_id``) are not read here.
+
+        The one reader of a recorded decision (S14-P02; Juno's review, P3-1): the decision ledger runs it on append
+        and the outcome reader reads with it, so the ledger refuses any decision a reader would (a HOLD with a leg, a
+        BUY without one entry, a stop above its limit entry, a plan on anything but a BUY, a TRIM that is not a
+        market-on-open order …). Anything it cannot read raises ``ValueError``."""
+        if not isinstance(record, AbcMapping):
+            raise ValueError("a recorded decision is a mapping of its fields")
+        legs, plan, session = record.get("legs"), record.get("plan"), record.get("as_of")
+        if legs is not None and not isinstance(legs, (list, tuple)):
+            raise ValueError("a decision's legs are a list of legs (velocity.orchestrator.Leg)")
+        read: list[Leg] = []
+        for index, leg in enumerate(legs or ()):
+            try:
+                read.append(Leg.from_record(leg))
+            except ValueError as exc:
+                raise ValueError(f"leg {index} is not a leg velocity.orchestrator.Leg builds: {exc}") from None
+        try:
+            exit_plan = None if plan is None else ExitPlan.from_record(plan)
+        except ValueError as exc:
+            raise ValueError(f"its plan is not the exit plan journal.decision_record writes: {exc}") from None
+        try:
+            day = session if type(session) is dt.date else dt.date.fromisoformat(session)  # type: ignore[arg-type]
+            if type(session) is str and day.isoformat() != session:  # readers compare as_of as text (resume.py)
+                raise ValueError(f"a decision's as_of is its session as YYYY-MM-DD, not {session!r}")
+            reasons = tuple(Reason(r["code"], r["text"]) for r in record["reasons"])
+            return cls(record["decision_id"], day, record["security_id"], Action(record["action"]), reasons,
+                       legs=tuple(read), plan=exit_plan)
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"a recorded decision cannot be read: {type(exc).__name__}: {exc}") from None
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,10 @@ never recomputed from today's settings, rules or bars.
 
 **Where the records come from** (``runner.run``): in PAPER, LIVE_READ_ONLY and LIVE the mode's ledger, its
 ``decision`` records read once before the first event; in DEV and BACKTEST, which keep the journal in memory, the
-journal of the run this one continues (``run(..., earlier=...)``). One reader for both (ADR-006).
+journals of every earlier run of this replay, in order, each once (``run(..., earlier=...)``): after a second stop
+the BUY is in the first run's journal only, and a journal given twice holds it twice (Juno's review, P3-3). One
+reader for both (ADR-006). An old record is read with today's value checks (``stored``): if a check tightens later,
+an older, valid BUY can read as unreadable, which fails closed with the alert below.
 
 **Fail closed, never a guessed plan:** a record that cannot be found, or that cannot be read as the BUY that opened
 this position, raises ``PlanUnreadable``: more than one record with the id; not a ``velocity.decision.v1`` record the

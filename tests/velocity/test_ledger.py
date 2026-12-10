@@ -24,12 +24,30 @@ from velocity_resources.persistence import durable_json
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 10, 12, 20, 0, tzinfo=UTC)
+# a decision's own legs, as journal.decision_record writes them: the ledger reads the whole decision on append
+# (Proposal.from_record; S14-P02, Juno's review P3-1), so a BUY carries its entry and stop and an EXIT its exit leg
+DECISION_LEGS = {
+    "BUY": [{"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": Decimal("250"), "stop": None,
+             "trail": None, "tif": "DAY"},
+            {"leg": "protective", "side": "SELL", "kind": "TRAIL", "quantity": 10, "limit": None, "stop": None,
+             "trail": Decimal("5"), "tif": "GTC"}],
+    "EXIT": [{"leg": "exit", "side": "SELL", "kind": "MOO", "quantity": 10, "limit": None, "stop": None, "trail": None,
+              "tif": "DAY"}],
+}
 DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 12), "security_id": "NYSE:LHX", "con_id": 371886040,
             "action": "BUY", "reasons": [{"code": "ENTRY", "text": "a fresh SI2601 buy run"}],
+            "legs": DECISION_LEGS["BUY"],
             "inputs": {"run_id": None}, "mode": "PAPER", "engine_version": "0.1", "config_hash": "c" * 64,
             "research_engine_key": None, "feature_versions": {"trend": "trend.v1"}, "feature_snapshot_ref": "f" * 64,
             "strategy_version": "control", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
             "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+
+
+def decided(action: str) -> dict:
+    """``DECISION`` as another action, with that action's legs (none for a HOLD, WATCH or NO_TRADE)."""
+    return {**DECISION, "action": action, "legs": DECISION_LEGS.get(action, [])}
+
+
 INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg": "entry", "purpose": "ENTRY",
           "security_id": "NYSE:LHX", "side": "BUY", "type": "LMT", "quantity": 10, "limit": Decimal("250.10"),
           "mode": "PAPER"}
@@ -633,8 +651,8 @@ def _bought(path: Path, *decisions: dict, reviews: tuple[dict, ...] = ()) -> Non
     # an approval leg approved at 0 shares
     ((DECISION,), (review(legs=[{**LEGS[0], "approved": 0}]),), {**INTENT, "quantity": 1}, "more than"),
     # an intent for a NO_TRADE decision (or WATCH, HOLD)
-    (({**DECISION, "action": "NO_TRADE"},), (review(),), INTENT, "no order for a NO_TRADE decision"),
-    (({**DECISION, "action": "HOLD"},), (review(),), INTENT, "no order for a HOLD decision"),
+    ((decided("NO_TRADE"),), (review(),), INTENT, "no order for a NO_TRADE decision"),
+    ((decided("HOLD"),), (review(),), INTENT, "no order for a HOLD decision"),
     # a SELL sent under the entry leg's approval
     ((DECISION,), (review(),), {**INTENT, "side": "SELL"}, "is a BUY, not a SELL"),
     # a leg the approval does not have
@@ -680,7 +698,7 @@ def test_two_exit_legs_are_named_by_index_and_each_is_used_once(tmp_path: Path) 
     exits = [{"leg": "exit", "side": "SELL", "kind": "MOO", "approved": 4},
              {"leg": "exit", "side": "SELL", "kind": "MOO", "approved": 6}]
     path = tmp_path / "ledger.jsonl"
-    _bought(path, {**DECISION, "action": "EXIT"}, reviews=(review(legs=exits),))
+    _bought(path, decided("EXIT"), reviews=(review(legs=exits),))
     sell = {**INTENT, "purpose": "EXIT", "side": "SELL", "type": "MOO"}
     with AppendLog.open(path) as log:
         with pytest.raises(LedgerRefused, match="by its index when one role appears twice"):
@@ -1032,7 +1050,7 @@ def test_exit_legs_are_counted_per_decision_by_quantity(tmp_path: Path) -> None:
     sell = {**INTENT, "purpose": "EXIT", "side": "SELL", "type": "MOO", "limit": None}
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
-        log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
+        log.append("decision", decided("EXIT"), now=NOW)
         approve(log, "a1", "a2", legs=exits)
         log.append("order_intent", {**sell, "leg": 0, "quantity": 4}, now=NOW)
         log.append("order_intent", {**sell, "intent_id": "VEL-2", "approval_id": "a2", "leg": 1, "quantity": 6},
@@ -1400,7 +1418,7 @@ def test_a_decisions_entries_and_exits_are_capped_by_quantity_in_any_order_or_su
     10 held (SC-1). Now a decision's intents of a role total no more than the most one approval approved for it."""
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
-        log.append("decision", {**DECISION, "action": action}, now=NOW)
+        log.append("decision", decided(action), now=NOW)
         for approval_id, legs in approvals.items():
             approve(log, approval_id, legs=legs)
         role = "entry" if action == "BUY" else "exit"
@@ -1428,7 +1446,7 @@ def test_a_revoked_approval_never_widens_a_decisions_cap(tmp_path: Path) -> None
     exits = [_exit("MOO", 2), _exit("MOO", 2)]
     sell = {**SELL, "quantity": 2}
     with AppendLog.open(tmp_path / "ledger.jsonl") as log:
-        log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
+        log.append("decision", decided("EXIT"), now=NOW)
         log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
         approve(log, "a1", legs=[_exit("MOO", 10)])
         approve(log, "a2", "a3", legs=exits)
@@ -1462,7 +1480,7 @@ def test_an_older_intent_without_a_whole_number_of_shares_ends_its_role(tmp_path
     leaves the decision's exits unbounded, so no later exit intent of that decision is taken."""
     path = tmp_path / "ledger.jsonl"
     exits = [_exit("MOO", 4), _exit("MOO", 6)]
-    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}), ("risk_review", review(legs=exits)),
+    _legacy(path, ("decision", decided("EXIT")), ("risk_review", review(legs=exits)),
             ("order_intent", {**SELL, "leg": 0, "quantity": "4"}))
     with AppendLog.open(path, adopt=ADOPTION) as log:
         with pytest.raises(LedgerRefused, match="VEL-1, an earlier exit intent of decision d1, has no whole number of "
@@ -1475,7 +1493,7 @@ def test_an_older_approvals_text_quantity_adds_nothing_to_a_cap_and_never_raises
     only lower it) and is never a TypeError; the decision's newer approval still backs its own exit."""
     path = tmp_path / "ledger.jsonl"
     sell = {**SELL, "approval_id": "a2", "leg": 0}
-    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}),
+    _legacy(path, ("decision", decided("EXIT")),
             ("risk_review", review(legs=[{**_exit("MOO", 10), "approved": "10"}])))
     with AppendLog.open(path, adopt=ADOPTION) as log:
         approve(log, "a2", legs=[_exit("MOO", 4)])
@@ -1523,7 +1541,7 @@ def test_an_approval_that_could_never_back_an_intent_never_widens_the_cap(tmp_pa
     exit leg on the wrong side, backs no intent, so its larger total does not let the decision's real approvals sell
     more than one of them approved."""
     path = tmp_path / "ledger.jsonl"
-    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}),
+    _legacy(path, ("decision", decided("EXIT")),
             ("risk_review", review(**{"legs": [_exit("MOO", 100)], **change})))
     with AppendLog.open(path, adopt=ADOPTION) as log:
         approve(log, "a2", "a3", legs=[_exit("MOO", 10)])
@@ -1547,7 +1565,7 @@ def test_a_stop_belongs_to_the_buy_decision(tmp_path: Path) -> None:
     """One stop per position is counted per decision, so a stop is only ever a BUY decision's: a TRIM or EXIT
     approval that lists a protective leg never places a second stop beside the BUY's (ARCHITECTURE §2.2)."""
     with AppendLog.open(tmp_path / "ledger.jsonl") as log:
-        log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
+        log.append("decision", decided("EXIT"), now=NOW)
         approve(log, "a1", legs=[_exit("MOO", 10), LEGS[1]])
         with pytest.raises(LedgerRefused, match="no protective stop under a EXIT decision"):
             log.append("order_intent", {**STOP, "leg": 1}, now=NOW)

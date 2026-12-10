@@ -21,6 +21,7 @@ from velocity.data.store import BarStore
 from velocity.engine.clock import Event, Phase, SimClock
 from velocity.engine.costs import Schedule, cost, minimum_always
 from velocity.engine.fills import Kind, Side
+from velocity.engine.journal import RunStamp, decision_record
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger import AppendLog, LedgerRefused
 from velocity.ledger.halt_file import HaltFile
@@ -662,12 +663,10 @@ def test_an_id_already_in_the_ledger_is_never_issued_again(tmp_path: Path, monke
 
 
 def _decision_record(p: Proposal) -> dict[str, Any]:
-    """The ledger's decision record for ``p`` (the fields it requires), so the ledger takes intents for it."""
-    return {"decision_id": p.decision_id, "as_of": p.session, "security_id": p.security_id, "action": p.action.value,
-            "reasons": [{"code": "TEST", "text": "test"}], "inputs": {}, "mode": "BACKTEST", "engine_version": "0",
-            "config_hash": HASH, "research_engine_key": None, "feature_versions": {}, "feature_snapshot_ref": "f",
-            "strategy_version": "s", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
-            "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+    """The ledger's decision record for ``p``, as the engine's one builder writes it (``journal.decision_record``: the
+    ledger reads the whole decision on append, S14-P02), so the ledger takes intents for it."""
+    return decision_record(p, RunStamp("BACKTEST", "s", "0", HASH), created_at=CAL.close_utc(p.session),
+                           portfolio_state_ref="p")
 
 
 def test_two_risk_objects_on_one_ledger_never_back_two_entries_of_one_decision(tmp_path: Path) -> None:

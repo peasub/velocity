@@ -870,6 +870,7 @@
     "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p07_foreign_orders.py",
     "tests/velocity/test_s13_p14.py"
@@ -943,6 +944,7 @@
     "velocity.orchestrator.types"
    ],
    "tests": [
+    "tests/velocity/test_exit_plans_s14_p02.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",

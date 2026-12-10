@@ -8,6 +8,11 @@ through ``Leg`` on append.
   stop.
 - The rebuild sends nothing: a working stop raised above the BUY's first stop stands.
 - A BUY record that cannot be found or read leaves the position NO_EXIT_PLAN, with the operator's alert: fail closed.
+  The alert's one-seller advice comes first, so the outbox's cut never reaches it (Juno's review, P2-1).
+- Juno's round-1 follow-ups: the ledger reads the whole decision with the outcome reader's own reader,
+  ``Proposal.from_record`` (P3-1); a plan-less BUY of the same run raises no lost-plan alert (P3-2); a replay stopped
+  twice is given every earlier journal, each once (P3-3); the outcome reader reads plans with ``ExitPlan.from_record``
+  (P3-6).
 
 Nothing connects to anything: the executor is the simulator or a desk double, the ledger a file in ``tmp_path``, and
 no order leaves the process.
@@ -30,16 +35,18 @@ from test_risk_engine import SESSIONS
 from velocity.engine import clock as clock_module
 from velocity.engine.clock import RealClock, SimClock, timeline
 from velocity.engine.fills import Kind, Side, TimeInForce
+from velocity.engine import outcomes
 from velocity.engine.journal import RunStamp, decision_record
+from velocity.engine.outcomes import OutcomeRefused
 from velocity.engine.plans import EarlierDecisions, PlanUnreadable
-from velocity.engine.runner import SeamError, SimExecutor, run
+from velocity.engine.runner import SeamError, SimExecutor, _plan_lost, run
 from velocity.engine.view import MarketView
 from velocity.ledger import AppendLog
 from velocity.ledger.log import LedgerRefused, stored
 from velocity.orchestrator.exits import (EARNINGS_AHEAD, NO_EXIT_PLAN, PLAN, PLAN_HOLD, TIME_LIMIT, ExitRules,
                                          TradePlan)
 from velocity.orchestrator.types import Action, DecisionContext, ExitPlan, Held, Leg, Proposal, WorkingOrder
-from velocity.reporting.alerts import Alerts
+from velocity.reporting.alerts import TEXT_CHARS, Alerts
 from velocity.risk.approval import Approval, Vetoed, issue
 
 FAR = DAYS[0] + dt.timedelta(days=120)  # no release inside any hold here
@@ -282,6 +289,7 @@ def test_a_buy_record_that_cannot_be_found_or_read_holds_no_exit_plan_with_its_a
     assert all(h.plan is None for seen in rules.seen.values() for h in seen.values())
     (alert,) = alerts.all()
     assert alert.alert_id == f"plan:{BUY_ID}" and alert.urgent and why in alert.text, alert.text
+    assert "one seller at a time" in alert.text and "could sell the shares twice" in alert.text  # P2-1, uncut
 
 
 def test_a_buy_recorded_without_a_plan_is_read_as_no_plan_and_is_no_lost_plan() -> None:
@@ -294,10 +302,114 @@ def test_a_buy_recorded_without_a_plan_is_read_as_no_plan_and_is_no_lost_plan() 
     assert all(codes(j) == [NO_EXIT_PLAN] for j in decisions(journal) if j["as_of"] > DAYS[4].isoformat())
 
 
+class EntryAlone:
+    """Entry rules run alone beside the exit rules: the BUY carries no plan (``TradePlan`` would attach exit.v1's),
+    and the exit rules decide the position it opens."""
+
+    name = "buy-once+exit.v1"
+
+    def __init__(self, day: dt.date) -> None:
+        self.entries, self.exits = BuyOnce(day), ExitRules()
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        exits = self.exits.decide(ctx)
+        held = {p.security_id for p in exits}
+        return exits + [p for p in self.entries.decide(ctx) if p.security_id not in held]
+
+
+def test_a_plan_less_buy_approved_in_this_run_is_never_looked_up_as_a_lost_plan() -> None:
+    """Juno's S14-P02 review, P3-2 (her mutant M9): a BUY risk approved in this run is never rebuilt, a BUY that
+    carried no plan included. Bought and held in one run with no restart, the position holds NO_EXIT_PLAN (what it
+    carried), and the operator gets no "held without its exit plan after a restart" alert."""
+    rows = drifting(24)
+    store = bars(rows)
+    clock = SimClock(CAL)
+    ex = sim(store)
+    alerts = Alerts("BACKTEST")
+    journal = run(timeline(CAL, DAYS[0], DAYS[23]), clock, MarketView(store, clock, vintage=LOADED),
+                  EntryAlone(DAYS[0]), ex, RISK, earnings=events(clock, FAR), alerts=alerts)
+    assert ex.holdings() == {SID: 10} and trades(ex) == [(Side.BUY, DAYS[1], D(rows[1][0]), 10)]
+    assert [(j["action"], j["plan"]) for j in decisions(journal) if j["as_of"] == DAYS[0].isoformat()] == [
+        ("BUY", None)]
+    held = [j for j in decisions(journal) if j["as_of"] > DAYS[0].isoformat()]
+    assert len(held) == 23 and all(codes(j) == [NO_EXIT_PLAN] for j in held)
+    assert alerts.all() == []
+
+
+def every(journals: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Every earlier journal of the replay, in order, each once: what ``earlier`` is."""
+    return [line for journal in journals for line in journal]
+
+
+def restarted_twice(rows: list[Any], last: int, release: dt.date, cuts: tuple[int, int], plan: ExitPlan,
+                    given: Callable[[list[list[dict[str, Any]]]], list[dict[str, Any]]] = every,
+                    ) -> tuple[SimExecutor, list[dict[str, object]], Alerts]:
+    """The replay stopped after ``cuts[0]`` and after ``cuts[1]`` events and run on each time as a new process
+    (``restarted``): the first run's rules carry ``plan``, the later ones today's; each later run is given
+    ``given(the journals before it)`` as ``earlier``."""
+    store = bars(rows)
+    ex = sim(store)
+    timed = list(timeline(CAL, DAYS[0], DAYS[last]))
+    alerts = Alerts("BACKTEST")
+    journals: list[list[dict[str, Any]]] = []
+    bounds = [0, *cuts, len(timed)]
+    for n, (start, end) in enumerate(zip(bounds, bounds[1:])):
+        clock = SimClock(CAL)
+        rules = TradePlan(BuyOnce(DAYS[0]), ExitRules(plan)) if n == 0 else TradePlan(BuyOnce(DAYS[0]))
+        journals.append(run(timed[start:end], clock, MarketView(store, clock, vintage=LOADED), rules, ex, RISK,
+                            earnings=events(clock, release), alerts=alerts,
+                            earlier=None if n == 0 else [dict(line) for line in given(journals)]))
+    return ex, every(journals), alerts  # type: ignore[return-value]
+
+
+# cuts: (2, 9) the entry working across the first stop; (4, 8) and (10, 30) mid-hold, both before the time limit
+@pytest.mark.parametrize(("plan", "cuts"), [(SHORT, (2, 9)), (SHORT, (4, 8)), (PLAN, (10, 30))],
+                         ids=["recorded-5-entry-working", "recorded-5-mid-hold", "exit.v1-mid-hold"])
+def test_a_replay_stopped_twice_with_every_earlier_journal_exits_as_the_run_without_the_stops(
+        plan: ExitPlan, cuts: tuple[int, int]) -> None:
+    """Juno's S14-P02 review, P3-3 (ADR-006): after a second stop the BUY's record is in the first run's journal
+    only. Given the journals of every earlier run, in order, each once, the third run follows the recorded plan: the
+    same fills, decision lines and reviews as the run without the stops, and no alert."""
+    rows = drifting(24)
+    ex_a, journal_a = straight(rows, 23, FAR, plan)
+    ex_b, journal_b, alerts = restarted_twice(rows, 23, FAR, cuts, plan)
+    assert trades(ex_b) == trades(ex_a) and len(trades(ex_a)) == 2
+    assert decisions(journal_b) == decisions(journal_a) and reviews(journal_b) == reviews(journal_a)
+    assert [codes(j) for j in exit_lines(journal_b)] == [[TIME_LIMIT]]
+    assert alerts.all() == []
+
+
+@pytest.mark.parametrize(("given", "why"), [
+    (lambda journals: journals[-1], "no decision record"),  # the previous run's journal only
+    (lambda journals: journals[0] + every(journals), "2 decision records"),  # the first run's twice
+], ids=["previous-only", "first-twice"])
+def test_a_replay_stopped_twice_without_every_earlier_journal_once_fails_closed(given: Any, why: str) -> None:
+    """The contract's edges (P3-3): the previous run's journal alone holds no record of the BUY, and a journal given
+    twice holds it twice. Either way the plan is never guessed: held NO_EXIT_PLAN past its time limit, one alert."""
+    rows = drifting(24)
+    ex, journal, alerts = restarted_twice(rows, 23, FAR, (10, 30), PLAN, given)
+    assert ex.holdings() == {SID: 10} and exit_lines(journal) == []
+    (alert,) = alerts.all()
+    assert alert.alert_id == f"plan:{BUY_ID}" and why in alert.text, alert.text
+
+
+def test_the_lost_plan_alert_keeps_its_one_seller_caution_whatever_the_reason() -> None:
+    """Juno's S14-P02 review, P2-1: the alert points to the runbook's one-seller sale (stop the engine, then turn the
+    stop into the sale), never "sell by hand" beside a resting stop. The outbox keeps an alert's first ``TEXT_CHARS``
+    characters, so the advice comes before the reason, whose length varies: a long reason is cut, never the advice."""
+    alerts = Alerts("BACKTEST")
+    _plan_lost(SID, BUY_ID, "a reason " * 200, alerts, CAL.close_utc(DAYS[0]))
+    (alert,) = alerts.all()
+    assert alert.urgent and len(alert.text) == TEXT_CHARS and "sell by hand" not in alert.text
+    for words in ("NO_EXIT_PLAN", "docs/runbooks/KILL_COMMAND.md §2", "stop the engine",
+                  "turn the stop into the sale, one seller at a time", "could sell the shares twice"):
+        assert words in alert.text
+
+
 def test_earlier_is_a_journal_and_only_a_replay_takes_one() -> None:
     store = bars(drifting(3))
     clock = SimClock(CAL)
-    with pytest.raises(SeamError, match="journal of the run this one continues"):
+    with pytest.raises(SeamError, match="journals of every earlier run of this replay, in order, each once"):
         run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(store, clock, vintage=LOADED), ExitRules(), sim(store),
             RISK, earlier={"kind": "decision"})  # type: ignore[arg-type]
 
@@ -539,19 +651,123 @@ BAD_LEGS = {
 }
 
 
+EXIT_MOO = Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 10, tif=TimeInForce.DAY)
+EXIT_RECORD = _leg(leg="exit", kind="MOO", stop=None, tif="DAY")  # EXIT_MOO as decision_record writes it
+
+
 @pytest.mark.parametrize("defect", sorted(BAD_LEGS))
 def test_the_ledger_refuses_a_decision_whose_leg_leg_would_refuse(tmp_path: Path, defect: str) -> None:
     """Root fix (S11-P12, Juno's build review P3-R2-1): a bad leg is refused when the decision is appended, before
     anything is written, not first by the outcome reader. The same check runs on the record as stored, so a leg that
-    passes it reads back."""
+    passes it reads back: an EXIT's exit leg, and a HOLD's null legs (Juno's S14-P02 review, P3-1: a HOLD with a leg
+    is refused whole, below)."""
     legs, words = BAD_LEGS[defect]
-    record = {**_paper(Proposal("d-bad", S[1], SID, Action.HOLD, WHY)), "legs": legs}
+    record = {**_paper(Proposal("d-bad", S[1], SID, Action.EXIT, WHY, legs=(EXIT_MOO,))), "legs": legs}
     with AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER") as ledger:
         with pytest.raises(LedgerRefused, match=words):
             ledger.append("decision", record, now=close(S[1]))
         assert list(ledger.records()) == []
-        ledger.append("decision", {**record, "legs": [_leg()]}, now=close(S[1]))  # a good leg passes
-        ledger.append("decision", {**record, "decision_id": "d-none", "legs": None}, now=close(S[1]))
+        ledger.append("decision", {**record, "legs": [EXIT_RECORD]}, now=close(S[1]))  # a good leg passes
+        hold = _paper(Proposal("d-none", S[1], SID, Action.HOLD, WHY))
+        ledger.append("decision", {**hold, "legs": None}, now=close(S[1]))
+        assert [x["decision_id"] for x in ledger.records("decision")] == ["d-bad", "d-none"]
+
+
+ENTRY_LMT = {"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": D("100"), "stop": None,
+             "trail": None, "tif": "DAY"}
+PLAN_RECORD = {"version": "exit.v1", "hold_sessions": 20, "exit_before_release": True}
+# Juno's S14-P02 review, P3-1 (her probe_ledger.py): each leg alone is one Leg builds, but the decision is not one
+# Proposal builds. Action, legs, plan, and the words of Proposal's own refusal.
+WHOLE = {
+    "a HOLD with a leg": ("HOLD", [_leg()], None, "a HOLD decision carries no order legs"),
+    "a BUY with an exit leg": ("BUY", [ENTRY_LMT, EXIT_RECORD], None, "carries no exit leg"),
+    "a BUY with two entries": ("BUY", [ENTRY_LMT, ENTRY_LMT], None, "a BUY has one entry leg"),
+    "a BUY with no entry": ("BUY", [_leg()], None, "a BUY needs an entry leg"),
+    "an EXIT with an entry leg": ("EXIT", [EXIT_RECORD, ENTRY_LMT], None, "a EXIT carries exit legs only"),
+    "a BUY whose stop is at its limit entry": ("BUY", [ENTRY_LMT, _leg(stop=D("100"))], None, "would sell at once"),
+    "a BUY whose stop is for fewer shares": ("BUY", [ENTRY_LMT, _leg(quantity=9)], None,
+                                             "for exactly the entry's quantity"),
+    "a HOLD with a plan": ("HOLD", [], PLAN_RECORD, "only a BUY carries an exit plan"),
+    "a TRIM as a limit order": ("TRIM", [_leg(leg="exit", kind="LMT", quantity=5, stop=None, limit=D("101"),
+                                              tif="DAY")], None, "a TRIM is a market-on-open order"),
+}
+
+
+@pytest.mark.parametrize("defect", sorted(WHOLE))
+def test_the_ledger_refuses_a_decision_proposal_would_refuse_as_the_outcome_reader_does(tmp_path: Path,
+                                                                                       defect: str) -> None:
+    """Juno's S14-P02 review, P3-1: the ledger reads the whole decision with the outcome reader's own reader
+    (``Proposal.from_record``), so a decision the outcome reader would refuse later is refused when it is appended,
+    before anything is written, with the same words."""
+    action, legs, plan, words = WHOLE[defect]
+    record = {**_paper(Proposal("d-whole", S[1], SID, Action.HOLD, WHY)), "action": action, "legs": legs,
+              "plan": plan}
+    with pytest.raises(OutcomeRefused, match=words):
+        outcomes._read(record)
+    with AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER") as ledger:
+        with pytest.raises(LedgerRefused, match=f"is not a decision velocity.orchestrator.Proposal builds: .*{words}"):
+            ledger.append("decision", record, now=close(S[1]))
+        assert list(ledger.records()) == []
+
+
+@pytest.mark.parametrize("as_of", ["20261015", "2026-W42-4", "2026-10-15T00:00:00+00:00", None, 20261015])
+def test_a_decisions_session_is_a_date_or_its_iso_text(tmp_path: Path, as_of: Any) -> None:
+    """``as_of`` is read as the date it was written (``YYYY-MM-DD`` in the stored form): other text ``fromisoformat``
+    reads is refused on append, since readers compare it as text (a close already recorded, ``resume``)."""
+    record = {**_paper(Proposal("d-day", S[1], SID, Action.HOLD, WHY)), "as_of": as_of}
+    with pytest.raises(OutcomeRefused, match="cannot be read as a decision"):
+        outcomes._read(record)
+    with AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER") as ledger:
+        with pytest.raises(LedgerRefused, match="is not a decision velocity.orchestrator.Proposal builds"):
+            ledger.append("decision", record, now=close(S[1]))
+        assert list(ledger.records()) == []
+
+
+def test_the_outcome_reader_reads_both_plans_with_the_restarts_reader() -> None:
+    """Juno's S14-P02 review, P3-6: one reader of a recorded plan. A plan with a field the writer never writes is
+    refused by the outcome reader as by the restart and the ledger: the BUY's own ``plan``, and the ``plan`` in a
+    held decision's position snapshot (``SNAPSHOT_UNREADABLE``, before any bar is read)."""
+    buy = _paper(Proposal("d-buy", S[1], SID, Action.BUY, WHY, legs=(ENTRY,), plan=PLAN))
+    with pytest.raises(OutcomeRefused, match="holds exactly"):
+        outcomes._read({**buy, "plan": {**PLAN_RECORD, "stop": "95"}})
+    hold = Proposal("d-hold", S[3], SID, Action.HOLD, WHY)
+    stop = {"leg": "protective", "kind": "STP", "quantity": 10, "level": "95", "limit": None, "trail": None}
+    snapshot = {"quantity": 10, "opened_by": "d-buy", "opened": S[2].isoformat(), "sessions": 2, "plan": PLAN_RECORD,
+                "sells": [stop], "unreadable": []}
+    assert outcomes._terms(hold, snapshot).limit_at == 18  # the plan as recorded: 20 sessions, 2 held
+    with pytest.raises(OutcomeRefused, match="holds exactly") as refused:
+        outcomes._terms(hold, {**snapshot, "plan": {**PLAN_RECORD, "stop": "95"}})
+    assert refused.value.limit == "SNAPSHOT_UNREADABLE"
+
+
+ROUND_TRIP = [
+    Proposal("d-buy", S[1], SID, Action.BUY, WHY, legs=(Leg("entry", Side.BUY, Kind.LIMIT, 10, limit=D("100.25")),
+                                                        Leg("protective", Side.SELL, Kind.STOP, 10, stop=D("95"))),
+             plan=SHORT),
+    Proposal("d-plain", S[1], SID, Action.BUY, WHY, legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 10),)),
+    Proposal("d-exit", S[1], SID, Action.EXIT, WHY, legs=(EXIT_MOO,)),
+    Proposal("d-trim", S[1], SID, Action.TRIM, WHY, legs=(Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 4),)),
+    Proposal("d-hold", S[1], SID, Action.HOLD, WHY),
+    Proposal("d-none", S[1], SID, Action.NO_TRADE, WHY),
+]
+
+
+@pytest.mark.parametrize("p", ROUND_TRIP, ids=[p.decision_id for p in ROUND_TRIP])
+def test_a_recorded_decision_reads_back_as_the_proposal_it_was(tmp_path: Path, p: Proposal) -> None:
+    """``Proposal.from_record`` is the inverse of ``decision_record`` for what it reads (id, session, security,
+    action, reasons, legs, plan), built and as the ledger stores and reads it back; the outcome reader reads the same
+    proposal."""
+    record = _paper(p)
+    with AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER") as ledger:
+        ledger.append("decision", record, now=close(S[1]))
+        (back,) = ledger.records("decision")
+    for form in (record, stored(record), back):
+        assert Proposal.from_record(form) == p
+    assert outcomes._read(back)[0] == p
+    with pytest.raises(ValueError, match="mapping of its fields"):
+        Proposal.from_record([record])
+    with pytest.raises(ValueError, match="cannot be read: KeyError"):
+        Proposal.from_record({k: v for k, v in record.items() if k != "reasons"})
 
 
 @pytest.mark.parametrize(("plan", "words"), [

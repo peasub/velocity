@@ -431,7 +431,10 @@ def decision_record(decision_id: str) -> dict[str, Any]:
             "reasons": [{"code": "ENTRY", "text": "test"}], "inputs": {}, "mode": "PAPER", "engine_version": "0.1",
             "config_hash": "c" * 64, "research_engine_key": None, "feature_versions": {}, "feature_snapshot_ref": "f",
             "strategy_version": "control", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
-            "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+            "model_id": None, "model_version": None, "prediction": None, "calibration": None,
+            # the decision's own entry: the ledger reads the whole decision on append (S14-P02, Juno's P3-1)
+            "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": D("20"), "stop": None,
+                      "trail": None, "tif": "DAY"}]}
 
 
 def test_a_stop_is_confirmed_only_from_a_buys_approval_and_with_its_price(tmp_path: Path) -> None:

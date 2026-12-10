@@ -73,7 +73,7 @@ from velocity.orchestrator.types import (ALERT_CODES, Action, DecisionContext, E
 from velocity.reporting.redact import mask_accounts
 from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
-from velocity.risk.halts import HaltCancel
+from velocity.risk.halts import RUNBOOK, HaltCancel
 from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure, Sale
 from velocity.risk.stub import ApproveAllRisk
@@ -718,12 +718,13 @@ def _rebuild_plans(plans: dict[str, ExitPlan | None], earlier: EarlierDecisions,
 
 
 def _plan_lost(sid: str, decision_id: str, why: str, alerts: object | None, at: dt.datetime) -> None:
-    """The error log and the operator's urgent alert for a plan the restart could not rebuild (``_rebuild_plans``)."""
-    text = mask_accounts(f"{sid} is held without its exit plan after a restart: {why}. It is held under its protective "
-                         "stop with NO_EXIT_PLAN, so it is not sold at its time limit or before an earnings release; "
-                         "check the ledger. Do not sell it by hand while the engine runs: stop the engine first (KILL_COMMAND "
-                         "section 2), because its protective stop is still resting and a hand sale plus that stop would "
-                         "sell the same shares twice")
+    """The error log and the operator's urgent alert for a plan the restart could not rebuild (``_rebuild_plans``).
+    The advice comes before ``why``, whose length varies: the outbox keeps an alert's first ``TEXT_CHARS`` characters,
+    so a cut only shortens the reason, never the one-seller caution (Juno's S14-P02 review, P2-1)."""
+    text = mask_accounts(f"{sid} is held without its exit plan after a restart (NO_EXIT_PLAN): held under its stop, "
+                         "it is not sold at its time limit or before an earnings release. To sell it yourself, follow "
+                         f"{RUNBOOK} §2: stop the engine, then turn the stop into the sale, one seller at a time; a "
+                         f"hand sale beside the resting stop could sell the shares twice. Check the ledger: {why}")
     log.error("%s", text)
     try:
         if alerts is not None:
@@ -885,14 +886,17 @@ def _decided_earlier(ledger: DecisionLedger | None, earlier: Iterable[Mapping[st
                      mode: str) -> list[Mapping[str, Any]]:
     """The decision records of earlier runs, read once before the first event: in PAPER, LIVE_READ_ONLY and LIVE the
     mode's ledger's (S13-P14: a close among their sessions is resumed, never decided again; S14-P02: a held
-    position's exit plan is rebuilt from its BUY's); in DEV and BACKTEST the lines of ``earlier``, the journal of the
-    run this one continues (none: no earlier run). A connected run reads only its ledger, so a journal given beside it
-    is refused, and a ledger that cannot be read stops the run before anything is decided."""
+    position's exit plan is rebuilt from its BUY's); in DEV and BACKTEST the lines of ``earlier``, the journals of
+    every earlier run of this replay, in order, each once (none: no earlier run; a replay stopped twice gives both
+    earlier journals, since the BUY of a position held across both stops is in the first only: Juno's S14-P02
+    review, P3-3). A connected run reads only its ledger, so a journal given beside it is refused, and a ledger that
+    cannot be read stops the run before anything is decided."""
     if ledger is None:
         if earlier is None:
             return []
         if isinstance(earlier, (str, bytes, Mapping)):
-            raise SeamError("earlier is the journal of the run this one continues: its lines, as run() returned them")
+            raise SeamError("earlier is the journals of every earlier run of this replay, in order, each once: their "
+                            "lines, as run() returned them")
         return [line for line in earlier if isinstance(line, Mapping) and line.get("kind") == "decision"]
     if earlier is not None:
         raise SeamError(f"a {mode} run reads its earlier runs' decisions from its mode's ledger only, never from a "
@@ -1009,10 +1013,10 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     approve (the executor's ``opened()`` names it) gets the plan that BUY carried, rebuilt from its decision record as
     ``journal.decision_record`` wrote it (``velocity.engine.plans``), never recomputed; the rebuild sends nothing, so a
     working stop stays where it rests. The records are the mode's ledger's in PAPER, LIVE_READ_ONLY and LIVE, and in
-    DEV and BACKTEST ``earlier``, the journal of the run this one continues (refused beside a ledger). A record that
-    cannot be found or read leaves the position ``NO_EXIT_PLAN`` with an urgent alert (``_rebuild_plans``). So a
-    replay stopped and run on from the same executor with its journal as ``earlier`` decides and exits as the run
-    without the stop (ADR-006)."""
+    DEV and BACKTEST ``earlier``: the journals of every earlier run of this replay, in order, each once (refused
+    beside a ledger). A record that cannot be found or read, or one found twice, leaves the position ``NO_EXIT_PLAN``
+    with an urgent alert (``_rebuild_plans``). So a replay stopped and run on from the same executor, once or more,
+    with every earlier journal as ``earlier`` decides and exits as the run without the stops (ADR-006)."""
     if alerts is None:
         alerts = getattr(risk, "alerts", None)
     if alerts is not None and getattr(alerts, "mode", None) != getattr(executor, "mode", None):

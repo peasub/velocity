@@ -93,7 +93,9 @@ EVIDENCE: Mapping[str, str] = {
     EXIT_WORKING: "constraint: ARCHITECTURE §4 (no stacking: one working exit per security)",
     NO_EXIT_PLAN: "constraint: OR-1 (a BUY comes with its exit plan); a position without one is held under its "
                   "protective stop and flagged, never sold on a new opinion (PRODUCT §6); in PAPER and LIVE it alerts "
-                  "the operator (S12-P05 task), and a restart rebuilds the plans from the ledger (S14 task)",
+                  "the operator (S12-P05), and a restart rebuilds the plan from the BUY's record (S14-P02: the "
+                  "mode's ledger, or a replay's earlier journals); a record it cannot find or read leaves the position "
+                  "here, with an urgent alert",
     NO_PROTECTIVE_STOP: "constraint: RK-4, ADR-018 Invariant S (every position has one protective stop); a record for "
                         "the operator and reconciliation, which act on it (ARCHITECTURE §5.2)",
     EARNINGS_DATE_UNKNOWN_HELD: "VH-06's arm C as registered: a signal with no known or estimated date was held to "

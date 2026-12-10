@@ -36,7 +36,10 @@ DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 15), "security_id": 
             "reasons": [{"code": "X", "text": "probe"}], "inputs": {}, "mode": "PAPER", "engine_version": "0.1",
             "config_hash": "c" * 64, "research_engine_key": None, "feature_versions": {}, "feature_snapshot_ref": "f",
             "strategy_version": "s", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
-            "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+            "model_id": None, "model_version": None, "prediction": None, "calibration": None,
+            # the decision's own entry: the ledger reads the whole decision on append (S14-P02, Juno's P3-1)
+            "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": Decimal("100"),
+                      "stop": None, "trail": None, "tif": "DAY"}]}
 REVIEW = {"decision_id": "d1", "approval_id": "a1", "stage": "REVIEW", "verdict": "APPROVED", "mode": "PAPER",
           "risk_hash": "r" * 64, "security_id": "NYSE:LHX", "valid_for_session": dt.date(2026, 10, 15),
           "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "approved": 10}]}

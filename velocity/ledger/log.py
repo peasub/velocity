@@ -74,7 +74,12 @@ together with the anchor.
   One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types: no Enum, Decimal or
   subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
 - **Complete records:** each kind's required fields are checked (DATA_CONTRACTS §3); a ``decision`` must carry
-  the master prompt §46 fields, with model fields written explicitly as none until S10. An ``outcome`` must hold
+  the master prompt §46 fields, with model fields written explicitly as none until S10, and is read whole as its
+  readers read it (``_check_decision_orders``: ``Proposal.from_record``, the outcome reader's own reader; S14-P02,
+  Juno's review P3-1): each leg as ``Leg`` builds one, the plan exactly as ``journal.decision_record`` writes it, and
+  how both fit the action (no leg on a HOLD, one entry on a BUY, exit legs only on a TRIM or EXIT, a plan on a BUY
+  only). A restart rebuilds a held position's exit plan from its BUY's record here (``velocity.engine.plans``,
+  S14-P02). Reopening a ledger does not run these checks again. An ``outcome`` must hold
   together with itself, the exchange calendar and its recorded decision (``velocity.ledger.outcome``, DE-3): measured
   or censored after its horizon's close, a measured one's returns priced again from its own fills and costs, which
   outside DEV and BACKTEST are no cheaper than the run's schedule (its ``config_loaded`` records). Floats, bool
@@ -107,7 +112,7 @@ from typing import Any, Iterator, Mapping
 from velocity.ledger.outcome import FIELDS as OUTCOME_FIELDS
 from velocity.ledger.outcome import OutcomeInvalid, check_outcome, run_schedule
 from velocity.ledger.reads import IN_DOUBT, READ_FIELDS, READ_KIND, ReadInvalid, check_read, lift_refusal, parse_time
-from velocity.orchestrator.types import ExitPlan, Leg  # a decision's legs and plan, read as their readers read them
+from velocity.orchestrator.types import Proposal  # a decision, read as its readers read it (S14-P02)
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
 from velocity_resources.persistence.durable_json import full_fsync  # F_FULLFSYNC on macOS (should-fix 7)
@@ -508,27 +513,20 @@ def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None
 
 
 def _check_decision_orders(plain: Mapping[str, Any]) -> None:
-    """A decision's ``legs`` and ``plan``, read by the readers that read them later (S14-P02; root fix of Juno's
-    S11-P12 build review, P3-R2-1): each leg through ``Leg.from_record`` (role, side, kind, a whole number of shares,
-    exactly the price its kind uses, time in force), and a plan through ``ExitPlan.from_record`` (exactly the shape
-    ``journal.decision_record`` writes). So a bad leg or plan is refused at write time, not first by the outcome
-    reader or by the restart that rebuilds a held position's plan from its BUY. Both are optional fields: a record
-    without them, or with null, is not refused here (the outcome reader reads null legs as none)."""
-    legs = plain.get("legs")
-    if legs is not None and not isinstance(legs, list):
-        raise LedgerRefused("a decision's legs are a list of legs (velocity.orchestrator.Leg)")
-    for index, leg in enumerate(legs or ()):
-        try:
-            Leg.from_record(leg)
-        except ValueError as exc:
-            raise LedgerRefused(f"decision {plain['decision_id']} leg {index} is not a leg velocity.orchestrator.Leg "
-                                f"builds: {exc}") from None
-    if plain.get("plan") is not None:
-        try:
-            ExitPlan.from_record(plain["plan"])
-        except ValueError as exc:
-            raise LedgerRefused(f"decision {plain['decision_id']}'s plan is not the exit plan "
-                                f"journal.decision_record writes: {exc}") from None
+    """The whole decision, read as its readers read it later (S14-P02; root fix of Juno's S11-P12 build review,
+    P3-R2-1, and her S14-P02 review, P3-1): ``Proposal.from_record``, the outcome reader's own reader, builds it as a
+    ``Proposal`` is built. So each leg (``Leg.from_record``: role, side, kind, a whole number of shares, exactly the
+    price its kind uses, time in force), the plan (``ExitPlan.from_record``: exactly the shape
+    ``journal.decision_record`` writes) and how they fit the action (a HOLD with no leg; a BUY with one entry, no exit
+    and at most one stop for exactly the entry's shares, below a limit entry; a TRIM or EXIT with exit legs only, a
+    TRIM a market-on-open; a plan on a BUY only) are refused at write time, not first by the outcome reader or by the
+    restart that rebuilds a held position's plan from its BUY. ``legs`` and ``plan`` are optional: missing or null is
+    none."""
+    try:
+        Proposal.from_record(plain)
+    except ValueError as exc:
+        raise LedgerRefused(f"decision {plain['decision_id']} is not a decision velocity.orchestrator.Proposal "
+                            f"builds: {exc}") from None
 
 
 def _blank(value: Any) -> bool:

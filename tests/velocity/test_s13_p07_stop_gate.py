@@ -31,7 +31,12 @@ DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 12), "security_id": 
             "inputs": {"run_id": None}, "mode": "PAPER", "engine_version": "0.1", "config_hash": "c" * 64,
             "research_engine_key": None, "feature_versions": {"trend": "trend.v1"}, "feature_snapshot_ref": "f" * 64,
             "strategy_version": "control", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
-            "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+            "model_id": None, "model_version": None, "prediction": None, "calibration": None,
+            # the decision's own entry: the ledger reads the whole decision on append (S14-P02, Juno's P3-1)
+            "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "quantity": 10, "limit": Decimal("100"),
+                      "stop": None, "trail": None, "tif": "DAY"}]}
+EXIT_LEGS = [{"leg": "exit", "side": "SELL", "kind": "MOO", "quantity": 10, "limit": None, "stop": None, "trail": None,
+              "tif": "DAY"}]
 LEGS = [{"leg": "entry", "side": "BUY", "kind": "LMT", "proposed": 10, "approved": 10},
         {"leg": "protective", "side": "SELL", "kind": "STP", "proposed": 10, "approved": 10}]
 STOP_ONLY = [LEGS[1]]
@@ -218,7 +223,7 @@ def test_the_ledger_ties_the_read_to_the_re_place(tmp_path: Path, what: str) -> 
     with in_doubt(tmp_path / "ledger.jsonl", "UNKNOWN") as log:
         if what == "approval":
             confirm(log)
-        log.append("decision", {**DECISION, "decision_id": "d2", "action": "EXIT"}, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d2", "action": "EXIT", "legs": EXIT_LEGS}, now=NOW)
         exits = [{"leg": "exit", "side": "SELL", "kind": "MOO", "approved": 10}]
         log.append("risk_review", review("x1", decision_id="d2", legs=exits), now=NOW)
         sale = {**ENTRY, "intent_id": "VEL-X", "approval_id": "x1", "decision_id": "d2", "leg": "exit",
