@@ -580,8 +580,10 @@ def test_a_partly_filled_entry_counts_its_shares_and_its_remainder_and_its_unfil
 
 
 def _manual(sid: str, side: Side, qty: int) -> WorkingOrder:
-    """An order placed by hand in TWS: no Velocity decision, and a role that is none of Velocity's (S13's reader must
-    give such an order a role that is not entry, exit or protective; GATE_F_EVIDENCE.md, finding F3)."""
+    """An order placed by hand in TWS, with no Velocity decision, hand-made here with a role that is none of
+    Velocity's. The live reader gives such an order ``entry`` (a BUY) or ``exit`` (a sell), N3
+    (``velocity.risk.sellers.working_orders``), and ``Risk.cancels()`` never names an order with no decision: it keeps
+    and alerts it (S13-P07 F3; ADR-018 rules 3 and 5). The live-path pin is ``test_s13_p07_foreign_orders.py``."""
     return WorkingOrder(f"TWS-{sid}", "", sid, "foreign", side, Kind.LIMIT, qty, D("21"), None, None, TimeInForce.GTC)
 
 

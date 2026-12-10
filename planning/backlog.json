@@ -10809,12 +10809,13 @@
             },
             {
               "t": "F3 (Juno S12-P07 R2-P2-1): keep a foreign BUY counted as an entry and a hand-placed sell as an exit (N3). Rowan then Kai decide whether Risk.cancels() skips an order with no Velocity decision (decision_id empty) and alerts instead. Pin it with a test fed by working_orders output, not a hand-made role; add to acceptance",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             "Each refusal in this package has a test: a re-place while the old stop is UNKNOWN, CANCEL_PENDING or ERROR; an exit while a full-size stop rests; a hand-placed sell counted as an exit leg; a stop sized to the shares held (0 when flat); an approval older than the stop's terminal event or latest amend",
             "A test for each §3.1 check 1 refusal: wrong account kind, an id not on the allow-list, an unknown prefix",
+            "F3: `tests/velocity/test_s13_p07_foreign_orders.py` to Juno's F1-F10, fed by LiveExposure and working_orders: a hand-placed BUY in the caps and the settled cash, a hand-placed sell an exit, Risk.cancels() never names an order with no Velocity decision (the operator's or an unmatched one of Velocity's client id) and alerts once per halt, a kept BUY's alert saying Velocity will not protect its shares",
             "Checked by Juno"
           ],
           "depends": [
@@ -10870,6 +10871,13 @@
               "by": "remy",
               "needs_reply": false,
               "text": "O-1 signed (PROPOSED until Juno checks): SPR-1 prices the stop's sale from the one-sided lower bound (mean - 2*se); SPR-2 keeps the point estimate; EDGE compared, not adopted. Juno to classify the constant 2 (method or knob). Caveat: auction prints may blind both estimators (Sage checks in S17). Sign-off: docs/reviews/S13-P07_REMY_O1_SIGNOFF_2026-12-10.md"
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "F3 built on branch wip/S13-P07-f3, waiting for Juno's code review: risk never cancels an order Velocity did not place or cannot match. It keeps the order and alerts once per order and halt (a kept BUY's alert: Velocity will not protect its shares). Hand-placed BUYs still count in the caps and cash; hand-placed sells are still exits. 15 tests (F1-F10) in tests/velocity/test_s13_p07_foreign_orders.py. F2 not built (waits on its design fix)."
             }
           ]
         },
@@ -21230,6 +21238,12 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Cloud cycle: daily loop, claimed for Rowan, ran the design fixes (Opus xhigh), recorded notes, released claim. Next: Remy/Quinn sign O-1, Juno round 2, then Kai builds F3 then F2."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P07",
+        "did": "Built F3 (task 11): Risk.cancels() skips orders with no Velocity decision and alerts once per order, security, side and halt (ADR-018 rules 3 and 5); 15 live-path tests to Juno's F1-F10; docs updated. On wip/S13-P07-f3 for Juno's code review; F2 not built"
       }
     ],
     "last_weekly": "2026-W50"
