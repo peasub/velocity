@@ -10856,6 +10856,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "F2/F3 design reviewed: PASS WITH FIXES. F3 passes. F2 has one blocker (the send-time spread check must read fresh), and the spread estimate is noisy on 21 bars (Remy/Quinn to accept the cost). Rowan fixes the text, then round 2, then Kai builds. Review: docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md"
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES. F3 passes: Kai may build F3 now (F1-F10). F2 waits: Rowan fixes R2-2 (the '20-260 bps' figure is the full spread; SPR-1 adds half) and writes Remy's form into SPR-1; R2-1 (confirm must read closes and industries fresh) is built with F2. Wording fixes at DECISIONS.md:704 and design :47 applied by Nova. Review: docs/reviews/S13-P07_JUNO_ROUND2_2026-12-10.md"
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "O-1 signed (PROPOSED until Juno checks): SPR-1 prices the stop's sale from the one-sided lower bound (mean - 2*se); SPR-2 keeps the point estimate; EDGE compared, not adopted. Juno to classify the constant 2 (method or knob). Caveat: auction prints may blind both estimators (Sage checks in S17). Sign-off: docs/reviews/S13-P07_REMY_O1_SIGNOFF_2026-12-10.md"
             }
           ]
         },
@@ -15313,6 +15327,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Rowan fixed the spread-check and no-cancel design after Juno's review. Still open: a trader/quant sign-off on the spread cost, then Juno's second look, then the build. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno's second look at the spread/no-cancel design passed the no-cancel part (build can start) and asked for small fixes on the spread part; Remy chose how to price the spread cost. Nothing needed from you."
     }
   ],
   "breakthroughs": [

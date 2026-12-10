@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-10 (cloud, Nova/Juno/Remy), S13-P07:** Juno (Opus xhigh) round 2: PASS WITH FIXES. F3 passes, Kai may build it now (F1-F10). F2 waits: Rowan fixes R2-2 (the '20-260 bps' is the full spread, SPR-1 adds half) and writes Remy's O-1 choice into SPR-1; R2-1 (confirm reads closes fresh) is built with F2. Remy signed O-1 (PROPOSED): SPR-1 on the lower bound (mean - 2*se), SPR-2 on the point estimate; Juno classifies the constant 2. ADR-020 stays PROPOSED until R2-2 is fixed. Reviews: `docs/reviews/S13-P07_JUNO_ROUND2_2026-12-10.md`, `docs/reviews/S13-P07_REMY_O1_SIGNOFF_2026-12-10.md`. Claim released.
+
 - **2026-12-10 (cloud, Nova/Rowan), S13-P07:** Rowan (Opus xhigh) fixed the F2/F3 design and ADR-020 after Juno round 1 (still PROPOSED). Open: O-1 spread-cost sign-off (Remy/Quinn), Juno round 2, then Kai builds F3 then F2. Claim released.
 
 - **2026-12-09 (cloud, Nova/Juno), S13-P07:** Juno (Opus xhigh) reviewed Rowan's F2/F3 design: PASS WITH FIXES (P1: confirm must read the spread fresh; 3 P2; 9 P3; F3 passes). ADR-020 stays PROPOSED. Next: Rowan fixes text, Remy/Quinn sign the spread cost, Juno round 2, Kai builds to tests S1-S14, F1-F10. Review: `docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`. Claim released.

@@ -701,7 +701,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   3. **`SPREAD_WIDE`:** the entry is vetoed when the estimate is larger than the entry's own stop distance, `(limit − stop) / limit`: the round trip alone would cost more than a stop-out.
   4. **`SPREAD_UNKNOWN`:** the entry is vetoed when the window is not whole (a missing session, a bad bar, short history).
   5. **Scope:** at review and again at `risk.confirm(ENTRY)` (§3.1 check 2), in every mode (DE-4).
-     - Each of those calls reads the window afresh; no estimate is carried from one call to the next, so a restarted process gives the same verdict as the one that reviewed.
+     - Each of those calls reads the window afresh; no estimate is carried from one call to the next, so a restarted process gives the same `spread` check as the one that reviewed.
      - Never on an exit, a TRIM, a stop or a kill sale (RK-4).
      - Not a halt.
   6. **No new knob.** The window is risk's own constant, `SPREAD_SESSIONS = 21` in `velocity/risk/spread.py` (Abdi and Ranaldo's monthly estimate; method, not a knob, as `GAP_DAYS` is). The threshold is the entry's own stop distance. The budget stays at 24 of 25.

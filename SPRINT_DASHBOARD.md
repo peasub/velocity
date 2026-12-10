@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-10:** Cloud cycle: Juno's second look at the spread/no-cancel design passed the no-cancel part (build can start) and asked for small fixes on the spread part; Remy chose how to price the spread cost. Nothing needed from you.
 - **2026-12-10:** Cloud cycle: Rowan fixed the spread-check and no-cancel design after Juno's review. Still open: a trader/quant sign-off on the spread cost, then Juno's second look, then the build. Nothing needed from you.
 - **2026-12-09:** Cloud cycle: Juno reviewed the new spread-check and no-cancel-of-hand-orders design: pass with fixes. One blocker, a few text fixes. Rowan fixes them, then Kai builds. Nothing needed from you.
-- **2026-12-09:** Cloud cycle: Rowan designed two open risk rules for S13-P07 (no code yet). Entries get a spread check from closed bars (no new setting), and risk never cancels a hand-placed order, it alerts instead. Needs Juno's review, then Kai builds. Nothing needed from you.
 
 ## Breakthroughs
 
