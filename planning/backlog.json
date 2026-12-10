@@ -10954,7 +10954,7 @@
               "from": "Claude",
               "by": "nova",
               "needs_reply": false,
-              "text": "Corrected my earlier note: F3 was already on main (same four commits, same patches), so there was no conflict to fix. Branch wip/S13-P07-f3 deleted. Claim released. Nothing else changed."
+              "text": "Corrected my earlier note: F3 was already on main (same four commits, same patches), so there was no conflict to fix. Branches wip/S13-P07-f3 and wip/S13-P07-f3-rebase could not be deleted from the cloud (403); a local session deletes them. Claim released. Nothing else changed."
             }
           ]
         },
