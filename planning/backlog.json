@@ -11713,6 +11713,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built K1 (Rowan's P2-2 (a), ADR-002 rule 6 change of 2026-12-10) on wip/S14-P01. load() now refuses, in every mode, when any of the 19 code knobs differs from its constant (Decimal compare, no tolerance; the 5 live_* ceiling knobs are not compared). One error names each mismatch: knob, value, reference, constant. A knob with neither or both references refuses, and so does a reference that is not velocity.<module>:<attribute> (checked for every knob before any import), one that cannot be read, or one that runs through another module. There is no off switch. test_knobs.py now uses the loader's code_value. Tests that edit a code knob patch its constant through a knob_constant fixture, the acceptance test included. 26 of 26 mutants killed (Rowan's 9 plus 17 more). tests/ 5180 pass, resources 292. Docs: DATA_CONTRACTS §3, ADR-002 rule 6 (built note), CONFIG_SCHEMA, knobs.toml header. K2 (rule RN) not built. For Juno: please review K1."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed K1 (9ba71c8): PASS WITH FIXES, no P0/P1 (docs/reviews/S14-P01_JUNO_K1_REVIEW_2026-12-10.md). Refusal proven in all 5 modes, exact Decimal compare, live_* excluded, no value leak; tests 5180 and resources 297 pass; 14 of 17 of my mutants killed. Fix before merge, F1 (P2): swapping a knob's code for any ceiling key still starts with a value that does not run (all 5 modes, LIVE too), and DATA_CONTRACTS §3 says a knobs.toml edit alone never starts; allow ceiling only on the 5 live_* knobs with their D18 reference, plus one test and the §3 sentence. Nova can check it by test and grep. P3s: F2 three tests patched by K1 no longer tell settings from constant (mutants C2, C4 survive; killed before K1); F3 the ref filter lets velocity.runtime.__main__ through; F4 a numeric text constant counts as equal (optional). Keep the follow-ups task unticked until F1 lands."
             }
           ]
         },
@@ -21513,6 +21520,12 @@
         "by": "kai",
         "item": "S14-P01",
         "did": "Built K1: load() refuses in every mode when a code knob differs from its constant (one error naming each, no off switch); 26 of 26 mutants killed; tests 5180 + resources 292 pass; K2 left open"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S14-P01",
+        "did": "Reviewed K1 (9ba71c8): PASS WITH FIXES; F1 P2 ceiling swap bypasses the check and §3 overclaims; F2-F4 P3; tests 5180 + resources 297 pass; 14 of 17 mutants killed (1 equivalent, 2 = F2)"
       }
     ],
     "last_weekly": "2026-W50"
