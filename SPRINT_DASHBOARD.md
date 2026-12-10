@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 124 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 274 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 51 · Kai 145 · Vera 28 · Juno 193 · Piper 15 · Finch 2 · Orion 5 · Iris 40 · Ari 46 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 274 · Atlas 59 · Sage 11 · Quinn 47 · Rowan 52 · Kai 145 · Vera 28 · Juno 193 · Piper 15 · Finch 2 · Orion 5 · Iris 40 · Ari 46 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
-| 📐 Rowan | Architect | 2026-12-10 · S13-P07: Fixed F2/F3 design and ADR-020 after Juno round 1 (P1-1, P2-1..3, P3-1..9); ADR-020 stays PROPOSED; O-1 spread-cost sign-off (Remy/Quinn) and Juno round 2 still open |
+| 📐 Rowan | Architect | 2026-12-10 · S13-P07: Fixed F2 design and ADR-020 after Juno round 2 (R2-1 spec, R2-2 cost, R2-3, R2-4) and wrote Remy's O-1 lower bound into SPR-1; N-1 follow-up in design §3.6; P2-2 contract task on S13-P08 |
 | 🔧 Kai | Senior developer | 2026-12-10 · S13-P06: Fixed Juno round-2 R2-1, R2-2, R2-3 (newest-conId test, identifier check, source-scan test, docs); 11 new tests |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-10 · S13-P07: Code review of F3: round 1 PASS WITH FIXES, round 2 PASS; 15 of 16 mutants killed; N-1 REDUCE alert and P2-2 contract routed |

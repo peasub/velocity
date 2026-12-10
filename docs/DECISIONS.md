@@ -695,16 +695,16 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
      - floored at one tick over the close (Rule 612);
      - read only through risk's `MarketView` (known-at rules, no leak);
      - in a pure module, `velocity/risk/spread.py`;
-     - recording, as evidence only, the signed mean of the 20 products and its standard error, so S17 can calibrate it.
-     - **Open (PROPOSED; settled in S13-P07 before Kai builds F2):** whether the planned loss uses this point estimate, accepted as a strict cost by Remy or Quinn, or another form (a one-sided lower bound, or the EDGE estimator after a comparison). Design §4.1 O-1.
-  2. **The stop's sale** is priced in the planned loss at the larger of `stop_slippage_bps` and half the estimate. Only the stop's sale: the entry side is unchanged.
-  3. **`SPREAD_WIDE`:** the entry is vetoed when the estimate is larger than the entry's own stop distance, `(limit − stop) / limit`: the round trip alone would cost more than a stop-out.
+     - recording the signed mean of the 20 products and its standard error, which set the lower bound below and let S17 calibrate it.
+     - **Its two forms (O-1; Remy's sign-off, `docs/reviews/S13-P07_REMY_O1_SIGNOFF_2026-12-10.md`, PROPOSED until Juno checks it):** the point estimate, and a one-sided lower bound, `sqrt(max(0, 4 × (mean − 2 × se)))`, rounded up to 0.0001 and floored at the same tick. The planned loss (item 2) uses the lower bound; the wide-spread veto (item 3) uses the point estimate. The `2` is `SPREAD_LOWER_BOUND_SE` in `spread.py`, for Juno to classify (method or knob; if a knob, Remy's fallback is the point estimate, not the 25th knob slot). The EDGE estimator was compared and not adopted. Design §2.2, §4.1 O-1 and O-6.
+  2. **The stop's sale** is priced in the planned loss at the larger of `stop_slippage_bps` and half the lower bound (item 1). Only the stop's sale: the entry side is unchanged.
+  3. **`SPREAD_WIDE`:** the entry is vetoed when the point estimate is larger than the entry's own stop distance, `(limit − stop) / limit`: the round trip alone would cost more than a stop-out.
   4. **`SPREAD_UNKNOWN`:** the entry is vetoed when the window is not whole (a missing session, a bad bar, short history).
   5. **Scope:** at review and again at `risk.confirm(ENTRY)` (§3.1 check 2), in every mode (DE-4).
      - Each of those calls reads the window afresh; no estimate is carried from one call to the next, so a restarted process gives the same `spread` check as the one that reviewed.
      - Never on an exit, a TRIM, a stop or a kill sale (RK-4).
      - Not a halt.
-  6. **No new knob.** The window is risk's own constant, `SPREAD_SESSIONS = 21` in `velocity/risk/spread.py` (Abdi and Ranaldo's monthly estimate; method, not a knob, as `GAP_DAYS` is). The threshold is the entry's own stop distance. The budget stays at 24 of 25.
+  6. **No new knob.** The window is risk's own constant, `SPREAD_SESSIONS = 21` in `velocity/risk/spread.py` (Abdi and Ranaldo's monthly estimate; method, not a knob, as `GAP_DAYS` is). The threshold is the entry's own stop distance. The lower bound's `SPREAD_LOWER_BOUND_SE = 2` is method in Remy's reading, for Juno to classify; if she rules it a knob, the planned loss falls back to the point estimate. The budget stays at 24 of 25.
 - **Alternatives:**
   - a send-time veto on IBKR's delayed bid and ask: rejected for now. The quote at the pre-open send is pre-market and late; a backtest has no quotes (DE-4); its availability is UNVERIFIED (V13-09); and fail closed on "no quote" would block every entry. It is kept as evidence-only recording in S17 paper (PROPOSED);
   - paid real-time quotes: rejected (D5, D6);
@@ -713,7 +713,8 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - an Orchestrator filter alone: rejected, because risk must not trust the Orchestrator (RK-1).
 - **Consequences:**
   - Entries in wide or broken markets are refused or shrunk.
-  - With the point estimate, about half of all entries in narrow markets also carry a random extra 20-260 bps of planned stop slippage (Evidence): a shrink of a few percent of quantity at paper scale, and up to a whole share at D18's share counts. The S08 and Gate D reports show SPR's shrink and veto counts.
+  - With the point estimate, about half of all entries in narrow markets also carry a random extra planned stop slippage over the 10 bps knob: median 33 bps at daily σ 2% and 76 bps at σ 4%, 95th percentile 65 and 142 bps (Juno's round 2 re-run; round 1's '20-260 bps' was the range of the full estimate, not of the half SPR-1 adds) (Evidence): a shrink of a few percent of quantity at paper scale, and up to a whole share at D18's share counts. The S08 and Gate D reports show SPR's shrink and veto counts.
+  - **With the lower bound, O-1's choice for the planned loss** (PROPOSED until Juno checks it), that cost falls to about 2-3% of entries in narrow markets (Remy's simulation: 2.1% and 2.6% on a true 0.05% spread at σ 2% and 4%; at paper scale 2-3% of entries shrink and at most 0.1% of shares are lost; at D18's 1-share sizes 0.0-0.1% of entries go to 0). The price: on a true 1% spread it prices the stop's sale in only 4-10% of entries, so the planned loss there is about 2-3% low (INFERRED arithmetic), small beside the gap risk the planned loss already leaves out.
   - Backtests apply the same rule, while the simulator's fills keep the knob alone; PARITY.md says so.
   - Short test fixtures need 21 sessions.
   - The `stop_slippage_bps` knob keeps its value; its evidence text names the new use.
@@ -722,10 +723,12 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - PROVEN by citation: the estimator's formula;
   - PROVEN by simulation under the estimator's own model (Juno's S13-P07 round 1 review, P2-1; 4,000 trials, 21 sessions): twenty daily pairs cannot resolve a spread below about 1-2% on a volatile name. On a true 0.05% spread the median estimate is 0.00%, but p90 is 1.19% at daily σ 2% and 2.35% at σ 4%, and half the estimate exceeds the 10 bps knob in 48-49% of trials. A 252-session window still does so in 43-50%. Against entry.v1's 3×ATR stop the noise never fired the wide-spread veto (0 of 4,000); against a 3% stop on a σ 4% name it fired in 2.4%. So the rule errs strict (it only shrinks), but with noise, not a measured spread;
   - PROVEN by simulation (same review, P2-2): a split in the window moves the estimate up or down about equally often (an unadjusted 2:1 split put it at the tick floor in 50.3% of trials). SPR does not detect splits; ADR-001's split-basis caveat and Sage's S17 check stay the guard;
+  - PROVEN by simulation (Remy's O-1 sign-off; Juno's model with 25% of the daily variance overnight, 4,000 trials a cell): on a true 0.05% spread the lower bound binds in 2.1-2.6% of trials against the point estimate's 47.9-49.1%, and on a true 1% spread in 3.9-9.9% against 59-75%. The EDGE estimator (Ardia, Guidotti and Kroencke, 2024) was barely better than CHL once there is an overnight move, so it was not adopted. The point estimate against entry.v1's 3×ATR stop: 0 false wide-spread vetoes in all 42 cells of each variant;
+  - INFERRED (Remy; UNVERIFIED on real bars): the estimator reads the spread only from the close's bounce against the high-low midpoint, and real US closes are auction crosses printed near the mid. So on real bars a wide spread can read as narrow (with mid-printed opens and closes, a true 3% spread read as a median of 0.00-0.18% in his runs), and `SPREAD_WIDE`'s cover of §53's "extreme spread" may be weaker than it reads. Sage checks in S17 whether IBKR's daily `TRADES` open and close are the official auction prints;
   - INFERRED: that a spread above the stop distance means costs of at least 1R;
   - UNVERIFIED: its accuracy on real SI2601 names, and whether IBKR's daily bars are split-adjusted.
 - **Rollback:** remove the call in `_size` and the module; the stop's sale returns to `stop_slippage_bps` alone. One reviewed commit; no data migration (only new `spread` checks in `risk_review` records, which stay as history).
-- **Status:** PROPOSED. Juno's round 1 (`docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`): PASS WITH FIXES, not yet marked reviewed; round 2 pending on the change line below.
+- **Status:** PROPOSED. Juno's round 1 (`docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`): PASS WITH FIXES. Her round 2 (`docs/reviews/S13-P07_JUNO_ROUND2_2026-12-10.md`): PASS WITH FIXES, no open must-fix once R2-1 (c)'s and R2-2's text replacements are in (both are: the second change below; Nova checks them against her text). Not marked reviewed: O-1's choice of the lower bound is a new change, which Juno reviews with the classification of its constant 2.
   - It adds no number and only refuses or shrinks, so it is an engineering choice inside the requirements (requirements §8; Juno confirmed this for the rule as designed, round 1).
   - In LIVE it tightens inside the D18 ceiling (ADR-002 rule 3).
   - No operator question.
@@ -738,6 +741,15 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - **The status's first line** said "PROPOSED until Juno's review."; it now names round 1 and the pending round 2, and its requirements §8 line adds Juno's confirmation.
   - **Added, nothing replaced:** item 2's "Only the stop's sale: the entry side is unchanged" (P3-4), and the consequences' line on the noise's cost and SPR's counts in the S08 and Gate D reports (P2-1).
   - **Rollback:** text only until Kai builds; each item reverts by a reviewed text change. Reverting P1-1 reopens the process-lifetime split, so it is not reverted without Juno's review.
+- **Change, 2026-12-10 (S13-P07 round 2 fixes and O-1's choice, by Rowan after Juno's round 2 `docs/reviews/S13-P07_JUNO_ROUND2_2026-12-10.md`, PASS WITH FIXES, and Remy's O-1 sign-off `docs/reviews/S13-P07_REMY_O1_SIGNOFF_2026-12-10.md`; PROPOSED until Juno checks it, on `main`):** decision items 1, 2, 3 and 6, the consequences, the evidence and the status above were edited; the replaced wording is quoted here. Detail: the design's §6, second 2026-12-10 entry. Nothing here is the operator's answer.
+  - **R2-2, the cost figure (Juno's exact replacement).** The consequences said "a random extra 20-260 bps of planned stop slippage". 20-260 bps was the range of the full estimate; the planned loss adds half of it.
+  - **R2-1 (c).** Item 5's "a restarted process gives the same verdict as the one that reviewed" became "the same `spread` check" in Nova's `5af4531`; recorded here, not changed again. R2-1's code fix (`confirm` reads the closes and industries afresh) is in the design (§2.3) and is built with F2.
+  - **O-1, the form.** Item 1 said "recording, as evidence only, the signed mean of the 20 products and its standard error, so S17 can calibrate it." and "**Open (PROPOSED; settled in S13-P07 before Kai builds F2):** whether the planned loss uses this point estimate, accepted as a strict cost by Remy or Quinn, or another form (a one-sided lower bound, or the EDGE estimator after a comparison). Design §4.1 O-1."; item 2 said "half the estimate"; item 3 said "when the estimate is larger". Now the planned loss uses the lower bound and the veto the point estimate, and the mean and its standard error set the lower bound.
+  - **Item 6.** Added, nothing replaced: the constant 2, for Juno to classify, with Remy's fallback.
+  - **Added, nothing replaced:** the consequence of the lower bound; Remy's simulation and the auction-print caveat in the evidence.
+  - **The status** said "Juno's round 1 (…): PASS WITH FIXES, not yet marked reviewed; round 2 pending on the change line below."
+  - **For Juno:** check this change and classify `SPREAD_LOWER_BOUND_SE = 2` (method or knob).
+  - **Rollback:** text only until Kai builds. Reverting O-1 returns items 1-3 to the point estimate (option (a)), whose cost the consequences state.
 
 ## Deferred decisions
 

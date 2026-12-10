@@ -10913,6 +10913,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "F3 code review rounds 1 and 2: PASS, merged to main. Round 1 P2-1 (a hand sell of a type Velocity does not model is alerted under FLATTEN) and P3-1 fixed; P2-2 (FLATTEN would sell a kept BUY's filled shares) pinned by a strict xfail until S13-P08. Open: N-1 REDUCE stalls silently beside a hand sell with no decision (needs an alert); N-2 one wording test; Rowan adds P2-2's contract line to S13-P08. F2 still waits for Rowan's R2-2 fix. docs/reviews/S13-P07_JUNO_F3_ROUND2_2026-12-10.md"
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "F2 design fixed after Juno's round 2. The '20-260 bps' was the full spread; the real extra cost is a median 33-76 bps. Remy's choice is written in: the stop's cost uses the spread's lower bound (mean - 2*se), the wide-spread veto the point estimate. Juno still classifies the constant 2. Also written: confirm re-reads closes (R2-1), test 3's exact rule, N-1's REDUCE alert as a follow-up, and P2-2's contract line in S13-P08. ADR-020 stays PROPOSED. Design §6."
             }
           ]
         },
@@ -10978,6 +10985,10 @@
             },
             {
               "t": "Routed from Juno's S13-P14 review, P3-3: FakeWriter gets IbkrWriter's pending-cancel state (Refused(CANCEL_PENDING) while a cancel is pending; velocity/broker/writer.py:17-19 says S13-P08 brings it in line), with a test",
+              "done": false
+            },
+            {
+              "t": "Contract from Juno's S13-P07 F3 review, P2-2 (Rowan, PROPOSED): every Velocity sell, FLATTEN's exit included, is sized at send to Invariant S (a), never to an orphan's or an unexplained quantity (ARCHITECTURE §5.3 wins over kill_sales' 'every share held'; §3.2). Its test: a kept BUY that fills under a whole-account FLATTEN is not sold. Today that is the strict xfail test_a_kept_buy_that_fills_under_a_whole_account_flatten_is_not_sold (tests/velocity/test_s13_p07_foreign_orders.py), which watches only what leaves Risk (kill_sales, review, confirm): size it there and the marker comes off; if S13-P08 sizes in the executor instead, move that test to the executor or replace it, so it never stays xfailed with no warning. Owner: Kai",
               "done": false
             }
           ],
@@ -21329,6 +21340,12 @@
         "by": "nova",
         "item": "S13-P06",
         "did": "Cloud cycle: claimed for Kai, Kai (Opus xhigh) fixed R2 findings, Vera (Opus xhigh) verified, released claim. Open: Sage/Mac task 7, tasks 10-11, routing P2-1/P2-4, P3-4/6/7."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "rowan",
+        "item": "S13-P07",
+        "did": "Fixed F2 design and ADR-020 after Juno round 2 (R2-1 spec, R2-2 cost, R2-3, R2-4) and wrote Remy's O-1 lower bound into SPR-1; N-1 follow-up in design §3.6; P2-2 contract task on S13-P08"
       }
     ],
     "last_weekly": "2026-W50"
