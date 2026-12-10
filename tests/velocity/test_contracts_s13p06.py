@@ -13,6 +13,7 @@ named as a company's.
 
 from __future__ import annotations
 
+import ast
 import csv
 import dataclasses
 import datetime as dt
@@ -238,6 +239,37 @@ def test_a_hand_built_qualification_holds_the_contract_rules(match: t.ContractDe
     with pytest.raises(ValueError, match="ContractDetails"):
         q.Qualification("ISIN", LHX_ISIN, q.QUALIFIED, "x", (SimpleNamespace(**vars(LHX)),))  # type: ignore[arg-type]
     assert q.Qualification("CUSIP", LHX_CUSIP, q.QUALIFIED, "x", (LHX,)).qualified  # LHX's ISIN carries its CUSIP
+
+
+@pytest.mark.parametrize("id_type, value", [
+    ("ISIN", "not-an-isin"),  # the review's case
+    ("ISIN", "US5024311096"),  # LHX's ISIN with a wrong check digit
+    ("ISIN", "us5024311095"),  # valid once upper-cased, but not the form IBKR is asked for
+    ("ISIN", " US5024311095"),
+    ("CUSIP", "ZZZ"),
+    ("CUSIP", "502431108"),  # LHX's CUSIP with a wrong check digit
+    ("CUSIP", "502431109 "),
+    ("ISIN", None),
+])
+def test_a_hand_built_qualification_names_a_valid_identifier(id_type: str, value: Any) -> None:
+    """Juno's S13-P06 round 2, R2-2: risk trusts a map row by its ``IBKR:ISIN:`` or ``IBKR:CUSIP:`` source, so a
+    record with a contract must name a valid identifier in the form `qualify` asks IBKR for. A contract whose ISIN
+    IBKR does not list passes the contract rules, so only this check refuses it; `record` never writes its source."""
+    unlisted = details(LHX_CON, "LHX", "NYSE")  # no ISIN listed: `_id_refusal` has nothing to compare
+    for code, matches in ((q.QUALIFIED, (unlisted,)), (q.AMBIGUOUS, (unlisted, details(4001, "LHXX", "NYSE")))):
+        with pytest.raises(ValueError, match="not a valid"):
+            q.Qualification(id_type, value, code, "x", matches)
+    assert q.Qualification(id_type, value, q.BAD_ID, "x").code == q.BAD_ID  # no contract: `qualify`'s own BAD_ID form
+
+
+def test_a_valid_identifier_still_qualifies_a_contract_whose_isin_ibkr_does_not_list() -> None:
+    """R2-2 refuses only the form: a valid ISIN or CUSIP still qualifies, and `qualify` asks in that form."""
+    unlisted = details(LHX_CON, "LHX", "NYSE")
+    for id_type, value in (("ISIN", LHX_ISIN), ("CUSIP", LHX_CUSIP)):
+        found = q.Qualification(id_type, value, q.QUALIFIED, "x", (unlisted,))
+        assert found.qualified and found.source == f"IBKR:{id_type}:{value}"
+    lookup = SimpleNamespace(contracts_by_id=lambda id_type, value: [unlisted])
+    assert q.qualify(lookup, "ISIN", " us5024311095 ").source == f"IBKR:ISIN:{LHX_ISIN}"  # type: ignore[arg-type]
 
 
 def test_record_stamps_the_later_of_the_answer_and_the_write() -> None:
@@ -700,6 +732,70 @@ def test_the_map_is_written_only_by_appending() -> None:
     assert text.count("INSERT INTO SECURITY_MAP") == 1
 
 
+NOT_MAP_SOURCES = frozenset({"IBKR:TRADES", "IBKR:DELAYED"})  # a bar's and a delayed price's source, never the map's
+
+
+def _top_level_name(stmt: ast.stmt) -> str:
+    if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return stmt.name
+    if isinstance(stmt, ast.Assign):
+        return ",".join(ast.unparse(t) for t in stmt.targets)
+    if isinstance(stmt, ast.AnnAssign):
+        return ast.unparse(stmt.target)
+    return f"line {stmt.lineno}"
+
+
+def test_only_contracts_record_writes_ibkrs_answer_to_the_map() -> None:
+    """Juno's S13-P06 round 2, R2-2: risk trusts a map row whose source starts ``IBKR:ISIN:`` or ``IBKR:CUSIP:``, and
+    only ``reassert`` goes against IBKR's standing answer. So in Velocity's code (``velocity/``, ``scripts/``) only
+    `velocity.broker.contracts` passes ``reassert=True`` (in `record`) or builds an ``IBKR:`` source
+    (`Qualification.source`); the store only names the prefixes it reads. A bar's or a delayed price's ``IBKR:``
+    label is not the map's."""
+    reasserts: set[tuple[str, str]] = set()
+    builders: set[tuple[str, str]] = set()
+    for path in sorted([*(ROOT / "velocity").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")]):
+        name = path.relative_to(ROOT).as_posix()
+        for stmt in ast.parse(path.read_text(encoding="utf-8")).body:
+            for node in ast.walk(stmt):
+                if isinstance(node, ast.keyword) and node.arg == "reassert" and not (
+                        isinstance(node.value, ast.Constant) and node.value.value is False):
+                    reasserts.add((name, _top_level_name(stmt)))
+                if (isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("IBKR:")
+                        and node.value not in NOT_MAP_SOURCES):  # an f-string's literal parts are Constants too
+                    builders.add((name, _top_level_name(stmt)))
+    assert reasserts == {("velocity/broker/contracts.py", "record")}
+    assert builders == {("velocity/broker/contracts.py", "Qualification"), ("velocity/data/store.py", "IBKR_SOURCE"),
+                        ("velocity/data/store.py", "QUALIFIED_SOURCES")}
+
+
+def test_only_contracts_record_and_the_backfill_write_the_conid_map() -> None:
+    """Vera's check of R2-2: the scan above sees literals only. A new writer that passes ``**{"reassert": True}``, an
+    imported `QUALIFIED_SOURCES` or `IBKR_SOURCE` plus an id, or a `Qualification.source` beside another conId would
+    pass it, and risk would trust that row. So the writers are pinned too: in Velocity's code only `contracts.record`
+    and the backfill reach ``add_mapping``, and the backfill writes a ``universe:`` source with no keyword at all (no
+    ``reassert``, no ``**``). Only the store's own code inserts into ``security_map``."""
+    writers: set[tuple[str, str]] = set()
+    backfill_calls: list[ast.Call] = []
+    for path in sorted([*(ROOT / "velocity").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")]):
+        name = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8")
+        if name != "velocity/data/store.py":
+            assert "INSERT INTO SECURITY_MAP" not in " ".join(text.upper().split()), name
+        for stmt in ast.parse(text).body:
+            for node in ast.walk(stmt):
+                if ((isinstance(node, ast.Attribute) and node.attr == "add_mapping")
+                        or (isinstance(node, ast.Name) and node.id == "add_mapping")
+                        or (isinstance(node, ast.Constant) and node.value == "add_mapping")):  # getattr(store, "...")
+                    writers.add((name, _top_level_name(stmt)))
+                if (name == "scripts/backfill_con_ids.py" and isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute) and node.func.attr == "add_mapping"):
+                    backfill_calls.append(node)
+    assert writers == {("velocity/broker/contracts.py", "record"), ("scripts/backfill_con_ids.py", "main")}
+    (call,) = backfill_calls
+    assert len(call.args) == 4 and not call.keywords  # security_id, con_id, source, known_at: positional only
+    assert ast.unparse(call.args[2]).startswith("f'universe:")
+
+
 # --------------------------------------------------------------------------------------------- risk's live source
 
 
@@ -811,6 +907,28 @@ def test_risks_live_source_reads_only_conids_ibkr_qualified_by_isin_or_cusip(tmp
     assert store.qualified_con_id("NYSE:LHX", earlier) is None  # and only from its known_at
     assert type(risk(tmp_path, mode="PAPER", contracts=source, account=Account("DU0000001")).review(
         buy(SID, con_id=LHX_CON))) is Approval
+
+
+def test_risks_conid_is_the_newest_qualification_each_from_its_own_known_at() -> None:
+    """Juno's S13-P06 round 2, R2-1 (her mutant N18, ``max`` to ``min`` in ``qualified_con_id``): IBKR qualified
+    NASDAQ:FB as conId 107 and, a day later, as 999 (a new company on the old ticker; 107 is META by then). Each conId
+    is read from its own ``known_at`` on, so risk's fresh read is the FB it asked for, not the oldest qualification."""
+    meta_isin, new_isin = "US30303M1027", "US1234567899"  # Meta's ISIN; a made-up valid one for the new company
+    day0, day1 = NOW, NOW + dt.timedelta(days=1)
+    old, new = details(107, "FB", "NASDAQ", isin=meta_isin), details(999, "FB", "NASDAQ", isin=new_isin)
+    book, store = account(("ISIN", meta_isin, [old]), ("ISIN", new_isin, [new])), BarStore()
+    for isin, at in ((meta_isin, day0), (new_isin, day1)):
+        clock = lambda at=at: at  # noqa: E731
+        assert q.record(store, q.qualify(FakeReader(book, now=clock), "ISIN", isin), now=clock)
+    tick = dt.timedelta(microseconds=1)
+    assert store.qualified_con_id("NASDAQ:FB", day0 - tick) is None
+    assert store.qualified_con_id("NASDAQ:FB", day0) == 107
+    assert store.qualified_con_id("NASDAQ:FB", day1 - tick) == 107
+    assert store.qualified_con_id("NASDAQ:FB", day1) == 999
+    assert store.qualified_con_id("NASDAQ:FB", day1 + dt.timedelta(days=30)) == 999
+    book.contracts[107] = dataclasses.replace(old, symbol="META")  # IBKR's answer for 107 now
+    got = live_source(book, store, at=day1).contract("NASDAQ:FB")
+    assert got is not None and (got.security_id, got.con_id) == ("NASDAQ:FB", 999)  # not META: no CONTRACT_MISMATCH
 
 
 def test_the_qualified_sources_are_the_ones_record_writes() -> None:

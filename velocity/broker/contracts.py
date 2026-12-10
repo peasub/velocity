@@ -124,7 +124,9 @@ class Refusal:
 class Qualification:
     """The answer for one ISIN or CUSIP. ``code`` is ``QUALIFIED`` or why not; ``matches`` holds the acceptable
     contracts (exactly one when qualified, two or more when ``AMBIGUOUS``, none otherwise) and ``refused`` every other
-    contract IBKR listed, each with its code. ``reason`` says it in plain words for the record."""
+    contract IBKR listed, each with its code. ``reason`` says it in plain words for the record. A record with a
+    contract names a valid identifier in the form IBKR is asked for (`normalize_id`), since its `source` is what risk
+    trusts (Juno's S13-P06 round 2, R2-2)."""
 
     id_type: str
     id_value: str
@@ -139,6 +141,11 @@ class Qualification:
         n = len(self.matches)
         if not (n == 1 if self.code == QUALIFIED else n > 1 if self.code == AMBIGUOUS else n == 0):
             raise ValueError(f"{self.code} with {n} acceptable contracts")
+        if self.matches:  # `source` (IBKR:<id type>:<id>) is what risk trusts: only a valid id, as IBKR is asked (R2-2)
+            wanted = normalize_id(self.id_type, self.id_value)
+            if wanted is None or wanted != self.id_value:
+                raise ValueError(f"{self.id_value!r} is not a valid {self.id_type} in the form IBKR is asked for: a "
+                                 "contract is acceptable only from a lookup by one (Juno's round 2, R2-2)")
         for m in self.matches:  # a hand-built record holds the rules `qualify` applies (Juno's round 1, P3-5)
             if type(m) is not ContractDetails:
                 raise ValueError("an acceptable contract is a ContractDetails record")

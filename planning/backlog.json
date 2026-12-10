@@ -10756,6 +10756,27 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2 (final, Opus xhigh): PASS WITH FIXES. P2-2, P2-3, P3-1/2/3/5 fixed; no new P0-P2; 33 of 35 mutants killed. tests 4636 and resources 297 pass. New P3s: R2-1 (no test for newest conId), R2-2 (risk trusts any IBKR:ISIN: label), R2-3 (docstring). Open for Atlas to route: P2-1, P2-4, P3-4/6/7 and Sage's error-200 check. Review: docs/reviews/S13-P06_REVIEW_R2_2026-12-05.md."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round-2 P3s on main: R2-1 (test pins that risk reads the newest IBKR-qualified conId; the min() mutant now fails), R2-2 (Qualification refuses an identifier that is not valid, plus a source-scan test that only contracts.record writes IBKR: rows) and R2-3 (docs: an unknown conId is CONTRACT_UNKNOWN on the fake, CONTRACT_UNREADABLE on the Gateway). Fakes only. Opus xhigh."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Checked Kai's R2 fixes with 21 mutants: R2-1 and R2-2 verified, PASS. The scan test missed 7 ways to write a trusted row, so I added one test pinning who may write the conId map (only contracts.record and the backfill). tests 4912 and resources 292 pass."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Still open, so S13-P06 stays IN PROGRESS: task 7 (Sage's IBKR facts, plus the error-200 and resting-stop-through-rename questions; Mac), tasks 10 and 11 (split and ISIN_CONFLICT; Mac, a rule decision), P2-1 and P2-4 routing (Atlas), P3-4 (Rowan with Remy), P3-6 (reword S13-P08's tick task), P3-7 (delete origin/wip/S13-P06)."
             }
           ]
         },
@@ -15363,6 +15384,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: the 'do not cancel an order Velocity did not place' rule is built, reviewed twice by Juno and merged. Two follow-ups are queued (a REDUCE alert; a rule for the S13-P08 sale path). The spread rule is still waiting on its design fix. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the last code fixes from Juno's review of the contract lookup are done and tested. What remains for that package needs the Mac or a rule decision. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21283,6 +21311,24 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Merged F3 (wip/S13-P07-f3) to main after Juno round 2 PASS; claim released; F2 and N-1 still open"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P06",
+        "did": "Fixed Juno round-2 R2-1, R2-2, R2-3 (newest-conId test, identifier check, source-scan test, docs); 11 new tests"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "vera",
+        "item": "S13-P06",
+        "did": "Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P06",
+        "did": "Cloud cycle: claimed for Kai, Kai (Opus xhigh) fixed R2 findings, Vera (Opus xhigh) verified, released claim. Open: Sage/Mac task 7, tasks 10-11, routing P2-1/P2-4, P3-4/6/7."
       }
     ],
     "last_weekly": "2026-W50"

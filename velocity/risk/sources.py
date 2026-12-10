@@ -153,13 +153,16 @@ class QualifiedContracts:
       P2-3, the option Juno recommended).
     - ``details_of(con_id)`` is IBKR's contract for it, read fresh at each call: the mode's ``BrokerReader.contract``.
 
-    No conId, or no contract at IBKR, is None, which risk vetoes (``CONTRACT_UNKNOWN``); a read that fails, or an answer
-    that is not the conId asked for, raises, which risk vetoes (``CONTRACT_UNREADABLE``). An unknown or unreadable
-    contract is a veto (S12-P02). The contract is returned as IBKR gives it, under IBKR's own ``VENUE:SYMBOL``, and
-    never filtered here, so each refusal is risk's, with its reason: a ticker changed since the mapping, or another
-    venue, reads as another security (``CONTRACT_MISMATCH``), a Canadian or other venue, a non-USD contract or another
-    type gets its own veto (``NOT_US_VENUE``, ``NOT_USD``, ``NOT_A_STOCK``). The industry is IBKR's ``category``
-    (PROPOSED, `Contract`'s note). It holds no store and no clock: both stay in the wiring's two functions (N5)."""
+    A security with no qualified conId is None, which risk vetoes (``CONTRACT_UNKNOWN``). A conId IBKR does not know
+    is None from `FakeReader` (``CONTRACT_UNKNOWN``), but on the Gateway IBKR answers error 200 (INFERRED, Sage's
+    check) and `IbkrReader.contract` raises (``CONTRACT_UNREADABLE``): a veto either way, only the reason code differs
+    (Juno's S13-P06 round 2, R2-3). A read that fails, or an answer that is not the conId asked for, raises, which risk
+    vetoes (``CONTRACT_UNREADABLE``). An unknown or unreadable contract is a veto (S12-P02). The contract is returned
+    as IBKR gives it, under IBKR's own ``VENUE:SYMBOL``, and never filtered here, so each refusal is risk's, with its
+    reason: a ticker changed since the mapping, or another venue, reads as another security (``CONTRACT_MISMATCH``), a
+    Canadian or other venue, a non-USD contract or another type gets its own veto (``NOT_US_VENUE``, ``NOT_USD``,
+    ``NOT_A_STOCK``). The industry is IBKR's ``category`` (PROPOSED, `Contract`'s note). It holds no store and no
+    clock: both stay in the wiring's two functions (N5)."""
 
     con_id_of: Callable[[str], int | None]
     details_of: Callable[[int], ContractDetails | None]
