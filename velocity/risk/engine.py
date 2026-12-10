@@ -136,10 +136,12 @@ copy), is a problem too, so every BUY waits; and each halt and release the file 
 ``halt_event`` (Juno's S12-P05 review P3-4). ``halt_state()`` is the same fresh read for S13's send-time check.
 ``cancels()`` names the working
 entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt, cancels (review P2-5), and
-``kill_sales()`` the sales REDUCE and FLATTEN ask for, as proposals that risk then reviews like any other. In PAPER
-and LIVE every halt, release and overdue pending result, every exit vetoed on a held position, and the operator's
-selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review, P2-4), goes to the
-operator's alert outbox (D19; Juno's S12-P02 review, N2).
+``kill_sales()`` the sales REDUCE and FLATTEN ask for, as proposals that risk then reviews like any other.
+``cancels()`` never names an order with no Velocity decision: it keeps it and alerts the operator (S13-P07 F3;
+ADR-018 rules 3 and 5). In PAPER and LIVE every halt, release and overdue pending result, every exit vetoed on a held
+position, the operator's selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review,
+P2-4), and every order a halt would cancel that carries no Velocity decision goes to the operator's alert outbox
+(D19; Juno's S12-P02 review, N2).
 
 **IBKR's settled cash** (S13-P07; ADR-007 rule 2's cross-check): in PAPER, LIVE_READ_ONLY and LIVE the exposure carries
 IBKR's own settled-cash figure (``Exposure.settled_cash``, from ``velocity.engine.live_exposure.LiveExposure``), and the
@@ -184,7 +186,7 @@ from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, ne
 from velocity.risk.ceiling import D18, SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.halt_history import EVENT_KIND, HaltHistory, event_key, event_record
 from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
-                                  is_sale_of, money_for, sale_id)
+                                  has_decision, is_sale_of, money_for, sale_id)
 from velocity.risk.limits import LIVE_MODES, Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, confirm_record, review_record
 from velocity.risk.sellers import exit_vetoes, read_stop_inputs, stop_quantity
@@ -980,7 +982,13 @@ class Risk:
         next open anyway). Never a protective stop. None when the exposure cannot be read: then no new entry is
         approved anyway. Each names its order and every halt that cancels it, with its trigger and policy
         (``HaltCancel``), so the engine loop's journal says why each was cancelled (S13-P03; Juno's S12-P05 review
-        P3-3)."""
+        P3-3).
+
+        Never an order with no Velocity decision (``halts.has_decision``; S13-P07 F3, ADR-018 rules 3 and 5): the
+        operator's own, or one of Velocity's the ledger cannot match (Velocity's client id, no ``orderRef``, keys no
+        intent records), which the writer would not refuse. It is kept and the operator is told, urgent, once per
+        order and halt (``_alert_kept``). Its role stays as the reader gives it (N3): a kept BUY still counts in the
+        caps and the settled cash, and a kept sell still holds back an exit and FLATTEN's sale in its security."""
         session = self._market.last_closed_session()
         if session is None:
             return ()
@@ -998,8 +1006,12 @@ class Risk:
                     halts = exits
                 else:
                     continue
-                if halts:
+                if not halts:
+                    continue
+                if has_decision(o.decision_id):
                     out.append(HaltCancel(o.order_id, o.decision_id, security, o.leg, session, halts))
+                else:
+                    self._alert_kept(o, halts)
         return tuple(out)
 
     def kill_sales(self, session: dt.date) -> list[Proposal]:
@@ -1147,6 +1159,38 @@ class Risk:
                         "already emptied it, nothing is wrong. Otherwise the id is wrong: Velocity keys a stock by "
                         "VENUE:TICKER, its primary US listing; send the kill command again on the right id.", True,
                         self._market.now())
+        except Exception:
+            return
+
+    def _alert_kept(self, order: WorkingOrder, halts: tuple[Halt, ...]) -> None:
+        """S13-P07 F3 (ADR-018 rules 3 and 5; ``docs/designs/S13-P07_F2_F3_DESIGN_2026-12-09.md`` §3.2 item 3): a
+        working order the halts would cancel that carries no Velocity decision is kept, and the operator is told,
+        urgent, once per order and halt. The id names the order's key (``perm/<n>`` or ``<client>/<order>``, never an
+        account id), its security and side (two orders without a ``permId`` can share a key: Juno's round 1, P3-8) and
+        the halt, so the outbox dedupes it across the events that call ``cancels`` again. A kept BUY's shares, if it
+        fills, get no stop from Velocity (rule 5: never adopted; P2-3); a kept sell holds FLATTEN's sale of its security
+        back (``kill_sales``, one seller). Telemetry only: it never raises, and no verdict, cancel or sale changes
+        (ARCHITECTURE §1)."""
+        try:
+            if self._alerts is None:
+                return
+            price = f" at limit {order.limit}" if order.limit is not None else \
+                f" at stop {order.stop}" if order.stop is not None else ""
+            what = (f"{order.side.value} {order.kind.value} {order.quantity} {order.security_id}{price} (order "
+                    f"{order.order_id})")
+            now = self._market.now()
+            for halt in halts:
+                text = (f"{halt.trigger.value} halt ({halt.policy.value}, {halt.halt_id}) would cancel {what}, but it "
+                        "carries no Velocity decision, so it is kept. Velocity never cancels an order it did not place "
+                        "or cannot match (ADR-018 rules 3 and 5): cancel it in TWS if the halt should cover it.")
+                if order.side is Side.BUY:
+                    text += (" It is a BUY: if it fills, Velocity will not protect or sell those shares: cancel it in "
+                             "TWS, or place its stop there.")
+                elif halt.policy is Policy.FLATTEN:
+                    text += (f" FLATTEN sells nothing in {order.security_id} while it works (one seller, ADR-018 "
+                             "rule 3).")
+                self._alert(f"kept-order:{order.order_id}:{order.security_id}:{order.side.value}:{halt.halt_id}",
+                            mask_accounts(text), True, now)
         except Exception:
             return
 

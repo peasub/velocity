@@ -508,6 +508,13 @@ def _halt_ref(h: Halt) -> dict[str, object]:
 CANCELLED_LEGS = ("entry", "exit")  # the roles a halt cancels: never a protective stop (RK-4, ADR-018 rule 4)
 
 
+def has_decision(decision_id: object) -> bool:
+    """Whether a working order carries a Velocity decision: its decision id is text and not blank (S13-P07 F3). An
+    order without one (the operator's own, or one of Velocity's the ledger cannot match) is never cancelled
+    (ADR-018 rules 3 and 5): ``Risk.cancels`` keeps it and alerts the operator."""
+    return _text(decision_id)
+
+
 @dataclass(frozen=True)
 class HaltCancel:
     """One working order the halts cancel (``Risk.cancels``), with why (S13-P03; Juno's S12-P05 review P3-3: "why
@@ -515,19 +522,20 @@ class HaltCancel:
     security and role (an entry, or under FLATTEN an exit that is not market-on-open; never a protective stop), the
     decision session whose halt state cancels it, and every halt there that does, with its trigger and policy.
 
-    The order's id, decision and security are the executor's facts (``WorkingOrder``), kept as given, so an order
-    described oddly is still cancelled and never stops the kill switch; a decision id that is not text, or is blank,
-    is recorded as None (none named). What risk adds itself, the role, the session and the halts, is checked."""
+    The order's id, decision and security are the executor's facts (``WorkingOrder``), kept as given; a decision id
+    that is not text, or is blank, is recorded as None (none named), so the record shape stays valid. ``Risk.cancels``
+    never names such an order (S13-P07 F3, ``has_decision``: kept and alerted, ADR-018 rules 3 and 5). What risk adds
+    itself, the role, the session and the halts, is checked."""
 
     order_id: str
-    decision_id: str | None  # None when the executor names no decision for the order
+    decision_id: str | None  # None when the executor names no decision (Risk.cancels never names such an order)
     security_id: str
     leg: str
     session: dt.date
     halts: tuple[Halt, ...]
 
     def __post_init__(self) -> None:
-        if not _text(self.decision_id):
+        if not has_decision(self.decision_id):
             object.__setattr__(self, "decision_id", None)
         if self.leg not in CANCELLED_LEGS:
             raise ValueError(f"a halt cancels an entry or an exit, never a {self.leg!r} (RK-4: never a stop)")

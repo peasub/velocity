@@ -3,10 +3,11 @@
 send one never stops risk or the engine loop.
 
 - **Who writes:** ``velocity.risk`` for every halt and release (urgent for an unexplained quantity, the operator's
-  kill command and a result pending past its deadline) and for an exit it vetoed on a held position (contract or
-  exposure unknown or unreadable; Juno's S12-P02 review, N2); the engine loop, in PAPER and LIVE, for a HOLD whose
-  reasons say the operator must look (``orchestrator.types.ALERT_CODES``: earnings data unreadable, no exit plan;
-  Juno's S11-P04 review, P2-3).
+  kill command and a result pending past its deadline), for an exit it vetoed on a held position (contract or
+  exposure unknown or unreadable; Juno's S12-P02 review, N2) and, urgent, for an order a halt would cancel that
+  carries no Velocity decision, which it keeps (S13-P07 F3; ADR-018 rules 3 and 5); the engine loop, in PAPER and
+  LIVE, for a HOLD whose reasons say the operator must look (``orchestrator.types.ALERT_CODES``: earnings data
+  unreadable, no exit plan; Juno's S11-P04 review, P2-3).
 - **The outbox** (``Alerts``) takes each alert once by its id, so a halt read at every review is told once. In
   PAPER, LIVE_READ_ONLY and LIVE it is one append-only JSON Lines file of two kinds of line, an alert and a delivery
   mark, written with the research files' lock and fsync (``velocity.research.jsonl``), as the report request list
