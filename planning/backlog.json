@@ -11733,7 +11733,7 @@
         {
           "id": "S14-P02",
           "title": "Exit plans across a restart: each held position's plan rebuilt from its BUY's decision record",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "goal": "A restart in the middle of a hold keeps every position's exit plan, so it still sells at its time limit and before an earnings release instead of holding with NO_EXIT_PLAN.",
@@ -11767,8 +11767,8 @@
               "done": true
             },
             {
-              "t": "Juno's review (docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md) follow-ups, routed by Atlas: P3-1 the ledger checks the whole decision through Proposal.from_record (9 records the ledger takes but the outcome reader refuses); P3-2 a test that a BUY approved in this run is never rebuilt; P3-3 reword `earlier` and add a two-restart test; P3-4 stale docs (DATA_CONTRACTS.md:163, §3 leg check, exits.py:96); P3-5 service.py:149 PAPER start step, to S14-P07; P3-6 outcomes.py ExitPlan.from_record",
-              "done": false
+              "t": "Juno's review (docs/reviews/S14-P02_JUNO_REVIEW_2026-12-09.md) follow-ups, routed by Atlas: P3-1 the ledger checks the whole decision through Proposal.from_record (9 records the ledger takes but the outcome reader refuses); P3-2 a test that a BUY approved in this run is never rebuilt; P3-3 reword `earlier` and add a two-restart test; P3-4 stale docs (DATA_CONTRACTS.md:163, §3 leg check, exits.py:96); P3-5 service.py:149 PAPER start step, to S14-P07; P3-6 outcomes.py ExitPlan.from_record [DONE 2026-12-10: Kai (Opus xhigh) fixed P3-1, P3-2, P3-3, P3-4, P3-6 and kept the P2-1 alert under the outbox's 600 characters (commit d44b7c4); Juno's diff check PASS WITH FIXES (docs/reviews/S14-P02_JUNO_DIFFCHECK_2026-12-10.md), its DC-1 wording fixed; P3-5 and DC-2 now on S14-P07]",
+              "done": true
             }
           ],
           "acceptance": [
@@ -12022,6 +12022,14 @@
             },
             {
               "t": "Routed from Juno S14-P01 (P2-1, P3-6; Atlas via Nova, 2026-12-10): a failed allow-list alert is retried through the alert outbox (test: Telegram down at start 1, up at start 2; the second start sends it), and config_changed is appended before config_loaded so a crash gives a duplicate, never a loss (docs/reviews/S14-P01_JUNO_REVIEW_2026-12-09.md)",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S14-P02 review (P3-5, DC-2): `run()` rebuilds exit plans lazily, at the first close with a holding. Make the start step a readability check (each held position's opener through `EarlierDecisions.plan`, with the alert at start), or retire the stub at `velocity/runtime/service.py:149` with a pointer to `run()`",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S14-P02 diff check (Kai's question): the ledger refuses a decision whose `schema` is not a known decision schema and a BUY without a `plan` key (null allowed); fixtures carry `schema` (224 tests in 8 files fail today without it). The ledger needs its own copy of the schema name (journal imports the ledger). Also `velocity/ledger/log.py:785`: an `action` that is a list or mapping raises TypeError instead of LedgerRefused (nothing is written)",
               "done": false
             }
           ],
@@ -15505,6 +15513,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S14-P01: Kai fixed the small findings on the startup settings records and Juno's check passed after one wording fix, which is now done. Still open: a start-up safety check on settings (Rowan to decide) and a retry for a failed allow-list alert (planned under S14-P07). Nothing needs you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S14-P02 is done: after a restart, each held position's exit plan is rebuilt from the record of the buy that opened it. Kai fixed Juno's follow-ups; she re-checked, one wording fix applied. Two small checks (start-up plan check, ledger schema check) moved to S14-P07. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21539,6 +21554,24 @@
         "by": "kai",
         "item": "S14-P01",
         "did": "Fixed Juno's K1 review F1 (ceiling only on the 5 live_* knobs, exact D18 ref; §3 wording), F2 (constants patched only around load()), F3 (no _ module part), F4 (text constant refused); 9 of 9 mutants killed; tests 5224 + resources 297 pass"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S14-P02",
+        "did": "Fixed Juno's P3-1 (one Proposal.from_record for ledger and outcome reader), P3-2, P3-3, P3-4, P3-6; P2-1 alert kept under 600 chars; suites 4850/402/292 pass; 10 of 10 mutants killed"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S14-P02",
+        "did": "Diff check of d44b7c4: PASS WITH FIXES (doc-only DC-1, DC-2); 7 of 7 own mutants killed; 6,000-record fuzz clean"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S14-P02",
+        "did": "Applied DC-1 wording, routed DC-2 and the schema/plan-key question to S14-P07, merged wip/S14-P02 to main, released the claim"
       }
     ],
     "last_weekly": "2026-W50"

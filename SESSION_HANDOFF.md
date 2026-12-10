@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-12-10 (cloud, Nova/Kai/Juno), S14-P02:** Kai (Opus xhigh) fixed Juno's P3-1 (one `Proposal.from_record` for ledger and outcome reader), P3-2, P3-3, P3-4, P3-6 and kept the P2-1 alert under 600 characters. Juno diff check PASS WITH FIXES (`docs/reviews/S14-P02_JUNO_DIFFCHECK_2026-12-10.md`); DC-1 wording applied. tests/velocity 4850, tests 402, resources 292 pass. Merged to main (wip/S14-P02 kept for a local check of delete). Moved to S14-P07: P3-5 (start-time plan check), the ledger's `schema` and BUY-`plan` key check, `log.py:785` TypeError. Claim released.
+
 
 - **2026-12-10 (cloud, Nova/Kai), S14-P01:** Kai (Opus xhigh) fixed Juno's K1 review F1-F4 (a `ceiling` only on the five `live_*` knobs, exact text; `__main__` never imported; text constants are not numbers; 3 tests no longer weakened; 9 of 9 mutants killed). tests+resources 5521 pass. Merged to main; wip/S14-P01 kept for a local check of delete. Claim released. Open: tasks 8-10, F2 to Rowan (scope P2-2 to every code knob).
 
