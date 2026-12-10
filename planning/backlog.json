@@ -15671,7 +15671,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-09",
+    "last_daily": "2026-12-10",
     "log": [
       {
         "date": "2026-10-12",
@@ -21160,6 +21160,36 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Cloud cycle: claimed for Juno, ran her design review (Opus xhigh), recorded notes, released claim."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up. Yesterday: S13-P07 design and review, S14-P02 and S13-P10 built and reviewed. Today: daily loop, then the next ready package. Blockers: S06-P12 (needs Drive checksums from a local tool and post-10-09 prices), S06-P10 waits on the operator until 2027-01-04."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 owner Kai, next step a local session with Drive checksums; S06-P10 owner Operator, kept on Your decisions; stale local claims S06-P13 (Kai) and S18-P11 (Ari) owner Nova, left for local cycles; WIP over limit for Kai/Quinn is claims on waiting items, no action."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle. Assigned today: Quinn S14-P02 follow-ups when Kai is free (S13-P07 sign-off of the spread cost with Remy); Remy the F2 spread-cost sign-off for S13-P07; Vera S13-P12 (local); Atlas, Piper, Finch, Ellis training-only until new work is planned (no budget spent today)."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Skills update skipped today (budget; no role file changed). Atlas board check: board and backlog match, no new operator comments or Inbox ideas."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes (written by Nova): actions: Rowan fixes the ADR-020 text, Remy and Quinn sign the spread cost, then Juno round 2 (S13-P07); Kai builds S13-P07 after that; Quinn VH-05 from 2026-12-15."
       }
     ],
     "last_weekly": "2026-W50"
