@@ -10920,6 +10920,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "F2 design fixed after Juno's round 2. The '20-260 bps' was the full spread; the real extra cost is a median 33-76 bps. Remy's choice is written in: the stop's cost uses the spread's lower bound (mean - 2*se), the wide-spread veto the point estimate. Juno still classifies the constant 2. Also written: confirm re-reads closes (R2-1), test 3's exact rule, N-1's REDUCE alert as a follow-up, and P2-2's contract line in S13-P08. ADR-020 stays PROPOSED. Design §6."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "F2 diff check of Rowan's 7a69bbf: PASS WITH FIXES (3 x P3, none blocking). Kai may build F2 now. R2-1 to R2-4 and Remy's O-1 are applied; I recomputed R2-2's cost (median 33/76 bps, p95 65/139-142) and test 12 (0.0446, 0.0356, 178 bps, STP 96 vetoed). The constant 2 is method, not a knob (budget stays 24 of 25). Fixes: test 3 dated outside FINRA's fee holiday; test 8's shrink case uses test 12's bars; Nova updates 'for Juno to classify' and the backlog's F2 task. docs/reviews/S13-P07_JUNO_F2_DIFFCHECK_2026-12-10.md"
             }
           ]
         },
@@ -21346,6 +21353,12 @@
         "by": "rowan",
         "item": "S13-P07",
         "did": "Fixed F2 design and ADR-020 after Juno round 2 (R2-1 spec, R2-2 cost, R2-3, R2-4) and wrote Remy's O-1 lower bound into SPR-1; N-1 follow-up in design §3.6; P2-2 contract task on S13-P08"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "juno",
+        "item": "S13-P07",
+        "did": "F2 design diff check (7a69bbf): PASS WITH FIXES, Kai may build F2; R2-2 cost and test 12 recomputed independently; SPREAD_LOWER_BOUND_SE = 2 ruled method under 3 conditions; D-1..D-3 (P3)"
       }
     ],
     "last_weekly": "2026-W50"
