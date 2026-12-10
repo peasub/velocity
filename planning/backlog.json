@@ -15306,6 +15306,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Juno reviewed the new spread-check and no-cancel-of-hand-orders design: pass with fixes. One blocker, a few text fixes. Rowan fixes them, then Kai builds. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Rowan fixed the spread-check and no-cancel design after Juno's review. Still open: a trader/quant sign-off on the spread cost, then Juno's second look, then the build. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -21190,6 +21197,18 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes (written by Nova): actions: Rowan fixes the ADR-020 text, Remy and Quinn sign the spread cost, then Juno round 2 (S13-P07); Kai builds S13-P07 after that; Quinn VH-05 from 2026-12-15."
+      },
+      {
+        "date": "2026-12-10",
+        "by": "rowan",
+        "item": "S13-P07",
+        "did": "Fixed F2/F3 design and ADR-020 after Juno round 1 (P1-1, P2-1..3, P3-1..9); ADR-020 stays PROPOSED; O-1 spread-cost sign-off (Remy/Quinn) and Juno round 2 still open"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Cloud cycle: daily loop, claimed for Rowan, ran the design fixes (Opus xhigh), recorded notes, released claim. Next: Remy/Quinn sign O-1, Juno round 2, then Kai builds F3 then F2."
       }
     ],
     "last_weekly": "2026-W50"

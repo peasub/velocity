@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-10 (cloud, Nova/Rowan), S13-P07:** Rowan (Opus xhigh) fixed the F2/F3 design and ADR-020 after Juno round 1 (still PROPOSED). Open: O-1 spread-cost sign-off (Remy/Quinn), Juno round 2, then Kai builds F3 then F2. Claim released.
+
 - **2026-12-09 (cloud, Nova/Juno), S13-P07:** Juno (Opus xhigh) reviewed Rowan's F2/F3 design: PASS WITH FIXES (P1: confirm must read the spread fresh; 3 P2; 9 P3; F3 passes). ADR-020 stays PROPOSED. Next: Rowan fixes text, Remy/Quinn sign the spread cost, Juno round 2, Kai builds to tests S1-S14, F1-F10. Review: `docs/reviews/S13-P07_JUNO_DESIGN_REVIEW_2026-12-09.md`. Claim released.
 
 
