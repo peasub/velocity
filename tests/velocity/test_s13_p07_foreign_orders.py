@@ -7,6 +7,9 @@
 - **``Risk.cancels()`` never names an order with no Velocity decision**: the operator's own, or one of Velocity's own
   client id that the ledger cannot match (the writer would not refuse that one). It keeps it and tells the operator,
   urgent, once per order, security, side and halt. A kept BUY's alert says Velocity will not protect its shares.
+  Under FLATTEN every sell with no decision is alerted, whatever its type (Juno's F3 review, P2-1).
+- **A kept BUY that fills under FLATTEN is not sold** (Juno's F3 review, P2-2): a strict xfail until S13-P08 sizes
+  FLATTEN's exit at send.
 
 Every order risk sees here goes through the live path: the fake broker's book (``FakeAccount``), then
 ``LiveExposure``, then ``velocity.risk.sellers.working_orders``, then ``Risk``. No ``WorkingOrder`` or role is made by
@@ -33,7 +36,7 @@ from test_risk_engine import (AAA, BBB, BIG, CAL, CCC, CLOSES, HASH, LIVE_ACCOUN
                               PAPER_ACCOUNT, PAPER_LIMITS, SID, US, Account, Runs, buy, candidate, checked, clock_at,
                               codes, risk, sell)
 from test_s13_p07_connection_lost import Desk
-from test_s13_p07_live_exposure import AAA_CON, BBB_CON, MONDAY, Records, book, intent, live, order
+from test_s13_p07_live_exposure import AAA_CON, BBB_CON, MONDAY, NOW, Records, book, intent, live, order
 from velocity.broker.fake import FakeAccount, FakeOrder, FakeReader, FakeWriter
 from velocity.broker.types import Acknowledged, OrderType, Side
 from velocity.data.bars import make_bar
@@ -84,13 +87,13 @@ EXIT_SID = intent("VEL-3", purpose="EXIT", type_="LMT", qty=10, sid=SID, con_id=
 INTENTS = (STOP_AAA, ENTRY_BBB, EXIT_SID)
 
 
-def bars() -> BarStore:
-    """Flat daily bars (open = high = low = close, at test_risk_engine's closes) for the 21 sessions of ``WINDOW``,
-    each known at its own close."""
+def bars(sessions: list[dt.date] = WINDOW) -> BarStore:
+    """Flat daily bars (open = high = low = close, at test_risk_engine's closes) for ``sessions`` (the 21 of
+    ``WINDOW``), each known at its own close."""
     s = BarStore()
     for sid, close in CLOSES.items():
         s.add(make_bar(sid, sid.split(":")[1], d, close, close, close, close, 10**6, "test", CAL.close_utc(d))
-              for d in WINDOW)
+              for d in sessions)
     return s
 
 
@@ -124,17 +127,33 @@ def source(account: FakeAccount, *intents: dict[str, Any], **kw: Any) -> LiveExp
     return dataclasses.replace(live(account, Records(order_intent=list(intents))), securities=SECURITIES, **kw)
 
 
-def connected(tmp_path: Path, exposure: Any, *, mode: str = "PAPER", clock: Any = None, **kw: Any) -> Risk:
-    """Risk in ``mode`` over ``exposure``, at MONDAY's close (or ``clock``), on ``bars()`` with fresh SI2601 runs:
-    PAPER inside requirements §7 on the fake paper account, LIVE at D18 on the allow-listed fake live account, DEV and
-    BACKTEST with no account and no alert outbox."""
+def connected(tmp_path: Path, exposure: Any, *, mode: str = "PAPER", clock: Any = None, store: BarStore | None = None,
+              **kw: Any) -> Risk:
+    """Risk in ``mode`` over ``exposure``, at MONDAY's close (or ``clock``), on ``bars()`` (or ``store``) with fresh
+    SI2601 runs: PAPER inside requirements §7 on the fake paper account, LIVE at D18 on the allow-listed fake live
+    account, DEV and BACKTEST with no account and no alert outbox."""
     clock = clock or clock_at(MONDAY)
     if mode == "LIVE":
         kw.update(limits=LIVE_LIMITS, account=Account(LIVE_ACCOUNT), allow_list=(LIVE_ACCOUNT,))
     elif mode == "PAPER":
         kw.update(limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT))
     research = ResearchView(Runs(*(candidate(s, known=RESEARCH_AT) for s in CLOSES)), clock)
-    return risk(tmp_path, mode=mode, exposure=exposure, clock=clock, bars=bars(), research=research, **kw)
+    return risk(tmp_path, mode=mode, exposure=exposure, clock=clock, bars=store or bars(), research=research, **kw)
+
+
+class Typed:
+    """The fake reader, with IBKR's own type text for the orders named by ``permId`` (the fake's book holds only
+    Velocity's four types), as Juno's F3 probe P9 wraps ``FakeReader.open_orders``. Every other read is the fake's."""
+
+    def __init__(self, inner: FakeReader, types: dict[int, str]) -> None:
+        self.inner, self.types = inner, types
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    def open_orders(self) -> list[Any]:
+        return [dataclasses.replace(o, order_type=self.types.get(o.broker_ref.perm_id, o.order_type))
+                for o in self.inner.open_orders()]
 
 
 def entry(sid: str, qty: int, limit: str, stop: str) -> Proposal:
@@ -378,6 +397,107 @@ def test_f7_flatten_sells_nothing_beside_the_operators_sell_until_it_ends(tmp_pa
     assert {x.code for x in sale.reasons} == {"KILL_FLATTEN"}
 
 
+def test_f7_flatten_alerts_a_hand_sell_of_a_type_velocity_does_not_model(tmp_path: Path) -> None:
+    """Juno's F3 review, P2-1 (her probe P9), on the live path: Velocity holds 10 AAA under its stop, and the operator
+    has a SELL STP LMT GTC of 10 AAA in TWS (IBKR's text ``STP LMT``). The reader values that type as market-on-open
+    (fail closed), so the halt would not cancel it even with a decision, yet it may rest for weeks while FLATTEN sells
+    nothing beside it. FLATTEN on AAA cancels nothing, tells the operator once, urgent, why nothing is sold (the type
+    named as one Velocity does not model, never "MOO", with its limit and stop), and proposes no sale."""
+    account = book(AAA=10)
+    account.orders[1001] = order("VEL-2", 1001)
+    account.orders[9003] = dataclasses.replace(hand(AAA_CON, Side.SELL, OrderType.STOP, 10, "19", perm=9003),
+                                               limit=D("18.50"))
+    plain = source(account, STOP_AAA)
+    exposure = dataclasses.replace(plain, reader=Typed(plain.reader, {9003: "STP LMT"}))  # type: ignore[arg-type]
+    assert [o.order_type for o in exposure.reader.open_orders() if o.broker_ref.perm_id == 9003] == ["STP LMT"]
+    seen = {o.order_id: (o.leg, o.kind, o.decision_id, o.limit, o.stop) for o in exposure.exposure().working[AAA]}
+    assert seen == {"VEL-2": ("protective", Kind.STOP, "d-aaa", None, D("19")),
+                    "perm/9003": ("exit", Kind.MARKET_ON_OPEN, "", D("18.50"), D("19"))}
+    r = connected(tmp_path, exposure)
+    flatten = r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=before_close(), security_id=AAA)
+    assert r.cancels() == ()
+    (alert,) = kept(r)
+    assert alert.alert_id == f"kept-order:perm/9003:{AAA}:SELL:{flatten.halt_id}" and alert.urgent
+    for words in (f"finds SELL 10 {AAA}, an order type Velocity does not model, at limit 18.50 and stop 19 (order "
+                  "perm/9003) working, with no Velocity decision, so it is kept", "OPERATOR_KILL", "FLATTEN",
+                  flatten.halt_id, RULES, kept_sell(AAA)):
+        assert words in alert.text, words
+    assert "MOO" not in alert.text and "would cancel" not in alert.text and KEPT_BUY not in alert.text
+    assert r.kill_sales(MONDAY) == []
+    assert r.cancels() == () and len(kept(r)) == 1  # the next event's call adds none
+    assert account.orders[9003].status == "Submitted" and not [e for e in account.events if e[0] == "cancel"]
+
+
+def test_f7_a_market_on_open_sell_is_cancelled_by_no_halt_and_only_the_operators_is_alerted(tmp_path: Path) -> None:
+    """Juno's F3 review, P2-1, the other side: under the operator's whole-account FLATTEN, Velocity's own MOO exit of
+    SID (it carries its decision) is neither named nor alerted, as before F3: it sells at the next open. The operator's
+    MKT sell of AAA is kept and alerted as found working (a MOO, with no price), never as one the halt would cancel."""
+    account = book(AAA=10)
+    account.positions[SID_CON] = ("LHX", 10, D("100"))
+    account.orders[1001] = order("VEL-2", 1001)
+    account.orders[1004] = order("VEL-4", 1004, con_id=SID_CON, type_=OrderType.MARKET_ON_OPEN, qty=10, order_id=103)
+    account.orders[9004] = hand(AAA_CON, Side.SELL, OrderType.MARKET_ON_OPEN, 5, "0", perm=9004)
+    moo = intent("VEL-4", purpose="EXIT", type_="MOO", qty=10, sid=SID, con_id=SID_CON, order_id=103,
+                 decision_id="d-moo")
+    exposure = source(account, STOP_AAA, moo)
+    working = exposure.exposure().working
+    assert [(o.order_id, o.leg, o.kind, o.decision_id) for o in working[SID]] == [
+        ("VEL-4", "exit", Kind.MARKET_ON_OPEN, "d-moo")]
+    r = connected(tmp_path, exposure)
+    flatten = r.halts.kill(Policy.FLATTEN, words="the operator: flatten everything", at=before_close())
+    assert r.cancels() == ()
+    (alert,) = kept(r)
+    assert alert.alert_id == f"kept-order:perm/9004:{AAA}:SELL:{flatten.halt_id}" and alert.urgent
+    for words in (f"finds SELL MOO 5 {AAA} (order perm/9004) working, with no Velocity decision, so it is kept", RULES,
+                  kept_sell(AAA)):
+        assert words in alert.text, words
+    assert "does not model" not in alert.text and "would cancel" not in alert.text
+
+
+class SoldUnbought(Exception):
+    """P2-2's failure itself, so the strict xfail below matches it alone: a broken setup assertion fails the test."""
+
+
+@pytest.mark.xfail(strict=True, raises=SoldUnbought, reason=(
+    "S13-P08 (Juno's F3 review, P2-2): every Velocity sell, FLATTEN's exit included, is sized at send to Invariant S "
+    "(a), never to an orphan's or an unexplained quantity; until then risk proposes and approves the sale"))
+def test_a_kept_buy_that_fills_under_a_whole_account_flatten_is_not_sold(tmp_path: Path) -> None:
+    """Juno's F3 review, P2-2 (her probe P8): under the operator's whole-account FLATTEN the operator's BUY LMT of 20
+    CCC is kept (F3), and its alert says Velocity will not protect or sell those shares. It fills; at the next close
+    IBKR shows 20 CCC that Velocity never bought (an ``ORPHAN_POSITION``, "never traded or protected by Velocity",
+    ARCHITECTURE §5.3). No share of CCC may leave risk for the executor: ``kill_sales`` proposes no sale of it, or
+    review or the send-time ``confirm`` vetoes it or sizes it to 0.
+
+    Strict, and only on ``SoldUnbought``: today it raises that at the end (``kill_sales`` proposes SELL MOO 20 CCC,
+    review approves it ``WITHIN_LIMITS`` and ``confirm(EXIT)`` lets all 20 go), and any other failure fails the test.
+    It passes once S13-P08 sizes FLATTEN's exit at send (ADR-018 rule 1, ARCHITECTURE §3.1; Rowan writes that
+    contract line); then the marker comes off and the last check becomes a plain assertion. Velocity's own shares are
+    still sold by FLATTEN (F7's first test)."""
+    account = book(AAA=10)
+    account.orders[1001] = order("VEL-2", 1001)
+    account.orders[9001] = hand(CCC_CON, Side.BUY, OrderType.LIMIT, 20, "10", perm=9001)
+    day = [MONDAY]
+    clock = clock_at(MONDAY)
+    store = bars(CAL.sessions(WINDOW[0], TUESDAY))  # the sale is reviewed at TUESDAY's close, on its own bars
+    r = connected(tmp_path, source(account, STOP_AAA, session=lambda: day[0]), clock=clock, store=store)
+    flatten = r.halts.kill(Policy.FLATTEN, words="the operator: flatten everything", at=before_close())
+    assert r.cancels() == ()
+    (alert,) = kept(r)
+    assert alert.alert_id == f"kept-order:perm/9001:{CCC}:BUY:{flatten.halt_id}" and KEPT_BUY in alert.text
+    account.fill(9001, 20, D("10"), NOW)  # the operator's BUY fills: IBKR shows 20 CCC
+    assert account.positions[CCC_CON][1] == 20 and account.orders[9001].status == "Filled"
+    clock.advance(Event(CAL.close_utc(TUESDAY), Phase.CLOSE, TUESDAY))
+    day[0] = TUESDAY
+    sent = 0
+    for sale in [p for p in r.kill_sales(TUESDAY) if p.security_id == CCC]:
+        verdict = r.review(sale)
+        confirmed = r.confirm(verdict, send="EXIT") if type(verdict) is Approval else verdict
+        if type(confirmed) is Approval:
+            sent += sum(g.quantity for g in confirmed.legs if g.side is Sell.SELL)
+    if sent:
+        raise SoldUnbought(f"risk lets {sent} CCC go that Velocity never bought")
+
+
 # --------------------------------------------------------------------------------------------------- F8: simulator
 
 
@@ -401,10 +521,13 @@ def _decided(orders: list[Any]) -> bool:
 def test_f8_every_order_the_simulator_gives_carries_its_decision(tmp_path: Path) -> None:
     """DE-4: the skip never fires in a replay. A backtest run with a bracket that fills (an entry and its stop), a GTC
     entry that a reconciliation mismatch cancels through ``Risk.cancels`` and a full exit in the stop's OCA group:
-    every working order ``SimExposure`` gave risk carries its decision, and the halt's cancel was made."""
+    every working order ``SimExposure`` gave risk carries its decision, and the halt's cancel was made. The bars start
+    in August, so each BUY is reviewed on at least 21 whole XNYS sessions (design §3.5; Juno's F3 review, P3-1)."""
     days = CAL.sessions(dt.date(2026, 9, 1), dt.date(2026, 9, 9))
-    store = bars_of({d: "100" for d in days})
-    store.add(make_bar(BBB, "BBB", d, "50", "50", "50", "50", 10**6, "test", LOADED) for d in days)
+    history = CAL.sessions(dt.date(2026, 8, 1), days[-1])
+    assert len(CAL.sessions(history[0], days[0])) >= 21  # LHX's BUY on 1 September; BBB's on the 2nd has one more
+    store = bars_of({d: "100" for d in history})
+    store.add(make_bar(BBB, "BBB", d, "50", "50", "50", "50", 10**6, "test", LOADED) for d in history)
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
     executor = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")

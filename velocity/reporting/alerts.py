@@ -5,7 +5,8 @@ send one never stops risk or the engine loop.
 - **Who writes:** ``velocity.risk`` for every halt and release (urgent for an unexplained quantity, the operator's
   kill command and a result pending past its deadline), for an exit it vetoed on a held position (contract or
   exposure unknown or unreadable; Juno's S12-P02 review, N2) and, urgent, for an order a halt would cancel that
-  carries no Velocity decision, which it keeps (S13-P07 F3; ADR-018 rules 3 and 5); the engine loop, in PAPER and
+  carries no Velocity decision, which it keeps (S13-P07 F3; ADR-018 rules 3 and 5), and under FLATTEN for every sell
+  with no decision, whatever its type (Juno's F3 review, P2-1); the engine loop, in PAPER and
   LIVE, for a HOLD whose reasons say the operator must look (``orchestrator.types.ALERT_CODES``: earnings data
   unreadable, no exit plan; Juno's S11-P04 review, P2-3).
 - **The outbox** (``Alerts``) takes each alert once by its id, so a halt read at every review is told once. In

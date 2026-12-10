@@ -10878,6 +10878,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "F3 built on branch wip/S13-P07-f3, waiting for Juno's code review: risk never cancels an order Velocity did not place or cannot match. It keeps the order and alerts once per order and halt (a kept BUY's alert: Velocity will not protect its shares). Hand-placed BUYs still count in the caps and cash; hand-placed sells are still exits. 15 tests (F1-F10) in tests/velocity/test_s13_p07_foreign_orders.py. F2 not built (waits on its design fix)."
+            },
+            {
+              "date": "2026-12-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's F3 review fixed on wip/S13-P07-f3, for her round 2. P2-1: under FLATTEN every sell with no Velocity decision is now alerted whatever its type (a hand STP LMT included), and still never cancelled; the alert names a type Velocity does not model as such. P2-2: strict xfail test added for S13-P08 (a kept BUY that fills under FLATTEN is not sold). P3-1: F8's bars start in August. Tests: 4917 passed, 1 xfailed; resources 292."
             }
           ]
         },
@@ -21244,6 +21251,12 @@
         "by": "kai",
         "item": "S13-P07",
         "did": "Built F3 (task 11): Risk.cancels() skips orders with no Velocity decision and alerts once per order, security, side and halt (ADR-018 rules 3 and 5); 15 live-path tests to Juno's F1-F10; docs updated. On wip/S13-P07-f3 for Juno's code review; F2 not built"
+      },
+      {
+        "date": "2026-12-10",
+        "by": "kai",
+        "item": "S13-P07",
+        "did": "Fixed Juno's F3 review: P2-1 (FLATTEN alerts every seller with no decision, any type; STP LMT live-path test; 8 mutants killed), P2-2 strict xfail for S13-P08, P3-1 F8 bars from August; on wip/S13-P07-f3 for round 2"
       }
     ],
     "last_weekly": "2026-W50"

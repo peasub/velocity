@@ -601,9 +601,12 @@ def test_an_order_velocity_did_not_place_blocks_new_orders_in_its_name_and_no_ha
     assert type(r.review(buy(BBB, qty=5, limit="50", stop="48"))) is Approval
     r.halts.trip(Trigger.RECONCILIATION_MISMATCH, text="FOREIGN_ORDER TWS-NASDAQ:AAA", at=close(DAY) - HOUR)
     assert "HALT_RECONCILIATION_MISMATCH" in codes(r.review(buy(SID, qty=5, limit="100", stop="95")))
-    r.halts.kill(Policy.FLATTEN, words="the operator: flatten everything", at=close(DAY) - HOUR)
+    flatten = r.halts.kill(Policy.FLATTEN, words="the operator: flatten everything", at=close(DAY) - HOUR)
     named = {c.order_id for c in r.cancels()}
     assert named == {f"S-{CCC}"} and f"TWS-{AAA}" not in named and f"P-{AAA}" not in named
+    # the manual sell holds FLATTEN's sale of AAA back, so it is told whatever its role (Juno's F3 review, P2-1)
+    assert [a.alert_id for a in r.alerts.all() if a.alert_id.startswith("kept-order:")] == [  # type: ignore[union-attr]
+        f"kept-order:TWS-{AAA}:{AAA}:SELL:{flatten.halt_id}"]
 
 
 # --- extreme spread
