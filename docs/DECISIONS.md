@@ -750,6 +750,10 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - **The status** said "Juno's round 1 (…): PASS WITH FIXES, not yet marked reviewed; round 2 pending on the change line below."
   - **For Juno:** check this change and classify `SPREAD_LOWER_BOUND_SE = 2` (method or knob).
   - **Rollback:** text only until Kai builds. Reverting O-1 returns items 1-3 to the point estimate (option (a)), whose cost the consequences state.
+- **Change, 2026-12-10 (S13-P07 task 10, F2 built, by Kai; PROPOSED until Juno's code review, on branch `wip/S13-P07`):** no decision item changed; code facts added. Nothing here is the operator's answer.
+  - **Built:** `velocity/risk/spread.py` (SPR-0 to SPR-3, pure: no clock, file or store; `SPREAD_SESSIONS = 21` and `SPREAD_LOWER_BOUND_SE = 2` pinned by a test and in no config file, O-6 conditions i and iii); `Risk._spread` and the wiring in `Risk._size` (the adjusted schedule reaches only the stop's sale); `MarketView.is_trading_day`; R2-1 as `Risk.confirm`'s `_own_reads` (each call reads the closes and industries afresh). Tests: `tests/velocity/test_s13_p07_spread.py` (S1-S13, O-1's test 12, R2-1's test 13) and S14 in `tests/velocity/test_risk_s12p07.py`.
+  - **Two build details for the code review.** (1) Each mean's sum is taken exactly, then divided once at precision 28, so equal products give `se = 0` exactly, as design test 1 states (a plain precision-28 sum left a residue of about 2E-32). (2) R2-3's first condition, "the close is under $5", is exactly "half the tick floor is above the 10 bps knob" from $1 up; under $1, where the tick is $0.0001, it is a close under $0.05 (0.50 with a stop of 0.55 does not move). Design test 3 pins the rule as built on a grid, beside R2-3's four totals.
+  - **Rollback:** as above: remove the call in `_size`, `Risk._spread` and the module; `_own_reads` reverts only with Juno's review (R2-1).
 
 ## Deferred decisions
 
