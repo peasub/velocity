@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-11 (cloud, Nova/Rowan), S14-P03:** Rowan (Opus xhigh) wrote the reconciliation design (`docs/designs/S14-P03_RECONCILIATION_DESIGN_2026-12-10.md`, PROPOSED): reader-only reconciler, `velocity.reconciliation.v1` ledger record, build list K1-K9, 11 open questions. Next: Juno reviews it, then Kai builds. No code. Claim released.
+
 - **2026-12-10 (cloud, Nova/Kai/Juno), S13-P10:** Kai (Opus xhigh) closed the round-2 gaps (pre-open-only `anchor_read`, Flex commission after a restart, non-USD fee not netted, DATA_CONTRACTS wording, P3-8 into S17-P07). Juno diff check PASS WITH FIXES (`docs/reviews/S13-P10_JUNO_DIFFCHECK_2026-12-10.md`): open DC-1 (Flex-only correction after restart writes no fill), DC-2 (test for `live_exposure.py:288`), P3-6 (homes for tasks 9, 11, 12). tests/velocity 4856, tests 402 pass. Merged to main (fast-forward from wip/S13-P10-r2); the old remote wip/S13-P10 and wip/S13-P10-r2 need a local delete. Claim released.
 
 - **2026-12-10 (cloud, Nova/Sage), S13-P06:** Sage's IBKR facts note (`docs/research/S13-P06_IBKR_FACTS_2026-12-10.md`): cloud cannot fetch IBKR pages, so nothing PROVEN; Mac read-only check still needed. SEC half-penny tick deferred (not in force). Claim released.

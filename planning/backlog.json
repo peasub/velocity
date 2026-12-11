@@ -15580,6 +15580,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S13-P10: Kai closed the gaps left in the fill and commission counting (money after a restart, commission records, fee currency) and Juno checked it: pass with small fixes still to do before wiring. Merged to main. Nothing needs you."
+    },
+    {
+      "date": "2026-12-11",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S14-P03 (reconciliation): Rowan wrote the design (docs/designs/S14-P03_RECONCILIATION_DESIGN_2026-12-10.md): how IBKR and the ledger are matched, CLEAN or MISMATCH, a build list for Kai, 11 open questions. PROPOSED until Juno checks it. No code yet. Nothing needs you."
     }
   ],
   "breakthroughs": [
