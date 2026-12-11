@@ -11880,6 +11880,15 @@
           "depends": [
             "S13-P02",
             "S13-P04"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-11",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's design review (docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_2026-12-11.md): PASS WITH FIXES, 2 P1, 6 P2, 11 P3. P1-1: a CLEAN run can leave a Velocity sell resting on a flat account (the stop check only runs when held > 0). P1-2: design 6.7 / O-11 release anomaly halts on a CLEAN run alone, but ADR-018 rule 5 needs the operator's record too. P2s: two order matchers, Flex outage makes every run MISMATCH, wrong-account check comes after back-fill, orphan classes for completed foreign orders, a failed run can become the baseline, a stuck contradiction locks entries forever. Next: Rowan makes one dated change for the 10 fixes, then Juno checks only those sections. Kai may build K1 (and K3 with the P2-3 fix) now, not K4, K6 or K7. No operator question."
+            }
           ]
         },
         {
@@ -15587,6 +15596,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S14-P03 (reconciliation): Rowan wrote the design (docs/designs/S14-P03_RECONCILIATION_DESIGN_2026-12-10.md): how IBKR and the ledger are matched, CLEAN or MISMATCH, a build list for Kai, 11 open questions. PROPOSED until Juno checks it. No code yet. Nothing needs you."
+    },
+    {
+      "date": "2026-12-11",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno checked Rowan's reconciliation design (S14-P03): pass with fixes. Two safety gaps found: a clean run could leave a sell order resting on an empty account, and a clean run alone should not lift halts that need your record. Rowan fixes them next, then Juno re-checks. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21687,6 +21703,18 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: decisions: no new work for Kai past S13-P06 (WIP 6); action items: stale claims released locally, Ari's five training jobs above, operator still owes the S06-P10 answer."
+      },
+      {
+        "date": "2026-12-11",
+        "by": "juno",
+        "item": "S14-P03",
+        "did": "Design review of Rowan's reconciliation design: PASS WITH FIXES, 2 P1, 6 P2, 11 P3; K1 and K3 may start, K4/K6/K7 wait for the P1 fixes"
+      },
+      {
+        "date": "2026-12-11",
+        "by": "nova",
+        "item": "S14-P03",
+        "did": "Claimed for Juno's design review, recorded the verdict, released the claim; next Rowan's fix round"
       }
     ],
     "last_weekly": "2026-W50"
