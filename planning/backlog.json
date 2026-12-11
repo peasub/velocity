@@ -15952,7 +15952,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-10",
+    "last_daily": "2026-12-11",
     "log": [
       {
         "date": "2026-10-12",
@@ -21663,6 +21663,30 @@
         "by": "nova",
         "item": "S13-P10",
         "did": "Merged wip/S13-P10-r2 to main, notes recorded, claim released"
+      },
+      {
+        "date": "2026-12-11",
+        "by": "nova",
+        "item": "DAILY",
+        "did": "Stand-up: yesterday S13-P10 closed, S14-P03 design written; today S13-P06 or next ready build; blockers: S06-P12 (Drive checksums, local), S06-P10 waits on operator, 2 stale local claims (S06-P13 Kai, S18-P11 Ari)."
+      },
+      {
+        "date": "2026-12-11",
+        "by": "nova",
+        "item": "DAILY",
+        "did": "Blocker meeting: S06-P12 owner Kai, next step a local Drive checksum listing; S06-P10 owner Piper, stays on Your decisions; stale claims S06-P13/S18-P11 owners Kai/Ari, release or resume at the next local cycle; WIP over limit (Kai 6) so no new Kai package starts until S13-P06 is done."
+      },
+      {
+        "date": "2026-12-11",
+        "by": "ari",
+        "item": "DAILY",
+        "did": "Activation check: Quinn reads S14-P03 design for study-impact notes; Piper checks planning/BOARD_REPORT.md matches the plan; Finch reviews resources/README.md for gaps S13-P06 needs; Ellis drafts a 1-page SEC EDGAR CIK-to-ticker note for contract mapping; Remy reads the S14-P03 design for desk questions on reconciliation."
+      },
+      {
+        "date": "2026-12-11",
+        "by": "iris",
+        "item": "DAILY",
+        "did": "Minutes: decisions: no new work for Kai past S13-P06 (WIP 6); action items: stale claims released locally, Ari's five training jobs above, operator still owes the S06-P10 answer."
       }
     ],
     "last_weekly": "2026-W50"
