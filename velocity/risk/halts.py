@@ -1345,3 +1345,64 @@ def is_sale_of(halt: Halt, decision_id: object) -> bool:
     ``kill/<halt_id>`` REDUCE had before S13-P03 still counts."""
     own = f"kill/{halt.halt_id}"
     return isinstance(decision_id, str) and (decision_id == own or decision_id.startswith(own + "/"))
+
+
+# --------------------------------------------------------------------------- the operator's alerts (D19; S18-P06)
+
+# What the operator does about each trigger, in plain words (S18-P06: every message says what happened and what to do).
+# It comes before the halt's own text in the alert, so the outbox's cut (``alerts.TEXT_CHARS``) only shortens the reason.
+ADVICE: Mapping[Trigger, str] = MappingProxyType({
+    Trigger.DAILY_LOSS: "No new buys until the next session; open positions keep their stops. Nothing to do.",
+    Trigger.TOTAL_LOSS: "No new buys until you release it (docs/runbooks/KILL_COMMAND.md), after a look at the "
+                        "losses. Open positions keep their stops.",
+    Trigger.UNKNOWN_RESULT: "No new buys until IBKR's commission report or the next Flex statement gives the trade's "
+                            "real cost; it ends by itself. Open positions keep their stops.",
+    Trigger.RECONCILIATION_MISMATCH: "Velocity's records and IBKR differ: working buy orders are cancelled and no new "
+                                     "ones go out. Compare TWS with the reconciliation report; buys resume after a "
+                                     "clean reconciliation.",
+    Trigger.UNEXPLAINED_QTY: "IBKR holds shares Velocity's own trades do not explain: no new buys, and Velocity never "
+                             "sells those shares. Check the position in TWS (a corporate action, or a trade outside "
+                             "Velocity?) and record your answer.",
+    Trigger.CONNECTION_LOST: "Nothing is sent while IB Gateway is not linked; resting stops stay at IBKR. Check the "
+                             "Gateway on the iMac (docs/runbooks/IBKR_WEEKLY_LOGIN.md); buys resume after the "
+                             "reconnect's clean reconciliation.",
+    Trigger.STALE_INPUT: "An input Velocity needs is missing or stale for the whole account: no new buys; open "
+                         "positions keep their stops. Fix the cause the reason names (a late data refresh, the ledger, "
+                         "a Keychain item); buys resume once its resolve is recorded.",
+    Trigger.KNOWN_QTY_DIFF: "Velocity holds more shares than risk approved, from its own fills, and sells the extra at "
+                            "the next open. Nothing to do.",
+    Trigger.PRICE_BREACH: "A limit is full after a price move: no more buys of that stock. Nothing to do.",
+    Trigger.OPERATOR_KILL: "Your kill command is in force. To end it: scripts/velocity_kill.py release "
+                           "(docs/runbooks/KILL_COMMAND.md).",
+})
+
+
+def halt_alert(halt: Halt) -> tuple[str, str, bool]:
+    """The operator's alert for ``halt``: its id (``halt:<halt_id>``), its text and whether it is urgent (the table's
+    urgency, and every FLATTEN). The one source for ``velocity.risk.engine`` and the wall-clock monitor
+    (``velocity.reporting.monitor``, S18-P06), so the outbox's id tells the operator once, whoever records it first.
+    Pure: no clock, no file."""
+    where = "the whole account" if halt.security_id is None else halt.security_id
+    urgent = TABLE[halt.trigger].urgent or halt.policy is Policy.FLATTEN
+    return (f"halt:{halt.halt_id}", f"{halt.trigger.value} halt, {halt.policy.value} on {where}. "
+                                    f"{ADVICE[halt.trigger]} Why: {halt.text}", urgent)
+
+
+def state_alert(state: HaltState) -> tuple[str, str, bool]:
+    """The urgent alert for a halt state that cannot be read or kept (``HaltState.problem``): its id
+    (``halt-state:<session>``, once per decision session), text and urgency. Shared as ``halt_alert`` is. Pure."""
+    return (f"halt-state:{state.session.isoformat()}", f"the halt state cannot be read or kept ({state.problem}): no "
+                                                       "new buys until it is repaired (docs/runbooks/KILL_COMMAND.md); "
+                                                       "exits and stops still go.", True)
+
+
+def overdue_alert(pending: Pending, now: dt.datetime) -> tuple[str, str, bool]:
+    """The urgent alert for a result still pending past its deadline at ``now`` (Finch's S5 note, rule 5): its id
+    (``overdue:<key>``), text and urgency. The one source for risk at its events and the wall-clock monitor between
+    them (Juno's S12-P05 review P2-2), so the operator is told once. Pure."""
+    age = int((_utc(now, "now") - pending.set_at).total_seconds() // 60)
+    return (f"overdue:{pending.key}", f"the result of {pending.security_id} ({pending.key}) is still unknown {age} "
+                                      f"minutes after it was registered (deadline {pending.deadline:%Y-%m-%d %H:%M} "
+                                      "UTC): new entries stay blocked until the commission report or the next Flex "
+                                      "statement resolves it. Check the execution in TWS; open positions keep their "
+                                      "stops.", True)

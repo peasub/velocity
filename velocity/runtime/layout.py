@@ -11,7 +11,7 @@ Two folders, kept apart so a restore of one never rolls the other back:
   - ``venv/``: the Python environment, built from the hash-pinned ``requirements/*.txt`` (S18-P03's Python);
   - ``run/``: ``velocity.lock``, the single-instance lock (ARCHITECTURE §5.1 rule 4; ``velocity.runtime.lock``);
     ``research.lock``, the research job's own; ``<mode>.restarts.json``, the crash-loop record
-    (``velocity.runtime.restarts``);
+    (``velocity.runtime.restarts``); ``<mode>.health.json``, the health file (``velocity.reporting.health``, S18-P06);
   - ``logs/``: what each launchd job writes (``paper.log``, ``rehearsal.log``, ``research-load.log``); S18-P05
     rotates them, never the ledger;
   - ``allocator/``: the intent allocator's high-water mark, ``<mode>.json`` (S13-P08 writes it), outside the ledger's
@@ -103,6 +103,10 @@ class RuntimeLayout:
 
     def restart_record(self, mode: Mode | str) -> Path:
         return self.run / f"{_mode(mode).value.lower()}.restarts.json"
+
+    def health_path(self, mode: Mode | str) -> Path:
+        """The service's health file (``velocity.reporting.health``, S18-P06), which the dashboard's hero bar reads."""
+        return self.run / f"{_mode(mode).value.lower()}.health.json"
 
     def allocator_path(self, mode: Mode | str) -> Path:
         return self.allocator / f"{_mode(mode).value.lower()}.json"

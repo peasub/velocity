@@ -54,9 +54,11 @@ def reminder_due(now: dt.datetime) -> dt.datetime | None:
     return due_utc if now < due_utc + REMINDER_WINDOW else None
 
 
-def login_alerts(status: LinkStatus, now: dt.datetime, alerts: Alerts, notifier: Notifier | None = None) -> list[str]:
+def login_alerts(status: LinkStatus | None, now: dt.datetime, alerts: Alerts,
+                 notifier: Notifier | None = None) -> list[str]:
     """Record the reminder and the Gateway-down alert that are due at ``now``; return the ids that were new. With a
-    notifier, deliver the outbox's pending alerts right away (never raises)."""
+    notifier, deliver the outbox's pending alerts right away (never raises). ``status`` None (no link read in this
+    process): the reminder only, which needs no Gateway (Juno's S18-P06 review P2-2)."""
     now = as_utc(now, "now")
     new: list[str] = []
     due = reminder_due(now)
@@ -66,8 +68,8 @@ def login_alerts(status: LinkStatus, now: dt.datetime, alerts: Alerts, notifier:
                 f"on your phone ({RUNBOOK}). While it is logged out nothing is sent to IBKR; resting stops stay at IBKR.")
         if alerts.add(alert_id, text, urgent=False, at=now):
             new.append(alert_id)
-    since = status.down_since
-    if not status.readable and since is not None and now - since >= DOWN_ALERT_AFTER:
+    since = status.down_since if status is not None else None
+    if status is not None and not status.readable and since is not None and now - since >= DOWN_ALERT_AFTER:
         since = as_utc(since, "down_since")
         alert_id = f"ibkr-gateway-down-{since:%Y%m%dT%H%M%SZ}"
         text = (f"IB Gateway {WHAT.get(status.state, 'is not linked')} since {since:%Y-%m-%d %H:%M} UTC: nothing is "

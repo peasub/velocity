@@ -4879,6 +4879,10 @@
             {
               "t": "From S06-P08 (Juno round 4, F4; Ellis's Mac run 2026-11-12): add PACB's third revenue tag RevenueFromContractWithCustomerIncludingAssessedTax to report_check.REVENUE, with a test (Kai or Vera); no note changes (the report's revenue_ttm is null)",
               "done": false
+            },
+            {
+              "t": "Runbook gap 1 (Juno's S18-P06 review P2-2; docs/runbooks/OPERATOR_ALERTS.md §7): the report requests' delivery has no caller today. The first task above owns it: deliver after each PAPER decision run, retry a failed send (on the S18-P06 monitor's retry clock or its own), test it, then update the runbook's §6 line 'Nothing calls it yet'",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9888,7 +9892,8 @@
         {
           "id": "S18-P06",
           "title": "Disk and health monitoring, and the operator's notifications: weekly login, Gateway down, kill switch",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-12-16",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Velocity watches its own health (disk, process, Gateway link, data age, clock, backups) and tells the operator on Telegram only what needs them, once, in plain words.",
@@ -9932,6 +9937,18 @@
             {
               "t": "Juno's S12-P06 review P3-1 (routed by S13-P10): deliver the alert of S17-P03's account-wide STALE_INPUT trip through the alert outbox and Telegram (D19), with a test",
               "done": false
+            },
+            {
+              "t": "Juno's round 1 (docs/reviews/S18-P06_JUNO_REVIEW_2026-12-16.md, PASS WITH FIXES, no P1), fixed by Kai with tests on 2026-12-16: P2-1 (on a full disk deliver() sent the first batch again at every retry and never reached the next: the monitor now remembers alerts sent but not marked, retries only the mark on its own clock and goes on to the next batch; the watchdog, when it cannot write in the outbox's folder, sends the outbox only on its direct-send schedule), P2-2's two wrong claims and the weekly reminder without a link source, P3-1, P3-2, P3-3, P3-5, P3-6 and P3-10. P2-2's wiring, P3-4 and P3-7 routed to S17-P03, S18-P08, S06-P10, S14-P07 and S18-P09",
+              "done": true
+            },
+            {
+              "t": "Juno's S18-P06 review P3-8 (Rowan), before the close: check the alert inventory (docs/runbooks/OPERATOR_ALERTS.md, task 3) and ARCHITECTURE §6.4 against the code, and sign them",
+              "done": false
+            },
+            {
+              "t": "Juno's S18-P06 review P3-9 (Kai), before the close: four tests in tests/velocity/test_monitor_s18p06.py (the full-disk paper close, a failed send, the P2-3 halt, the overdue alert) give the monitor risk's own halt book, through which a read can write back risk's unsaved records; give them a separate reader, as for_service does, or say in Monitor's docstring that halts must be a reader only",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9952,6 +9969,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Parked to 2026-12-14 so S18-P02 and the order path (S13, S14) go first; from then it leads the cloud queue, because the iMac install (S18-P08) needs it before paper. The operator chose the iMac (Q1: \"No, wait for iMac\") (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1: PASS WITH FIXES, no P1 (docs/reviews/S18-P06_JUNO_REVIEW_2026-12-16.md). The design is sound and the tests are strong: 24 of my 24 mutants killed. Rechecked with my own scripts: the monitor is telemetry only (its reader never writes the halt file, and a run whose every send fails writes the same journal); the overdue alert fires on the wall clock at its deadline; a kill or a STALE_INPUT trip written by another process is told within a minute; over three days with 16 restarts and a flaky channel every alert went out once. To fix before the close: P2-1, on a full disk deliver() sends the first batch again at every retry (one halt 28 times in 6 hours) and the 6th pending alert onwards never goes out; P2-2, nothing outside the tests runs the monitor and the plan has no task to wire it into the PAPER process (S17-P03) or to install the watchdog (S18-P08), runbook gaps 1, 4 and 5 have no owner, and alerts.py and OPERATOR_ALERTS.md say it already runs. Ten P3s to fix or route (P3-8: Rowan checks and signs the inventory and §6.4). I run a diff check of P2-1 and P2-2 after. Suites as claimed: 4,940 / 402 / 292."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixes for Juno's round 1, on wip/S18-P06, PROPOSED until her diff check. P2-1: on a full disk the monitor no longer repeats the same alerts at every retry. It remembers what it sent but could not mark (also when the notifier breaks partway), retries only the mark (1 minute, doubling to 15), and goes on to the next batch, so the 6th and 7th alerts now arrive, each once. The watchdog, which remembers nothing between runs, first checks that it can write in the outbox's folder: if it can, it delivers as before; if not, it sends the waiting alerts only with its own alert (its first two runs, then every 6 hours). P2-2: the code and the runbook no longer say the monitor runs: it will once S17-P03 wires it (now a task there, with a fake-notifier test); the watchdog job is a task in S18-P08; the runbook's gaps 1, 4 and 5 have owners (S06-P10, S14-P07, S17-P03); and the weekly login reminder now goes even with no Gateway link wired. P3s fixed: 1 (a failing check read UNKNOWN across a restart stays one event: the health file keeps its start, for up to 6 hours of UNKNOWN, after which the next FAIL is told as new), 2 (a malformed or future-dated health file never crashes the reader and reads not alive), 3 (the watchdog names a likely full disk when it cannot write in Velocity's data folder, and the free space when under 2 GB; the runbook says it may come twice), 5, 6 (the repo's fake token) and 10 (the disk alert says to check your stops in TWS). A code review of my own diff found five more gaps in these fixes, all fixed and tested. Routed: P3-4 to S17-P03, P3-7 to S18-P09, P3-8 (Rowan) and P3-9 to this package before it closes. 9 new tests (10 cases) and 2 extended (44 in the file); 25 of my 25 mutants of the fixes killed. Suites: 4,950 / 402 / 292."
             }
           ]
         },
@@ -10025,6 +10056,10 @@
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
+            },
+            {
+              "t": "Juno's S18-P06 review P2-2: install the watchdog job (python -m velocity.reporting.monitor --mode PAPER watchdog every 5 minutes, under its own com.velocity. label) with the other launchd jobs; until it runs, nothing delivers the service's own service-stopped, service-refused and restart-record alerts, which are recorded while the service is down (docs/runbooks/OPERATOR_ALERTS.md §4, §7 gap 3)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10076,6 +10111,10 @@
             },
             {
               "t": "V1 is read-only: its files, processes, Python, port 8501 and launchd jobs on the iMac are never edited, run, stopped or copied from, and nobody logs in to the iMac remotely (AGENTS.md)",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S18-P06 review P3-7 (Rowan + Kai): S18-P06's 15 PROPOSED thresholds are module constants, not knobs (velocity/reporting/health.py: DISK_WARN_BYTES, DISK_FAIL_BYTES, HEALTH_STALE_AFTER, DATA_READY_AFTER, CLOCK_WARN, CLOCK_FAIL, BACKUP_MAX_AGE, DELIVERY_STALE_AFTER; monitor.py: TICK, RETRY_FIRST, RETRY_MAX, DIGEST_TIME, DISK_REPEAT, WATCHDOG_EVERY, and UNKNOWN_KEEPS from the round 1 fixes). config/knobs.toml has 1 of its 25 slots left, so decide: a telemetry exemption written into the knob budget's rule (ADR-002; Juno reviews), or entries for the few that matter (HEALTH_STALE_AFTER first), each with owner, evidence and rollback; these drills are their evidence",
               "done": false
             }
           ],
@@ -12122,6 +12161,10 @@
             {
               "t": "Routed from Juno's S14-P02 diff check (Kai's question): the ledger refuses a decision whose `schema` is not a known decision schema and a BUY without a `plan` key (null allowed); fixtures carry `schema` (224 tests in 8 files fail today without it). The ledger needs its own copy of the schema name (journal imports the ledger). Also `velocity/ledger/log.py:785`: an `action` that is a list or mapping raises TypeError instead of LedgerRefused (nothing is written)",
               "done": false
+            },
+            {
+              "t": "Runbook gap 4 (Juno's S18-P06 review P2-2; Kai): in the start sequence, a missing or unreadable Telegram or Flex secret trips STALE_INPUT account-wide (ADR-002's table; ARCHITECTURE §3.2's row), so entries stop and the halt names the missing item (when Telegram is the missing item, its alert waits in the outbox); test it (docs/runbooks/OPERATOR_ALERTS.md §7)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -12343,6 +12386,14 @@
             },
             {
               "t": "Juno's S12-P06 review P3-1 (routed by S13-P10): the account-wide stale-data trip: when the daily data refresh fails or is late for the whole account (not one stock), trip STALE_INPUT (velocity.risk.halts, ARCHITECTURE 3.2's row), with a test; its alert is S18-P06's",
+              "done": false
+            },
+            {
+              "t": "Juno's S18-P06 review P2-2 (Kai): the PAPER process builds its monitor with velocity.reporting.monitor.for_service(...), wires link=LinkMonitor.status, newest_session (the bar store's newest session) and clock_offset (a reference time: IBKR's server time through the read-only connection, or the OS's own time check; runbook gap 5), and hands runner.run its events through monitored(...); a test shows the paper day's halt reaching a fake notifier once through the monitor (docs/runbooks/OPERATOR_ALERTS.md §7, gaps 2 and 5)",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S18-P06 review P3-4 (Kai): the monitor tells a halt only once it binds the session in progress (monitor._halt_alerts asks state(last_closed_session(now))), so in her probe a STALE_INPUT trip naming a later session was told 5,520 minutes late. Tell every halt that has not ended (through None, or not before the session in progress), with the kill tool's session-in-progress rule (the later of the calendar's and the newest recorded close), and test it with the session this package's trip names",
               "done": false
             }
           ],
@@ -21862,6 +21913,24 @@
         "by": "juno",
         "item": "S18-P05",
         "did": "Review round 2 (diff check of 611bc6c): PASS WITH FIXES (P3 only); P1-1 and P2-1..P2-6 fixed, rechecked with own scripts; 4 new P3s; 6 of 6 round-1 survivors and 9 of 16 new mutants killed"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "kai",
+        "item": "S18-P06",
+        "did": "Second session on wip/S18-P06 (for Juno's check): for_service() builds the PAPER process's monitor in one call (outbox, Keychain notifier, its own read-only halt reader); after_event runs the whole tick when events come back to back; direct sends and the watchdog's alert on a full disk follow a retry schedule; a reader failing for a while no longer starts a new event or counts as recovered; 11 new tests (34 in the file), including a full disk stopping a monitored PAPER close, the kill command and the weekly login through the monitor, and the UNPROTECTED repeat through deliver()"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S18-P06",
+        "did": "Review round 1 of f2073f7..38f1d1f: PASS WITH FIXES; no P1, 2 P2 (full-disk resend of the first batch; nothing runs the monitor and no task wires it), 10 P3; 24 of 24 own mutants killed; probe scripts p1 to p10"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "kai",
+        "item": "S18-P06",
+        "did": "Juno round 1 fixes: P2-1 (sent-but-unmarked alerts remembered, only the mark retried, next batch reached; the watchdog probes its folder and sends on its schedule when it cannot write), P2-2 (two claims corrected, weekly reminder without a link, tasks in S17-P03, S18-P08, S06-P10, S14-P07), P3-1 (bounded by UNKNOWN_KEEPS), 3-2, 3-3, 3-5, 3-6, 3-10; 5 own code-review findings fixed; P3-4, 3-7, 3-8, 3-9 routed; 9 new tests and 2 extended, 25 of 25 mutants killed; suites 4,950 / 402 / 292"
       }
     ],
     "last_weekly": "2026-W51"

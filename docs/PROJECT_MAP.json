@@ -1,5 +1,5 @@
 {
- "module_count": 111,
+ "module_count": 113,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -112,7 +112,9 @@
     "velocity.broker.fake",
     "velocity.broker.gateway",
     "velocity.engine.link_halt",
-    "velocity.reporting.login"
+    "velocity.reporting.health",
+    "velocity.reporting.login",
+    "velocity.reporting.monitor"
    ],
    "imports": [
     "velocity.broker.types"
@@ -120,6 +122,7 @@
    "tests": [
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_s13_p07_account.py",
     "tests/velocity/test_s13_p07_connection_lost.py"
    ]
@@ -262,6 +265,7 @@
     "velocity.broker.wiring",
     "velocity.config",
     "velocity.config.startup",
+    "velocity.reporting.monitor",
     "velocity.runtime.backup",
     "velocity.runtime.layout",
     "velocity.runtime.restarts",
@@ -342,7 +346,9 @@
     "velocity.orchestrator.entry",
     "velocity.orchestrator.types",
     "velocity.reporting.alerts",
+    "velocity.reporting.health",
     "velocity.reporting.login",
+    "velocity.reporting.monitor",
     "velocity.research.botdata",
     "velocity.research.history",
     "velocity.research.jsonl",
@@ -414,6 +420,8 @@
     "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.ledger.outcome",
+    "velocity.reporting.health",
+    "velocity.reporting.monitor",
     "velocity.research.drive_match",
     "velocity.research.history",
     "velocity.research.provider",
@@ -695,6 +703,7 @@
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
@@ -1059,6 +1068,7 @@
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
@@ -1121,6 +1131,7 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
@@ -1291,6 +1302,7 @@
     "tests/velocity/test_ledger_review_s11p07.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
     "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -1313,6 +1325,7 @@
   "velocity.ledger.halt_file": {
    "file": "velocity/ledger/halt_file.py",
    "imported_by": [
+    "velocity.reporting.monitor",
     "velocity.runtime.backup"
    ],
    "imports": [
@@ -1323,6 +1336,7 @@
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p07_connection_lost.py",
@@ -1362,6 +1376,7 @@
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_s11_p09.py",
@@ -1533,6 +1548,7 @@
     "tests/velocity/test_broker_flex.py",
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_executions_s13p10.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_redact.py"
    ]
   },
@@ -1540,11 +1556,13 @@
    "file": "velocity/reporting/alerts.py",
    "imported_by": [
     "velocity.reporting.login",
+    "velocity.reporting.monitor",
     "velocity.runtime.service"
    ],
    "imports": [
     "velocity.data.bars",
     "velocity.reporting.notify",
+    "velocity.reporting.redact",
     "velocity.research.jsonl",
     "velocity.risk.approval"
    ],
@@ -1553,6 +1571,7 @@
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_exit_plans_s14_p02.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_runtime_s18p02.py",
     "tests/velocity/test_s13_p07_spread.py",
@@ -1571,9 +1590,28 @@
     "tests/velocity/test_entry_s11_p03_t3.py"
    ]
   },
+  "velocity.reporting.health": {
+   "file": "velocity/reporting/health.py",
+   "imported_by": [
+    "velocity.reporting.monitor"
+   ],
+   "imports": [
+    "velocity.broker.link",
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.reporting.redact",
+    "velocity.research.jsonl",
+    "velocity.runtime.backup"
+   ],
+   "tests": [
+    "tests/velocity/test_monitor_s18p06.py"
+   ]
+  },
   "velocity.reporting.login": {
    "file": "velocity/reporting/login.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.reporting.monitor"
+   ],
    "imports": [
     "velocity.broker.link",
     "velocity.data.bars",
@@ -1581,7 +1619,31 @@
     "velocity.reporting.notify"
    ],
    "tests": [
-    "tests/velocity/test_broker_gateway.py"
+    "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_monitor_s18p06.py"
+   ]
+  },
+  "velocity.reporting.monitor": {
+   "file": "velocity/reporting/monitor.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.link",
+    "velocity.config.loader",
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.ledger.halt_file",
+    "velocity.reporting.alerts",
+    "velocity.reporting.health",
+    "velocity.reporting.login",
+    "velocity.reporting.notify",
+    "velocity.reporting.redact",
+    "velocity.risk.approval",
+    "velocity.risk.halts",
+    "velocity.runtime.backup",
+    "velocity.runtime.layout"
+   ],
+   "tests": [
+    "tests/velocity/test_monitor_s18p06.py"
    ]
   },
   "velocity.reporting.notify": {
@@ -1590,6 +1652,7 @@
     "velocity.config.startup",
     "velocity.reporting.alerts",
     "velocity.reporting.login",
+    "velocity.reporting.monitor",
     "velocity.research.requests"
    ],
    "imports": [
@@ -1600,6 +1663,7 @@
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_config_startup_s14p01.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_research_requests.py"
    ]
@@ -1620,6 +1684,9 @@
     "velocity.engine.runner",
     "velocity.ledger.log",
     "velocity.orchestrator.entry",
+    "velocity.reporting.alerts",
+    "velocity.reporting.health",
+    "velocity.reporting.monitor",
     "velocity.reporting.notify",
     "velocity.research.provider",
     "velocity.research.requests",
@@ -1644,6 +1711,7 @@
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_redact.py",
     "tests/velocity/test_runtime_s18p02.py",
@@ -1782,6 +1850,7 @@
     "velocity.engine.wiring",
     "velocity.ledger.halt_file",
     "velocity.reporting.alerts",
+    "velocity.reporting.health",
     "velocity.research.archive",
     "velocity.research.drive_match",
     "velocity.research.requests",
@@ -1928,6 +1997,7 @@
     "velocity.engine.journal",
     "velocity.engine.runner",
     "velocity.reporting.alerts",
+    "velocity.reporting.monitor",
     "velocity.risk.account",
     "velocity.risk.engine",
     "velocity.risk.halts",
@@ -2055,6 +2125,7 @@
     "velocity.engine.journal",
     "velocity.engine.link_halt",
     "velocity.engine.runner",
+    "velocity.reporting.monitor",
     "velocity.risk.engine",
     "velocity.risk.halt_history"
    ],
@@ -2073,6 +2144,7 @@
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p07_confirm.py",
@@ -2246,7 +2318,10 @@
   },
   "velocity.runtime.backup": {
    "file": "velocity/runtime/backup.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.reporting.health",
+    "velocity.reporting.monitor"
+   ],
    "imports": [
     "velocity.config.loader",
     "velocity.data.bars",
@@ -2265,6 +2340,7 @@
   "velocity.runtime.layout": {
    "file": "velocity/runtime/layout.py",
    "imported_by": [
+    "velocity.reporting.monitor",
     "velocity.runtime.backup",
     "velocity.runtime.logrotate",
     "velocity.runtime.research_job",
@@ -2276,6 +2352,7 @@
    ],
    "tests": [
     "tests/velocity/test_backup_s18p05.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_runtime_s18p02.py"
    ]
   },
