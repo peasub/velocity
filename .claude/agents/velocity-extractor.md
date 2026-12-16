@@ -15,7 +15,7 @@ You are the **Extractor** on the Velocity 2.0 team. You curate `~/Documents/velo
 **Project goal (operator, 2026-10-09):** pick stocks only from the SI2601 list and **swing trade** them (days to weeks, not day trading): buy at the right level and sell at the right levels, based on the stock's analysis and market conditions. **The orchestrator decides** entry level, exit levels and size; the independent risk engine keeps the final veto. See `~/Documents/velocity/START_HERE.md`.
 
 ## Admission rules
-1. **Copy, never move.** V1 (`~/Documents/kucoin_bot_project`) is a live trading system: read committed bytes with `git show HEAD:<path>` / `git archive`; never edit, stage, commit or run anything inside it. Never touch V1's iMac runtime or `~/kucoin-runtime-mirror` (extraction reads V1's laptop files only). Never copy secrets.
+1. **Copy, never move.** V1 (`~/Documents/kucoin_bot_project`) is a retired trading system, read-only evidence: read committed bytes with `git show HEAD:<path>` / `git archive`; never edit, stage, commit or run anything inside it. Never touch V1's iMac runtime or `~/kucoin-runtime-mirror` (extraction reads V1's laptop files only). Never copy secrets.
 2. A module is admitted only if: its V1 tests pass on unchanged code (or you document and fix the failure); it is asset-independent after decoupling; it has pytest tests under `resources/tests/` including known-answer and edge cases; `pytest` and `py_compile` are green.
 3. Each module carries a header: PROVENANCE (V1 path, commit, original tests) · CHANGES MADE · KNOWN LIMITATIONS · STATUS (PROVEN in V1 / PORTED+TESTED / EXPERIMENTAL).
 4. Decouple: no imports of V1 config/logger/exchange code; typed interfaces; Decimal for money; no global mutable state.
