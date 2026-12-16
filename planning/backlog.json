@@ -11888,6 +11888,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Juno's design review (docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_2026-12-11.md): PASS WITH FIXES, 2 P1, 6 P2, 11 P3. P1-1: a CLEAN run can leave a Velocity sell resting on a flat account (the stop check only runs when held > 0). P1-2: design 6.7 / O-11 release anomaly halts on a CLEAN run alone, but ADR-018 rule 5 needs the operator's record too. P2s: two order matchers, Flex outage makes every run MISMATCH, wrong-account check comes after back-fill, orphan classes for completed foreign orders, a failed run can become the baseline, a stuck contradiction locks entries forever. Next: Rowan makes one dated change for the 10 fixes, then Juno checks only those sections. Kai may build K1 (and K3 with the P2-3 fix) now, not K4, K6 or K7. No operator question."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's round 2 (docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_R2_2026-12-16.md): PASS WITH FIXES. All 19 round-1 items fixed, no new P1. New: 5 P2 (N1 stop decisions from a lagging position; N2 an unexplained quantity Velocity's own late fills explain still waits for the operator; N3 Flex watermark skips days nothing read; N4 Flex id guard false positive; N5 currency conversion) and 12 P3. Kai may build K1, K2, K3, K5, K6, K8 and K4's core; K4's requests and K7's release rule wait for Rowan's round-2 change. Remy: O-12, O-13, N1, N2. No operator question."
             }
           ]
         },
@@ -15610,6 +15617,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Rowan fixed all 19 points Juno raised on the reconciliation design (S14-P03), including the two safety gaps. Next Juno re-checks the changed sections, then Kai builds. Remy should confirm one exit bound. Daily loop and W51 weekly review done. Nothing needs you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno re-checked the reconciliation design: all 19 earlier points are fixed, and she found 5 new medium points. Next Rowan makes one more change; Kai can start the safe parts of the build meanwhile. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21758,6 +21772,12 @@
         "by": "rowan",
         "item": "S14-P03",
         "did": "design round 1 fixes: 2 P1, 6 P2, 11 P3 in one dated change (§12)"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S14-P03",
+        "did": "Design round 2 check: PASS WITH FIXES (19/19 fixed; 5 new P2, 12 P3)"
       }
     ],
     "last_weekly": "2026-W51"

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-16:** Juno re-checked the reconciliation design: all 19 earlier points are fixed, and she found 5 new medium points. Next Rowan makes one more change; Kai can start the safe parts of the build meanwhile. Nothing needs you.
 - **2026-12-16:** Rowan fixed all 19 points Juno raised on the reconciliation design (S14-P03), including the two safety gaps. Next Juno re-checks the changed sections, then Kai builds. Remy should confirm one exit bound. Daily loop and W51 weekly review done. Nothing needs you.
 - **2026-12-11:** Juno checked Rowan's reconciliation design (S14-P03): pass with fixes. Two safety gaps found: a clean run could leave a sell order resting on an empty account, and a clean run alone should not lift halts that need your record. Rowan fixes them next, then Juno re-checks. Nothing needs you.
-- **2026-12-11:** S14-P03 (reconciliation): Rowan wrote the design (docs/designs/S14-P03_RECONCILIATION_DESIGN_2026-12-10.md): how IBKR and the ledger are matched, CLEAN or MISMATCH, a build list for Kai, 11 open questions. PROPOSED until Juno checks it. No code yet. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 54 · Kai 153 · Vera 28 · Juno 201 · Piper 15 · Finch 2 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 54 · Kai 153 · Vera 28 · Juno 202 · Piper 15 · Finch 2 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 1 fixes: 2 P1, 6 P2, 11 P3 in one dated change (§12) |
 | 🔧 Kai | Senior developer | 2026-12-10 · S13-P10: Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
-| ✅ Juno | Reviewer | 2026-12-11 · S14-P03: Design review of Rowan's reconciliation design: PASS WITH FIXES, 2 P1, 6 P2, 11 P3; K1 and K3 may start, K4/K6/K7 wait for the P1 fixes |
+| ✅ Juno | Reviewer | 2026-12-16 · S14-P03: Design round 2 check: PASS WITH FIXES (19/19 fixed; 5 new P2, 12 P3) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |

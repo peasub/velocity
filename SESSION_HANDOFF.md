@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-16 (cloud, Nova/Juno), S14-P03:** Juno (Opus xhigh) checked Rowan's §12: PASS WITH FIXES (`docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_R2_2026-12-16.md`). 19/19 fixed, no new P1; 5 new P2 (N1 stop decisions from a lagging position, N2, N3 Flex watermark, N4 Flex id guard, N5 currency conversion) and 12 P3. Next: Rowan's round-2 change; Kai may build K1, K2, K3, K5, K6, K8 and K4's core meanwhile (K4 requests and K7 release rule wait). Remy: O-12, O-13, N1, N2. Claim released.
+
 - **2026-12-16 (cloud, Nova/Rowan), S14-P03:** Rowan (Opus xhigh) fixed all 19 review items in one dated change (design §12; 2 P1, 6 P2, 11 P3). Five choices go beyond Juno's fixes (see §12); Remy to confirm exit bound O-12. Next: Juno's round-2 check of §12, then Kai K1/K3. Daily loop and W51 weekly review done (docs/team/WEEKLY_2026-W51.md). Claim released.
 
 
