@@ -10,7 +10,10 @@ engine. Decision state stays on the event clock: the engine's ``RealClock`` is n
 - **Where it runs:** in the PAPER (and later LIVE) service, on the engine loop's own thread, between the engine's events
   (``monitored``, which wraps the events the paper day of S17-P03 gives ``velocity.engine.runner.run``): after each
   event it records the halts and delivers the outbox (``after_event``), and while it waits for the next event it ticks
-  every ``TICK`` (``wait``). One thread: the halt book and the outbox are never used from two at once.
+  every ``TICK`` (``wait``). When events come back to back (late, or a catch-up after a restart), so no wait ticks,
+  ``after_event`` runs the whole tick once ``TICK`` has passed since the last, so the checks and the health file stay
+  fresh. One thread: the halt book and the outbox are never used from two at once. ``for_service`` builds the
+  service's monitor in one call (the mode's outbox, the Keychain's notifier, its own reader of the halt file).
 - **The wall-clock watch** (``tick``): each pending result past its deadline (``HaltBook.overdue`` at the wall time,
   P2-2), each halt binding the decision session in progress (an operator's kill, S17-P03's account-wide
   ``STALE_INPUT`` trip and every other: P3-1), the weekly-login reminder and the Gateway-down alert of S13-P05
@@ -24,8 +27,10 @@ engine. Decision state stays on the event clock: the engine's ``RealClock`` is n
   Pacific). Every message says what happened and what to do; every text passes ``redact``.
 - **Delivery** (``deliver``, P2-3): after each event and at each tick, ``velocity.reporting.alerts.deliver`` sends the
   pending alerts, urgent first. A failed send keeps them pending and is retried after ``RETRY_FIRST``, doubling to
-  ``RETRY_MAX``; a notifier that raises anything is caught. An alert the outbox cannot record (a full disk) is sent
-  straight through the notifier instead, once per process. DEV and BACKTEST never send: a replay has no notifier.
+  ``RETRY_MAX``; a notifier that raises anything is caught, and its own timeout (``notify.TIMEOUT_SECONDS``) bounds
+  how long a send can hold the loop. An alert the outbox cannot record (a full disk) is sent straight through the
+  notifier instead, once per process, on the same retry clock, so a channel that is down is not tried at every pass.
+  DEV and BACKTEST never send: a replay has no notifier.
 - **The watchdog** (``watchdog``): a process cannot report its own end, so a check from outside the service reads the
   health file; one that no tick has rewritten for ``HEALTH_STALE_AFTER`` is the ``PROCESS`` alert, urgent, once per
   outage. S18-P08 installs the job that runs it (``python -m velocity.reporting.monitor --mode PAPER watchdog``).
@@ -40,7 +45,7 @@ import datetime as dt
 import logging
 import sys
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol, Sequence
@@ -83,8 +88,9 @@ class Rule:
 
 # PROPOSED (Kai, S18-P06; Juno checks; S18-P09's drills try them). Only a full disk repeats: it stops the ledger and so
 # every send, and its fix is the operator's alone
+DISK_REPEAT = dt.timedelta(hours=6)
 RULES: Mapping[Name, Rule] = MappingProxyType({
-    Name.DISK: Rule(True, True, dt.timedelta(hours=6)),
+    Name.DISK: Rule(True, True, DISK_REPEAT),
     Name.PROCESS: Rule(True, True),  # from outside: the watchdog
     Name.GATEWAY: Rule(False, True, told_by="velocity.reporting.login: ibkr-gateway-down-<since>, once per outage "
                                             "(S13-P05)"),
@@ -202,8 +208,13 @@ class Monitor:
         self._direct: set[str] = set()  # ids the outbox could not take, sent straight to the operator
         self._unrecorded: set[str] = set()  # ids the outbox could not take, already logged
         self._before: dict[Name, Check] = self._previous()
+        # each failing check's start, kept through readings that are UNKNOWN (its reader failed for a while), so a
+        # FAIL, a missed reading and the same FAIL again stay one event; only a known OK or WARN ends it
+        self._failing: dict[Name, dt.datetime] = {c.name: c.since for c in self._before.values()
+                                                  if c.level is Level.FAIL and c.since is not None}
         self._recovered: list[tuple[Name, dt.datetime]] = []
         self._said_no_notifier = False
+        self._last_pass: dt.datetime | None = None  # the wall time of the last whole tick
 
     # ------------------------------------------------------------------ reading
 
@@ -231,7 +242,8 @@ class Monitor:
             return hc.unknown(name, f"its reader failed ({type(exc).__name__})", now)
 
     def checks(self, now: dt.datetime) -> tuple[Check, ...]:
-        """Every in-process check at ``now``, each with its ``since`` carried from the last tick."""
+        """Every in-process check at ``now``, each with its ``since`` carried from the last tick (a FAIL's, through
+        readings that were UNKNOWN in between)."""
         s, cal = self._sources, self._calendar
         try:
             expected = hc.expected_session(cal, now) if cal is not None else None
@@ -256,7 +268,8 @@ class Monitor:
                           lambda v: hc.backup(v, at=now), now),
             outbox,
         )
-        return hc.carry(found, self._before)
+        return tuple(replace(c, since=self._failing[c.name]) if c.level is Level.FAIL and c.name in self._failing
+                     else c for c in hc.carry(found, self._before))
 
     # ------------------------------------------------------------------ recording
 
@@ -275,28 +288,32 @@ class Monitor:
             log.warning("ALERT %s: %s", alert_id, text)
             self._known.add(alert_id)
             return True
-        try:
-            present = any(a.alert_id == alert_id for a in self._alerts.all())
-        except Exception:
-            present = False
-        if present:
+        if _in_outbox(self._alerts, alert_id):
             self._known.add(alert_id)
         else:
             self._send_direct(alert_id, text, urgent, now)
         return False
 
     def _send_direct(self, alert_id: str, text: str, urgent: bool, now: dt.datetime) -> None:
-        if alert_id not in self._unrecorded:  # logged once; the send is tried at every tick until it goes
+        """Logged once; the send is tried at each pass that finds the alert still unrecorded, on the delivery's retry
+        clock (a failed send waits ``RETRY_FIRST``, doubling), until it goes."""
+        if alert_id not in self._unrecorded:
             self._unrecorded.add(alert_id)
             log.error("ALERT %s (the outbox could not record it): %s", alert_id, text)
-        if self._notifier is None or self.mode in SIM_MODES:
+        if self._notifier is None or self.mode in SIM_MODES or self._waiting(now):
             return
         try:
-            self._notifier.send(redact(message([_Shown(text, urgent, now)], self.mode)))
-        except Exception as exc:  # the next tick tries again
-            log.error("alert %s not sent either: %s", alert_id, redact(f"{type(exc).__name__}: {exc}"))
+            self._notifier.send(_one(text, urgent, now, self.mode))
+        except Exception as exc:  # tried again once the wait has passed
+            self._retry.failed(now)
+            log.error("alert %s not sent either (tried again after %s): %s", alert_id, self._retry.at,
+                      redact(f"{type(exc).__name__}: {exc}"))
             return
         self._direct.add(alert_id)
+
+    def _waiting(self, now: dt.datetime) -> bool:
+        """A failed send's wait is in force at ``now``."""
+        return self._retry.at is not None and now < self._retry.at
 
     def _health_alerts(self, checks: Iterable[Check], now: dt.datetime) -> list[str]:
         out = []
@@ -363,7 +380,24 @@ class Monitor:
     def tick(self, now: dt.datetime) -> Tick:
         """One pass: the checks and the health file, the health, halt and login alerts, the digest when due, then
         the delivery when its retry time has come. Never raises."""
+        return self._pass(_utc(now, "now"), force=False)
+
+    def after_event(self, now: dt.datetime) -> Tick:
+        """After an engine event: the halts it set (and the halt watch's others) are recorded and the outbox is
+        delivered at once, whatever the retry wait (P2-3). When no whole tick has run for ``every`` (events back to
+        back, so ``wait`` never ticked), it runs one, so the checks and the health file stay fresh. Never raises."""
         now = _utc(now, "now")
+        if self._last_pass is None or now - self._last_pass >= self.every:
+            return self._pass(now, force=True)
+        recorded: list[str] = []
+        try:
+            recorded = self._halt_alerts(now)
+        except Exception as exc:
+            log.error("halt watch failed: %s", type(exc).__name__)
+        return Tick(now, (), tuple(recorded), self.deliver(now, force=True))
+
+    def _pass(self, now: dt.datetime, *, force: bool) -> Tick:
+        self._last_pass = now
         recorded: list[str] = []
         try:
             checks = self.checks(now)
@@ -378,18 +412,7 @@ class Monitor:
                 recorded += step()
             except Exception as exc:
                 log.error("monitor step failed: %s", redact(f"{type(exc).__name__}: {exc}"))
-        return Tick(now, checks, tuple(recorded), self.deliver(now))
-
-    def after_event(self, now: dt.datetime) -> Tick:
-        """After an engine event: the halts it set (and the halt watch's others) are recorded and the outbox is
-        delivered at once, whatever the retry wait (P2-3). Never raises."""
-        now = _utc(now, "now")
-        recorded: list[str] = []
-        try:
-            recorded = self._halt_alerts(now)
-        except Exception as exc:
-            log.error("halt watch failed: %s", type(exc).__name__)
-        return Tick(now, (), tuple(recorded), self.deliver(now, force=True))
+        return Tick(now, checks, tuple(recorded), self.deliver(now, force=force))
 
     def deliver(self, now: dt.datetime, *, force: bool = False) -> Delivery | None:
         """Send the outbox's pending alerts (``velocity.reporting.alerts.deliver``), unless a failed send's retry time
@@ -403,7 +426,7 @@ class Monitor:
                 log.error("no notifier (the Telegram items are not in the Keychain): alerts stay in the outbox")
                 self._said_no_notifier = True
             return None
-        if not force and self._retry.at is not None and now < self._retry.at:
+        if not force and self._waiting(now):
             return None
         try:
             done = deliver_outbox(self._alerts, self._notifier, at=now)
@@ -433,11 +456,14 @@ class Monitor:
     # ------------------------------------------------------------------ the health file
 
     def _note_recoveries(self, checks: Sequence[Check]) -> None:
+        """A check that was failing and now reads OK or WARN is back to normal (for the digest); one that now reads
+        UNKNOWN is not (its reader failed: never shown as fine), and keeps its event's start."""
         if not checks:  # a tick that read nothing keeps every event's start, so no event is told twice
             return
         for c in checks:
-            prev = self._before.get(c.name)
-            if prev is not None and prev.level is Level.FAIL and c.level is not Level.FAIL:
+            if c.level is Level.FAIL and c.since is not None:
+                self._failing.setdefault(c.name, c.since)
+            elif c.level in (Level.OK, Level.WARN) and self._failing.pop(c.name, None) is not None:
                 self._recovered.append((c.name, c.read_at))
         self._before = {c.name: c for c in checks}
 
@@ -457,6 +483,19 @@ class _Shown:
     text: str
     urgent: bool
     created_at: dt.datetime
+
+
+def _one(text: str, urgent: bool, at: dt.datetime, mode: str) -> str:
+    """One alert as the outbox's sender words it (``alerts.message``), for a send straight through the notifier."""
+    return redact(message([_Shown(text, urgent, at)], mode))
+
+
+def _in_outbox(alerts: Alerts, alert_id: str) -> bool:
+    """Whether the outbox holds ``alert_id`` (False when it cannot be read). Never raises."""
+    try:
+        return any(a.alert_id == alert_id for a in alerts.all())
+    except Exception:
+        return False
 
 
 def digest_text(mode: str, day: dt.date, checks: Sequence[Check], recovered: Sequence[tuple[Name, dt.datetime]],
@@ -497,13 +536,75 @@ def monitored(events: Iterable[Any], monitor: Monitor, *, stop: threading.Event,
     monitor.after_event(wall())
 
 
+def for_service(mode: str, layout: Any, *, ledger_path: Path | str | None,
+                link: Callable[[], LinkStatus | None] | None = None,
+                newest_session: Callable[[], dt.date | None] | None = None,
+                clock_offset: Callable[[], dt.timedelta | None] | None = None,
+                calendar: MarketCalendar | None = None,
+                notifier_from: Callable[[], Notifier | None] | None = None,
+                alert_folder: Path | None = None, halt_folder: Path | None = None,
+                backup_destination: Path | str | None = None) -> Monitor:
+    """The monitor of one service process (``velocity.runtime.service``; ``layout`` its ``RuntimeLayout``), wired in
+    one call, so the paper day (S17-P03) adds only what it owns (the Gateway's ``LinkMonitor.status``, the bar store's
+    newest session, a clock reference) and hands ``runner.run`` its events through ``monitored``: the PAPER process
+    then delivers the outbox after each engine event and on a timer, with its retry (Juno's S12-P05 review P2-3).
+
+    - PAPER, LIVE_READ_ONLY and LIVE: the mode's outbox file; the notifier from the Keychain (None when its items are
+      missing or cannot be read: logged once, and the alerts wait in the outbox); the monitor's **own reader** of the
+      mode's halt file, never risk's book, so the monitor never writes it (a fresh read of the file, as the kill
+      command's ``status``).
+    - DEV and BACKTEST: no outbox, no notifier and no halt file: alerts are logged only (a replay never sends).
+
+    The disk check reads the ledger's volume (the runtime folder's when there is no ledger), the backup check the
+    housekeeping job's destination (``velocity.runtime.backup.DEFAULT_DESTINATION``). Building reads the halt file,
+    the last health file and the Keychain, and makes the outbox's folder; nothing is sent until the first tick, and
+    nothing connects to IBKR."""
+    from velocity.config.loader import Mode
+    from velocity.ledger.halt_file import HALT_FOLDER, HaltFile, halt_path
+    from velocity.risk.halts import HaltBook
+    from velocity.runtime.backup import DEFAULT_DESTINATION
+    from velocity.runtime.layout import ALERT_FOLDER, OUTBOX_MODES, outbox_path
+    if mode not in MODES:
+        raise ValueError(f"unknown mode {mode!r}")
+    calendar = calendar if calendar is not None else MarketCalendar()
+    destination = Path(backup_destination) if backup_destination is not None else DEFAULT_DESTINATION
+    volume = Path(ledger_path) if ledger_path is not None else Path(layout.root)
+    sources = Sources(free_bytes=lambda: hc.read_free_bytes(volume), link=link, newest_session=newest_session,
+                      clock_offset=clock_offset, newest_backup=lambda now: hc.read_newest_backup(destination, now))
+    alerts, notifier, halts = None, None, None
+    if Mode(mode) in OUTBOX_MODES:
+        out = outbox_path(mode, alert_folder if alert_folder is not None else ALERT_FOLDER)
+        out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)  # the outbox's lock needs its folder
+        alerts = Alerts(mode, out)
+        halts = HaltBook(mode, HaltFile(halt_path(mode, halt_folder if halt_folder is not None else HALT_FOLDER)),
+                         sessions=calendar)
+        if notifier_from is None:
+            from velocity.reporting.notify import TelegramNotifier
+            notifier_from = TelegramNotifier.from_keychain
+        try:
+            notifier = notifier_from()
+        except Exception as exc:  # the Keychain cannot be read: the alerts wait in the outbox, and the log says so
+            log.error("no notifier: %s", type(exc).__name__)
+    return Monitor(mode, alerts=alerts, notifier=notifier, sources=sources, health_path=layout.health_path(mode),
+                   calendar=calendar, halts=halts)
+
+
 # --------------------------------------------------------------------------- the watchdog (from outside the service)
+
+WATCHDOG_EVERY = dt.timedelta(minutes=5)  # PROPOSED: how often S18-P08's job runs the watchdog (its StartInterval)
+
 
 def watchdog(mode: str, health_path: Path | str, alerts: Alerts, notifier: Notifier | None,
              now: dt.datetime) -> str | None:
     """From outside the service: when its health file is stale or missing, record the urgent ``PROCESS`` alert, once
     per outage (its id is the time of the last health the file shows), and deliver the outbox. Returns the alert id
-    when the service is not alive, else None. Never raises."""
+    when the service is not alive, else None. Never raises.
+
+    A stale file means the service is not running, or one step has held its loop longer than ``HEALTH_STALE_AFTER``
+    (the monitor runs on that loop), so the message names both. When the outbox cannot record the alert (a full disk),
+    it goes straight through the notifier: nothing can remember that send, so it goes at the first run or two after the
+    file went stale and again on the disk's schedule (``DISK_REPEAT``); with no health file ever written, at every
+    run."""
     now = _utc(now, "now")
     try:
         read = hc.read_health(health_path, now)
@@ -513,17 +614,27 @@ def watchdog(mode: str, health_path: Path | str, alerts: Alerts, notifier: Notif
         return None
     last = read.health.written_at if read.health is not None else None
     alert_id = f"health:process:{_stamp(last) if last is not None else 'never'}"
-    since = f"since {last:%Y-%m-%d %H:%M} UTC" if last is not None else "(it has never written its health file)"
-    text = (f"Velocity's {mode} service is not running {since}: nothing is decided or sent; resting stops stay at "
-            "IBKR. Check it on the iMac (launchctl print gui/$(id -u)/com.velocity.paper) and its log "
-            "~/velocity-runtime/logs/paper.log; a crash-loop stop needs your clear "
-            "(python -m velocity.runtime.restarts --mode PAPER status).")
-    alerts.add(alert_id, redact(text), urgent=True, at=now)
-    if notifier is not None and mode not in SIM_MODES:
+    since = (f"has not written its health file since {last:%Y-%m-%d %H:%M} UTC" if last is not None else
+             "has never written its health file")
+    text = redact(f"Velocity's {mode} service {since}: it is not running, or one step has held its loop for more than "
+                  f"{int(hc.HEALTH_STALE_AFTER.total_seconds() // 60)} minutes. If it is not running, nothing is "
+                  "decided or sent; resting stops stay at IBKR. Check it on the iMac (launchctl print "
+                  "gui/$(id -u)/com.velocity.paper) and its log ~/velocity-runtime/logs/paper.log; a crash-loop stop "
+                  "needs your clear (python -m velocity.runtime.restarts --mode PAPER status).")
+    recorded = alerts.add(alert_id, text, urgent=True, at=now) or _in_outbox(alerts, alert_id)
+    if not recorded:
+        log.error("ALERT %s (the outbox could not record it): %s", alert_id, text)
+    if notifier is None or mode in SIM_MODES:
+        return alert_id
+    if not recorded and (last is None or (now - last - hc.HEALTH_STALE_AFTER) % DISK_REPEAT <= 2 * WATCHDOG_EVERY):
         try:
-            deliver_outbox(alerts, notifier, at=now)
+            notifier.send(_one(text, True, now, mode))
         except Exception as exc:
-            log.error("watchdog alert not delivered: %s", type(exc).__name__)
+            log.error("watchdog alert not sent: %s", redact(f"{type(exc).__name__}: {exc}"))
+    try:
+        deliver_outbox(alerts, notifier, at=now)
+    except Exception as exc:
+        log.error("watchdog alert not delivered: %s", redact(f"{type(exc).__name__}: {exc}"))
     return alert_id
 
 

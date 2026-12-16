@@ -60,7 +60,7 @@ The monitor checks every minute and writes `~/velocity-runtime/run/paper.health.
 | `health:disk:<since>` | under 2 GB free on the iMac's disk: when it is full the ledger cannot write, and Velocity then sends nothing | yes | **repeats** every 6 hours while it lasts (`:<n>` on the id) | free space on the iMac |
 | `health:clock:<since>` | the iMac's clock is 30 seconds or more off | yes | once | turn on "Set time and date automatically" |
 | `health:backup:<since>` | no complete backup set in 36 hours | no | once | `~/velocity-runtime/logs/housekeeping.log`, `docs/runbooks/BACKUP_AND_RESTORE.md` |
-| `health:process:<last>` | the service has not rewritten its health file for 5 minutes: it is not running or its loop is stuck (the watchdog, run from outside the service) | yes | once per outage | `launchctl print gui/$(id -u)/com.velocity.paper` and the log |
+| `health:process:<last>` | the service has not rewritten its health file for 5 minutes: it is not running, or one step has held its loop that long (the watchdog, run from outside the service) | yes | once per outage; when the outbox cannot record it (a full disk), sent straight at the first run or two and again every 6 hours | `launchctl print gui/$(id -u)/com.velocity.paper` and the log |
 | `health-digest-<date>` | the daily digest: what needs a look, what is fine, what came back, the day's alert count | no | daily at 18:45 Pacific | what it lists |
 
 Checks that send **nothing of their own**, so no alert goes twice:
@@ -73,12 +73,13 @@ Checks that send **nothing of their own**, so no alert goes twice:
 
 - **The allow-list change** (`velocity.config.startup`, S14-P01): sent straight through the notifier at start, recorded as `config_changed.alert_sent`. Its caller, S14-P07's start sequence, is not built yet.
 - **Report requests** (`velocity.research.requests`, S06-P02, RI-7): their own list and their own `deliver()`. **Nothing calls it yet** (gap, below).
-- **An alert the outbox cannot record** (a full disk): the monitor sends it straight through the notifier, once per process.
+- **An alert the outbox cannot record** (a full disk): the monitor sends it straight through the notifier, once per process, on the outbox's retry clock (1 minute, doubling to 15), so a channel that is down is not tried at every tick.
 
 ## 7. Gaps found by this inventory (PROPOSED owners; Atlas routes)
 
 1. The report requests' delivery has no caller: the monitor can deliver that list too, once S17-P03 wires the list in PAPER (S18-P06's second session, or S17-P03).
-2. The paper day (S17-P03) wraps its events with `velocity.reporting.monitor.monitored` and builds the monitor's sources (link, newest session, clock reference, the halt book); until then the monitor runs only in tests.
+2. The paper day (S17-P03) builds the service's monitor with `velocity.reporting.monitor.for_service(...)` (the mode's outbox, the Keychain's notifier, the health file, its own reader of the halt file, the disk and backup checks), adds what it owns (the Gateway's link state, the bar store's newest session, a clock reference) and wraps its events with `monitored`; until then the monitor runs only in tests.
 3. The watchdog job (`python -m velocity.reporting.monitor --mode PAPER watchdog` every 5 minutes) is installed by S18-P08 with the other launchd jobs.
 4. A missing Telegram or Flex secret is to trip `STALE_INPUT` (ADR-002's table); no code trips it yet (S14-P07's start sequence).
 5. The clock check needs a reference time (IBKR's server time through a read-only call, or the OS's own time check); until one is wired it reads UNKNOWN.
+6. The monitor runs on the engine loop's thread, so an engine event that takes longer than 5 minutes leaves the health file stale meanwhile, and the watchdog then reports the loop as not alive (a false `health:process` alert). S18-P09's drills measure how long the paper day's events take; if one runs longer, S17-P03 chooses between a longer threshold and a monitor tick between the event's steps.

@@ -21862,6 +21862,12 @@
         "by": "juno",
         "item": "S18-P05",
         "did": "Review round 2 (diff check of 611bc6c): PASS WITH FIXES (P3 only); P1-1 and P2-1..P2-6 fixed, rechecked with own scripts; 4 new P3s; 6 of 6 round-1 survivors and 9 of 16 new mutants killed"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "kai",
+        "item": "S18-P06",
+        "did": "Second session on wip/S18-P06 (for Juno's check): for_service() builds the PAPER process's monitor in one call (outbox, Keychain notifier, its own read-only halt reader); after_event runs the whole tick when events come back to back; direct sends and the watchdog's alert on a full disk follow a retry schedule; a reader failing for a while no longer starts a new event or counts as recovered; 11 new tests (34 in the file), including a full disk stopping a monitored PAPER close, the kill command and the weekly login through the monitor, and the UNPROTECTED repeat through deliver()"
       }
     ],
     "last_weekly": "2026-W51"

@@ -1325,6 +1325,7 @@
   "velocity.ledger.halt_file": {
    "file": "velocity/ledger/halt_file.py",
    "imported_by": [
+    "velocity.reporting.monitor",
     "velocity.runtime.backup"
    ],
    "imports": [
@@ -1628,6 +1629,7 @@
     "velocity.config.loader",
     "velocity.data.bars",
     "velocity.data.calendar",
+    "velocity.ledger.halt_file",
     "velocity.reporting.alerts",
     "velocity.reporting.health",
     "velocity.reporting.login",
@@ -1635,6 +1637,7 @@
     "velocity.reporting.redact",
     "velocity.risk.approval",
     "velocity.risk.halts",
+    "velocity.runtime.backup",
     "velocity.runtime.layout"
    ],
    "tests": [
@@ -1705,6 +1708,7 @@
     "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
+    "tests/velocity/test_monitor_s18p06.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_redact.py",
     "tests/velocity/test_runtime_s18p02.py",
@@ -2312,7 +2316,8 @@
   "velocity.runtime.backup": {
    "file": "velocity/runtime/backup.py",
    "imported_by": [
-    "velocity.reporting.health"
+    "velocity.reporting.health",
+    "velocity.reporting.monitor"
    ],
    "imports": [
     "velocity.config.loader",

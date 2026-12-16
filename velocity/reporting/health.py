@@ -11,8 +11,10 @@ are risk's vetoes (§3.2). A check tells the operator, through ``velocity.report
 the reason, never ``OK`` by default (research 12 §6 rule 3, which the hero bar of S15-P02 follows too):
 
 - ``DISK``: the free space on the ledger's volume (``read_free_bytes``);
-- ``PROCESS``: the engine loop's last sign of life, its heartbeat (``Monitor.beat``). From outside the process, a
-  health file older than ``HEALTH_STALE_AFTER`` says the same (``read_health``): a process cannot report its own end;
+- ``PROCESS``: whether the service and its loop are alive. A process cannot report its own end, and the monitor runs
+  on the engine loop's own thread, so this one is read from outside: a health file not rewritten for
+  ``HEALTH_STALE_AFTER`` (``read_health``; the watchdog, ``velocity.reporting.monitor.watchdog``). It is not a row of
+  the file;
 - ``GATEWAY``: the link state (``velocity.broker.link.LinkStatus``);
 - ``DATA``: the newest session the data refresh stored against the session that should be in by now
   (``expected_session``);
@@ -55,7 +57,6 @@ GIB = 1024 ** 3
 # warning comes first; below 2 GiB a day's logs, ledger and refresh could fill the disk, and the ledger then stops sends
 DISK_WARN_BYTES = 10 * GIB
 DISK_FAIL_BYTES = 2 * GIB
-PROCESS_STALE_AFTER = dt.timedelta(minutes=5)  # five ticks of the monitor without a heartbeat
 HEALTH_STALE_AFTER = dt.timedelta(minutes=5)  # a health file older than this: the service or its loop is not alive
 DATA_READY_AFTER = dt.timedelta(hours=3)  # a session's bars are expected this long after its close (S17-P02 decides)
 CLOCK_WARN = dt.timedelta(seconds=2)
@@ -158,19 +159,6 @@ def disk(free_bytes: int | None, *, at: dt.datetime) -> Check:
         return Check(Name.DISK, Level.WARN, f"{_size(free_bytes)} free on the iMac's disk; the daily backup stops "
                      "below 5 GB. Free some space this week.", at)
     return Check(Name.DISK, Level.OK, f"{_size(free_bytes)} free", at)
-
-
-def process(last_beat: dt.datetime | None, *, at: dt.datetime) -> Check:
-    """The engine loop's last sign of life (``Monitor.beat``)."""
-    if last_beat is None:
-        return unknown(Name.PROCESS, "the engine loop has not given a sign of life yet", at)
-    age = _utc(at, "at") - _utc(last_beat, "last_beat")
-    if age > PROCESS_STALE_AFTER:
-        return Check(Name.PROCESS, Level.FAIL, f"the engine loop has given no sign of life for {_span(age)}: it may "
-                     "be stuck. Nothing new is decided meanwhile; resting stops stay at IBKR. Look at "
-                     "~/velocity-runtime/logs/paper.log, then restart the service (launchctl kickstart -k "
-                     "gui/$(id -u)/com.velocity.paper).", at)
-    return Check(Name.PROCESS, Level.OK, f"the engine loop was alive {int(age.total_seconds())} seconds ago", at)
 
 
 GATEWAY_FAIL = {LinkState.DOWN: "is down or logged out", LinkState.LINK_LOST: "has lost its link to IBKR (1100)",
