@@ -195,8 +195,8 @@ from velocity.risk.account import account_at_send, account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id, verify
 from velocity.risk.ceiling import D18, SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.halt_history import EVENT_KIND, HaltHistory, event_key, event_record
-from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
-                                  has_decision, is_sale_of, money_for, sale_id)
+from velocity.risk.halts import (Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger, halt_alert,
+                                  has_decision, is_sale_of, money_for, overdue_alert, sale_id, state_alert)
 from velocity.risk.limits import LIVE_MODES, Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, confirm_record, review_record
 from velocity.risk.sellers import exit_vetoes, read_stop_inputs, stop_quantity
@@ -1147,21 +1147,16 @@ class Risk:
             return
         now = self._market.now()
         if state.problem:
-            self._alert(f"halt-state:{state.session.isoformat()}", f"the halt state cannot be read or kept "
-                        f"({state.problem}): no new entries until it is repaired", True, now)
-        for h in state.halts:
-            where = "the whole account" if h.security_id is None else h.security_id
-            urgent = TABLE[h.trigger].urgent or h.policy is Policy.FLATTEN
-            self._alert(f"halt:{h.halt_id}", f"{h.trigger.value} halt, {h.policy.value} on {where}: {h.text}",
-                        urgent, now)
+            self._alert(*state_alert(state), now)
+        for h in state.halts:  # the texts are halts.halt_alert's, shared with S18-P06's wall-clock monitor
+            self._alert(*halt_alert(h), now)
         for r in self._halts.releases():
             self._alert(f"released:{r.halt_id}", f"{r.halt_id} released by {r.by} ({r.words}); it ends after "
                         f"{r.after.isoformat()}", False, now)
-        for p in self._halts.overdue(now):  # UNRESOLVED: once, with its key and age (Finch's S5 note, rule 5)
-            age = int((now - p.set_at).total_seconds() // 60)
-            self._alert(f"overdue:{p.key}", f"the result of {p.security_id} ({p.key}) is still unknown {age} minutes "
-                        f"after it was registered (deadline {p.deadline:%Y-%m-%d %H:%M} UTC): new entries stay "
-                        "blocked until the commission report or the next Flex statement resolves it", True, now)
+        # UNRESOLVED: once, with its key and age (Finch's S5 note, rule 5). Here only at the engine's events, on the
+        # event clock; the monitor checks the wall clock between them (Juno's S12-P05 review P2-2)
+        for p in self._halts.overdue(now):
+            self._alert(*overdue_alert(p, now), now)
 
     def _alert_exit(self, p: Proposal, verdict: Vetoed, exposure: Exposure | None, at: dt.datetime) -> None:
         """Juno's S12-P02 review N2: an exit risk vetoes on a held position (or one whose exposure cannot be read) is
