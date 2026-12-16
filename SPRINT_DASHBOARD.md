@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 153 · Vera 28 · Juno 202 · Piper 15 · Finch 3 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 153 · Vera 28 · Juno 203 · Piper 15 · Finch 3 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
 | 🔧 Kai | Senior developer | 2026-12-10 · S13-P10: Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
-| ✅ Juno | Reviewer | 2026-12-16 · S14-P03: Design round 2 check: PASS WITH FIXES (19/19 fixed; 5 new P2, 12 P3) |
+| ✅ Juno | Reviewer | 2026-12-16 · S18-P05: Review round 1 of 4e5fef4/d307579: PASS WITH FIXES; 1 P1 (rehearse --scratch writes live paths), 6 P2, 13 P3; 18 of 24 own mutants killed; race, audit-hook and probe scripts |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-12-16 · S18-P05: built backups, rehearsal restore, log rotation and the operator-only ledger restore (allocator never rolled back); 32 tests; to REVIEW for Juno |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |

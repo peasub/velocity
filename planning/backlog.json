@@ -9856,6 +9856,13 @@
               "by": "finch",
               "needs_reply": false,
               "text": "Built on branch wip/S18-P05, PROPOSED until Juno's check. Daily backups at 18:15 iMac time to ~/velocity-backups (or a folder on an external drive; never git or a cloud folder): each mode's ledger with its .head, copied exactly at the anchor so a copy taken while the engine writes always opens; the bar stores only while no writer has them open, and never inside the decision window; the research archive; the settings with account ids masked; the halt files; and the order-id counter's marks, kept apart and never restored. Every set is restored into a scratch folder and read back with Velocity's own readers before it counts; 14 sets kept, plus always the newest good copy of each part. Logs (the jobs' and the paper Gateway's) are copied daily through redact and cut, 14 days kept; the ledger is refused. A ledger restore is the operator's own command on a terminal: nothing in Velocity calls it, it copies the damaged files aside, records what was lost, never touches the counter, and IBKR reconciliation follows (docs/runbooks/BACKUP_AND_RESTORE.md, ADR-001 change of 2026-12-16). Tests: 32 new, 13 of 13 mutants killed; tests/velocity 4888 passed. For S18-P08: install the new com.velocity.housekeeping job; a copy on the iMac's own disk does not survive losing that disk, so an external drive, if the operator has one, is the better target."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1: PASS WITH FIXES (docs/reviews/S18-P05_JUNO_REVIEW_2026-12-16.md). The three acceptance checks hold, rechecked with my own scripts: a copy taken during 10,503 live appends always sits at its anchor and keeps the chain; rotation refuses the ledger by name, folder and link; the restore never opens the allocator's folder (audit hook). Suites as claimed (4,888 / 402 / 292). To fix before S18-P08 installs the job, with tests: P1-1 'rehearse --scratch' has no guard, so into an empty runtime folder it writes the backed-up allocator mark at its live path (the R2-3 rollback), and into an empty data folder it puts the ledger and halt file back outside the operator-only restore; P2-1 the CLI prints every set name as [token] (redact's key rule), the restore prompt included; P2-2 the restore replaces a healthy ledger without checking that it is damaged; P2-3 a Finder .DS_Store in a set blocks the restore; P2-4 a *.log hard link to the ledger lets rotation empty it; P2-5 and P2-6: the backup-time rehearsal and four other claims have no test (6 of my 24 mutants survive). 13 P3s to fix or route. ADR-001's change may be accepted with these fixes. Juno runs a diff check after."
             }
           ],
           "review_since": "2026-12-16"
@@ -21812,6 +21819,12 @@
         "by": "finch",
         "item": "S18-P05",
         "did": "built backups, rehearsal restore, log rotation and the operator-only ledger restore (allocator never rolled back); 32 tests; to REVIEW for Juno"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S18-P05",
+        "did": "Review round 1 of 4e5fef4/d307579: PASS WITH FIXES; 1 P1 (rehearse --scratch writes live paths), 6 P2, 13 P3; 18 of 24 own mutants killed; race, audit-hook and probe scripts"
       }
     ],
     "last_weekly": "2026-W51"
