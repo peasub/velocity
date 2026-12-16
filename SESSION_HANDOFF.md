@@ -17,6 +17,9 @@
 
 ## Where things stand
 
+- **2026-12-16 (cloud, Nova/Rowan), S14-P03:** Rowan (Opus xhigh) fixed all 19 review items in one dated change (design §12; 2 P1, 6 P2, 11 P3). Five choices go beyond Juno's fixes (see §12); Remy to confirm exit bound O-12. Next: Juno's round-2 check of §12, then Kai K1/K3. Daily loop and W51 weekly review done (docs/team/WEEKLY_2026-W51.md). Claim released.
+
+
 - **2026-12-11 (cloud, Nova/Juno), S14-P03:** Juno (Opus xhigh) reviewed Rowan's reconciliation design (`docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_2026-12-11.md`): PASS WITH FIXES, 2 P1 (a CLEAN run can leave a sell resting on a flat account; a CLEAN run alone must not release halts that ADR-018 rule 5 gives to the operator's record), 6 P2, 11 P3. Next: Rowan makes one dated change for the 10 fixes, Juno checks only those sections; Kai may build K1 and K3 meanwhile, not K4, K6 or K7. Daily loop done. Claim released. S13-P06 stays open (Mac-only tasks).
 
 - **2026-12-11 (cloud, Nova/Rowan), S14-P03:** Rowan (Opus xhigh) wrote the reconciliation design (`docs/designs/S14-P03_RECONCILIATION_DESIGN_2026-12-10.md`, PROPOSED): reader-only reconciler, `velocity.reconciliation.v1` ledger record, build list K1-K9, 11 open questions. Next: Juno reviews it, then Kai builds. No code. Claim released.

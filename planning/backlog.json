@@ -15603,6 +15603,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Juno checked Rowan's reconciliation design (S14-P03): pass with fixes. Two safety gaps found: a clean run could leave a sell order resting on an empty account, and a clean run alone should not lift halts that need your record. Rowan fixes them next, then Juno re-checks. Nothing needs you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Rowan fixed all 19 points Juno raised on the reconciliation design (S14-P03), including the two safety gaps. Next Juno re-checks the changed sections, then Kai builds. Remy should confirm one exit bound. Daily loop and W51 weekly review done. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21743,8 +21750,14 @@
       {
         "date": "2026-12-16",
         "by": "nova",
-        "item": "W51",
+        "item": "S14-P03",
         "did": "Weekly review W51 held lean (docs/team/WEEKLY_2026-W51.md): top 3 are S14-P03 reconciliation, VH-05 evidence, Juno's local reviews"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "rowan",
+        "item": "S14-P03",
+        "did": "design round 1 fixes: 2 P1, 6 P2, 11 P3 in one dated change (§12)"
       }
     ],
     "last_weekly": "2026-W51"
