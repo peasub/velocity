@@ -6048,7 +6048,7 @@
               "done": true
             },
             {
-              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run [2026-12-03 cycle 25: R9-1 test, R9-2 and R9-3's first half done on wip/S08-P06-c25; R9-3's wording fixes and R9-4 still open]",
+              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run [2026-12-03 cycle 25: R9-1 test, R9-2 and R9-3's first half done on wip/S08-P06-c25; R9-4 done 2026-12-16 by Nova (S08-P12's task now puts VH-07's adoption decision before its design run); R9-3's wording fixes still wait for the next dated entry]",
               "done": false
             }
           ],
@@ -6759,7 +6759,7 @@
               "done": true
             },
             {
-              "t": "Quinn: decide in a VH07_PREREG dated entry, before the verdict run, whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins",
+              "t": "Quinn: decide in a VH07_PREREG dated entry, before the design run (Juno R9-4: design and verdict run on one set of pins), whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins",
               "done": false
             },
             {
@@ -15631,6 +15631,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Rowan fixed all 5 new points and 12 small ones in the reconciliation design. Next Juno checks only those changes (round 3); Remy confirms four trading points. Nothing needs you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Small wording fix in the plan: the VH-07 adoption decision now comes before its design run. No other package was ready for a cloud cycle that fit. Nothing needs you."
     }
   ],
   "breakthroughs": [
