@@ -6764,7 +6764,7 @@
             },
             {
               "t": "Quinn: decide in a VH07_PREREG dated entry, before the design run (Juno R9-4: design and verdict run on one set of pins), whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins",
-              "done": false
+              "done": true
             },
             {
               "t": "Mac (local): the design run from a clean clone with --out-dir docs/studies, then the verdict run (--workers 4)",
@@ -6877,6 +6877,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Parked to 2026-12-15: VH-05 cannot report before then (its pre-registered refusal cap), and this package is not on the path to paper or the $300 test, so cycles go to the order path first (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH07_PREREG third entry (2026-12-04, made before any VH-07 result) adopts VH05_PREREG Changes #8's two refusal caps and the run-time stop. New SHA-256 cfb2a6c8...01cf (pinned in scripts/run_vh07.py:87); the entry text names wip/S08-P12-c26, the reviewed commit is on c27. Juno reviewed it: PASS WITH FIXES, P3 only (docs/reviews/S08-P12_REVIEW_2026-12-16.md). The design run on the Mac can go from the merged runner, then the verdict run."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review of the VH-07 refusal-rule entry: PASS WITH FIXES. Hash chain intact, caps allowed under :86, 6 of 6 mutants killed. F1 (project map stale) and F2 (note missing) fixed at merge; F4: fix the run_vh05.py:484 docstring at its next re-pin."
             }
           ],
           "wait_until": "2026-12-15"
@@ -15747,6 +15761,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Health monitor and operator alerts (S18-P06) are built, reviewed twice and merged. Nothing runs them yet: the paper process (S17-P03) must switch them on. Two small checks remain before the package closes. No decision needed from you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The loss-streak study (VH-07) now has its refusal rules fixed and checked by Juno. Nothing has been run yet. Next is the design run on your Mac, then the verdict run. No decision needed from you."
     }
   ],
   "breakthroughs": [
@@ -21961,6 +21982,18 @@
         "by": "nova",
         "item": "S18-P06",
         "did": "Cycle: continued Kai's wip branch; Kai build and fixes, Juno rounds 1 and 2 (PASS); merged to main; package stays REVIEW for P3-8 and P3-9"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S08-P12",
+        "did": "review of VH07_PREREG third entry: PASS WITH FIXES (F1-F4, P3)"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "nova",
+        "item": "S08-P12",
+        "did": "Cycle: cherry-picked the c26 prereg change onto c27, Juno diff review PASS WITH FIXES, F1 and F2 fixed, merged; design run waits for the Mac"
       }
     ],
     "last_weekly": "2026-W51"
