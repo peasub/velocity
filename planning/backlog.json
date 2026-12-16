@@ -15968,7 +15968,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-11",
+    "last_daily": "2026-12-16",
     "log": [
       {
         "date": "2026-10-12",
@@ -21715,8 +21715,38 @@
         "by": "nova",
         "item": "S14-P03",
         "did": "Claimed for Juno's design review, recorded the verdict, released the claim; next Rowan's fix round"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "nova",
+        "item": "S14-P03",
+        "did": "Stand-up: yesterday nothing ran (5 days idle); today Rowan's fix round on the reconciliation design (10 Juno fixes), then Kai's K1/K3; blockers: S06-P10 waits on the operator, VH-05 report needs Mac prices"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "nova",
+        "item": "S06-P12",
+        "did": "Blocker meeting: S06-P12 owner Kai, next a local Drive checksum listing; S06-P10 owner operator, kept on 'Your decisions'; stale claims S06-P13 (Kai) and S18-P11 (Ari) stay local, S14-P03 resumed by Rowan today; Kai (6) and Quinn (4) over the WIP limit, no new work for them beyond one package each"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "ari",
+        "item": "S14-P03",
+        "did": "Activation check: Rowan S14-P03 fixes; Kai S14-P03 K1/K3 after Rowan; Quinn S08-P06 round-9 P3s then S08-P07 once a real VH-05 report exists; Juno S06-P13 review (local) and the S14-P03 fix check; Sage S13-P06 Mac read-only check (local); Vera S13-P12 (local); Atlas, Piper, Ellis, Remy, Finch, Orion: no ready work, stand by to save budget"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "iris",
+        "item": "S14-P03",
+        "did": "Minutes: daily loop and W51 weekly review held lean by Nova; actions: Rowan fixes S14-P03 (today), Kai builds K1/K3 next, Quinn VH-05 round-9 P3s, Juno local S06-P13 review; no operator decision taken"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "nova",
+        "item": "W51",
+        "did": "Weekly review W51 held lean (docs/team/WEEKLY_2026-W51.md): top 3 are S14-P03 reconciliation, VH-05 evidence, Juno's local reviews"
       }
     ],
-    "last_weekly": "2026-W50"
+    "last_weekly": "2026-W51"
   }
 }
