@@ -15624,6 +15624,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Juno re-checked the reconciliation design: all 19 earlier points are fixed, and she found 5 new medium points. Next Rowan makes one more change; Kai can start the safe parts of the build meanwhile. Nothing needs you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Rowan fixed all 5 new points and 12 small ones in the reconciliation design. Next Juno checks only those changes (round 3); Remy confirms four trading points. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -21778,6 +21785,12 @@
         "by": "juno",
         "item": "S14-P03",
         "did": "Design round 2 check: PASS WITH FIXES (19/19 fixed; 5 new P2, 12 P3)"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "rowan",
+        "item": "S14-P03",
+        "did": "design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2"
       }
     ],
     "last_weekly": "2026-W51"

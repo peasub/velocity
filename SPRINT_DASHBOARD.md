@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-16:** Rowan fixed all 5 new points and 12 small ones in the reconciliation design. Next Juno checks only those changes (round 3); Remy confirms four trading points. Nothing needs you.
 - **2026-12-16:** Juno re-checked the reconciliation design: all 19 earlier points are fixed, and she found 5 new medium points. Next Rowan makes one more change; Kai can start the safe parts of the build meanwhile. Nothing needs you.
 - **2026-12-16:** Rowan fixed all 19 points Juno raised on the reconciliation design (S14-P03), including the two safety gaps. Next Juno re-checks the changed sections, then Kai builds. Remy should confirm one exit bound. Daily loop and W51 weekly review done. Nothing needs you.
-- **2026-12-11:** Juno checked Rowan's reconciliation design (S14-P03): pass with fixes. Two safety gaps found: a clean run could leave a sell order resting on an empty account, and a clean run alone should not lift halts that need your record. Rowan fixes them next, then Juno re-checks. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 54 · Kai 153 · Vera 28 · Juno 202 · Piper 15 · Finch 2 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 285 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 153 · Vera 28 · Juno 202 · Piper 15 · Finch 2 · Orion 5 · Iris 42 · Ari 48 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
-| 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 1 fixes: 2 P1, 6 P2, 11 P3 in one dated change (§12) |
+| 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
 | 🔧 Kai | Senior developer | 2026-12-10 · S13-P10: Juno's P3s: round-1 fixes already on main (b096be0); closed round-2 gaps R2-P3-1, 2, 3, 5 and put P3-8's IBKR facts into S17-P07 (R2-P3-4); 2 tests + 4 cases, 6/6 own mutants killed |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-16 · S14-P03: Design round 2 check: PASS WITH FIXES (19/19 fixed; 5 new P2, 12 P3) |
