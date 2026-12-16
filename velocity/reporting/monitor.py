@@ -66,7 +66,7 @@ RETRY_FIRST = dt.timedelta(seconds=60)  # PROPOSED: a failed send is tried again
 RETRY_MAX = dt.timedelta(minutes=15)
 DIGEST_ZONE = ZoneInfo("America/Los_Angeles")  # the operator's time, as the weekly-login runbook's
 DIGEST_TIME = dt.time(18, 45)  # after the housekeeping job's daily backup at 18:15 on the iMac's clock
-DIGEST_CHARS = 140  # a check's detail in the digest is cut here, so the digest stays inside the outbox's text limit
+DIGEST_CHARS = 100  # a check's detail in the digest is cut here; the details come last (``digest_text``)
 
 
 @dataclass(frozen=True)
@@ -456,8 +456,8 @@ class _Shown:
 
 def digest_text(mode: str, day: dt.date, checks: Sequence[Check], recovered: Sequence[tuple[Name, dt.datetime]],
                 recent: Sequence[Any] | None) -> str:
-    """The daily digest: what needs a look first (FAIL, WARN, then not read), what is fine, what came back, and the
-    day's alerts. Plain words; one line per part, short enough for the outbox."""
+    """The daily digest: what needs a look (FAIL, WARN, then not read), what is fine, what came back, the day's alerts,
+    and last each check's detail, so the outbox's cut (``alerts.TEXT_CHARS``) only shortens the details."""
     order = (Level.FAIL, Level.WARN, Level.UNKNOWN)
     look = sorted((c for c in checks if c.level in order), key=lambda c: order.index(c.level))
     fine = [c.name.value for c in checks if c.level is Level.OK]
@@ -465,8 +465,7 @@ def digest_text(mode: str, day: dt.date, checks: Sequence[Check], recovered: Seq
     if not look:
         parts.append("every check is fine; nothing to do.")
     else:
-        parts.append(f"{len(look)} need a look.")
-        parts += [f"{c.name.value} {c.level.value}: {c.detail[:DIGEST_CHARS]}" for c in look]
+        parts.append(f"{len(look)} need a look: " + ", ".join(f"{c.name.value} ({c.level.value})" for c in look) + ".")
     if fine:
         parts.append(f"Fine: {', '.join(fine)}.")
     if recovered:
@@ -474,6 +473,7 @@ def digest_text(mode: str, day: dt.date, checks: Sequence[Check], recovered: Seq
     if recent is not None:
         urgent = sum(1 for a in recent if a.urgent)
         parts.append(f"Alerts in the last 24 hours: {len(recent)} ({urgent} urgent).")
+    parts += [f"{c.name.value}: {c.detail[:DIGEST_CHARS]}" for c in look]
     return " ".join(parts)
 
 

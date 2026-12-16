@@ -1,0 +1,535 @@
+"""S18-P06: health checks, the operator's messages on the wall clock, and the outbox's sender (ARCHITECTURE §6.4;
+docs/runbooks/OPERATOR_ALERTS.md; Juno's S12-P05 review P2-2 and P2-3, S12-P06 review P3-1; D19).
+
+Acceptance, with a fake notifier:
+- each check's alert fires once on its trigger and repeats only on its schedule; a full disk blocks sends (the
+  ledger's write-ahead refuses, and the operator is still told); a failed send changes no decision;
+- a halt reaches the operator once through ``deliver()``, a failed send is retried, and the overdue alert fires
+  between an OPEN and a CLOSE event on the wall clock;
+- S17-P03's account-wide ``STALE_INPUT`` trip reaches the operator through the outbox.
+
+Nothing connects to anything: the notifiers are fakes, the account ids obvious fakes, and no order is placed.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import errno
+import json
+import re
+import threading
+from decimal import Decimal as D
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from seam_scan import ROOT
+from test_decision_writer_s13p03 import CODE, EVERY_CLOSE, T, closes, paper
+from test_halts_s12p05 import bars_at_close, close
+from test_risk_engine import (AAA, BBB, CAL, DAY, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, Account, Fixed, buy, codes,
+                              flat, risk)
+from velocity.broker.link import LinkMonitor
+from velocity.engine.clock import Event, Phase, SimClock
+from velocity.engine.runner import run
+from velocity.engine.view import MarketView
+from velocity.ledger import AppendLog
+from velocity.ledger import log as ledger_log
+from velocity.ledger.halt_file import HaltFile
+from velocity.ledger.log import LedgerCorrupt
+from velocity.reporting import alerts as alerts_module
+from velocity.reporting import health as hc
+from velocity.reporting import monitor as mon
+from velocity.reporting.alerts import TEXT_CHARS, Alerts
+from velocity.reporting.health import Check, Level, Name
+from velocity.reporting.monitor import RULES, Monitor, Sources, digest_due, monitored, watchdog
+from velocity.reporting.notify import NotifyError
+from velocity.risk.halts import ADVICE, HaltBook, Trigger, halt_alert
+from velocity.runtime.layout import RuntimeLayout
+
+UTC = dt.timezone.utc
+GIB = 1024 ** 3
+T0 = dt.datetime(2026, 9, 8, 15, 0, tzinfo=UTC)  # a Tuesday, 08:00 in Los Angeles: no digest due yet
+
+
+class FakeNotifier:
+    """Records each message; ``fails`` sends raise first (``NotifyError``, or ``other`` to break the contract)."""
+
+    channel = "telegram"
+
+    def __init__(self, fails: int = 0, other: type[Exception] | None = None) -> None:
+        self.fails, self.other, self.sent, self.tried = fails, other, [], 0  # type: ignore[var-annotated]
+
+    def send(self, text: str) -> None:
+        self.tried += 1
+        if self.fails:
+            self.fails -= 1
+            raise (self.other or NotifyError)("Telegram did not take the message (URLError)")
+        self.sent.append(text)
+
+    def count(self, words: str) -> int:
+        return sum(text.count(words) for text in self.sent)
+
+
+class Readings:
+    """Sources the test sets by hand: each attribute is what its reader returns next."""
+
+    def __init__(self) -> None:
+        self.free: int | None = 50 * GIB
+        self.link = LinkMonitor.up(T0 - dt.timedelta(days=1))
+        self.newest: dt.date | None = None
+        self.skew: dt.timedelta | None = dt.timedelta(seconds=0)
+        self.backup: dt.datetime | None = T0 - dt.timedelta(hours=10)
+
+    def sources(self) -> Sources:
+        return Sources(free_bytes=lambda: self.free, link=self.link.status, newest_session=lambda: self.newest,
+                       clock_offset=lambda: self.skew, newest_backup=lambda now: self.backup)
+
+
+def outbox(tmp_path: Path, name: str = "paper.jsonl") -> Alerts:
+    return Alerts("PAPER", tmp_path / name)
+
+
+def monitor(tmp_path: Path, readings: Readings | None = None, notifier: Any = None, **kw: Any) -> Monitor:
+    kw.setdefault("alerts", outbox(tmp_path))
+    kw.setdefault("health_path", tmp_path / "paper.health.json")
+    kw.setdefault("calendar", CAL)
+    return Monitor("PAPER", notifier=notifier, sources=(readings or Readings()).sources(), **kw)
+
+
+def every(start: dt.datetime, hours: float, step_minutes: int = 10) -> list[dt.datetime]:
+    return [start + dt.timedelta(minutes=m) for m in range(0, int(hours * 60) + 1, step_minutes)]
+
+
+# --------------------------------------------------------------------------- the checks (pure)
+
+
+def test_a_check_whose_source_was_not_read_is_unknown_never_ok() -> None:
+    found = [hc.disk(None, at=T0), hc.gateway(None, at=T0), hc.data(None, DAY, at=T0), hc.data(DAY, None, at=T0),
+             hc.clock(None, at=T0), hc.delivery(None, at=T0), hc.disk(-1, at=T0)]
+    assert {c.level for c in found} == {Level.UNKNOWN} and all(c.detail.startswith("not read") for c in found)
+    m = Monitor("PAPER", alerts=None)  # nothing wired: every in-process check says so
+    assert {c.level for c in m.checks(T0)} == {Level.UNKNOWN}
+    assert hc.Health("PAPER", T0, m.checks(T0)).level is Level.UNKNOWN  # never fine by default
+
+
+def test_disk_gateway_clock_backup_and_delivery_levels_known_answers() -> None:
+    assert [hc.disk(n * GIB, at=T0).level for n in (50, 9, 1)] == [Level.OK, Level.WARN, Level.FAIL]
+    assert "ledger cannot write" in hc.disk(GIB, at=T0).detail and "1.0 GB" in hc.disk(GIB, at=T0).detail
+    link = LinkMonitor(T0)
+    assert hc.gateway(link.status(), at=T0).level is Level.FAIL
+    link.connected(T0)
+    assert hc.gateway(link.status(), at=T0).level is Level.WARN  # reads only, until a fresh read
+    link.fresh_read(lambda: None, T0)
+    assert hc.gateway(link.status(), at=T0).level is Level.OK
+    link.system(1100, T0)
+    assert "1100" in hc.gateway(link.status(), at=T0).detail
+    sec = dt.timedelta(seconds=1)
+    assert [hc.clock(s * sec, at=T0).level for s in (0, 3, -45)] == [Level.OK, Level.WARN, Level.FAIL]
+    assert "behind" in hc.clock(-45 * sec, at=T0).detail
+    before, after = T0, T0 + dt.timedelta(seconds=2)
+    assert hc.offset(T0 - dt.timedelta(seconds=9), before, after) == dt.timedelta(seconds=10)  # the midpoint
+    assert [hc.backup(T0 - dt.timedelta(hours=h), at=T0).level for h in (20, 40)] == [Level.OK, Level.FAIL]
+    assert hc.backup(None, at=T0).level is Level.FAIL
+    late = T0 - dt.timedelta(minutes=20)
+    assert hc.delivery([], at=T0).level is Level.OK
+    assert hc.delivery([(False, late)], at=T0).level is Level.WARN
+    assert hc.delivery([(True, late), (True, T0)], at=T0).level is Level.FAIL
+
+
+def test_data_age_counts_the_sessions_behind_the_one_expected_by_now() -> None:
+    s = SESSIONS
+    assert hc.expected_session(CAL, close(s[3]) + dt.timedelta(hours=2)) == s[2]  # the refresh's time not come yet
+    assert hc.expected_session(CAL, close(s[3]) + dt.timedelta(hours=3)) == s[3]
+    behind = hc.data(s[0], s[3], at=T0, calendar=CAL)
+    assert behind.level is Level.FAIL and "3 sessions behind" in behind.detail and "no new buys" in behind.detail
+    assert hc.data(s[3], s[3], at=T0).level is Level.OK
+
+
+def test_the_backup_reader_takes_the_newest_complete_set(tmp_path: Path) -> None:
+    for name, complete in (("20260906T011500Z", True), ("20260907T011500Z", False)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "MANIFEST.json").write_text(json.dumps({"schema": "velocity.backup.v1", "set": name,
+                                                                   "complete": complete, "parts": []}))
+    assert hc.read_newest_backup(tmp_path, T0) == dt.datetime(2026, 9, 6, 1, 15, tzinfo=UTC)
+    assert hc.read_newest_backup(tmp_path / "missing", T0) is None
+    assert hc.read_free_bytes(tmp_path / "not" / "yet") > 0  # the nearest folder that exists
+
+
+# --------------------------------------------------------------------------- the health file
+
+
+def test_the_health_file_is_written_whole_and_read_back_and_a_stale_one_says_so(tmp_path: Path) -> None:
+    path = RuntimeLayout(tmp_path / "velocity-runtime").health_path("PAPER")
+    assert path.name == "paper.health.json" and path.parent.name == "run"
+    read = hc.read_health(path, T0)
+    assert read.health is None and not read.alive and "no health file" in str(read.problem)
+    readings = Readings()
+    readings.free = GIB
+    m = monitor(tmp_path, readings, health_path=path)
+    m.tick(T0)
+    raw = json.loads(path.read_text())
+    assert raw["schema"] == "velocity.health.v1" and raw["mode"] == "PAPER" and raw["level"] == "FAIL"
+    assert {c["name"] for c in raw["checks"]} == {n.value for n in mon.IN_PROCESS}
+    assert not list(path.parent.glob("*.tmp.*"))  # an atomic replace leaves no temporary file
+    fresh = hc.read_health(path, T0 + dt.timedelta(minutes=4))
+    assert fresh.alive and fresh.health.check(Name.DISK).level is Level.FAIL  # type: ignore[union-attr]
+    stale = hc.read_health(path, T0 + dt.timedelta(minutes=6))
+    assert not stale.alive and stale.health is not None and "not alive" in str(stale.problem)
+    path.write_text("{not json")
+    broken = hc.read_health(path, T0)
+    assert broken.health is None and not broken.alive and "cannot be read" in str(broken.problem)
+
+
+def test_free_text_in_checks_and_messages_passes_redact(tmp_path: Path) -> None:
+    check = Check(Name.DATA, Level.FAIL, "account DU1234567 and token=abcdef1234567890", T0)
+    assert "DU1234567" not in check.detail and "DU*****67" in check.detail and "abcdef1234567890" not in check.detail
+    notifier = FakeNotifier()
+    book = HaltBook("PAPER", HaltFile(tmp_path / "halts.json"), sessions=CAL)
+    book.trip(Trigger.STALE_INPUT, text="the refresh for DU7654321 failed", at=close(DAY) + dt.timedelta(hours=4))
+    monitor(tmp_path, notifier=notifier, halts=book).tick(close(DAY) + dt.timedelta(hours=4, minutes=1))
+    assert notifier.sent and all("DU7654321" not in text for text in notifier.sent)
+    assert any("DU*****21" in text for text in notifier.sent)
+
+
+# --------------------------------------------------------------------------- against alarm fatigue
+
+
+def test_each_checks_alert_fires_once_and_repeats_only_on_its_schedule(tmp_path: Path) -> None:
+    """The disk repeats every six hours while full (its named schedule); the clock and the backup are told once;
+    the Gateway and the data send nothing of their own (S13-P05's login alert and the STALE_INPUT halt tell), and the
+    Gateway-down alert of S13-P05 comes once per outage."""
+    readings = Readings()
+    readings.free, readings.skew, readings.backup = GIB, dt.timedelta(minutes=2), None
+    readings.newest = SESSIONS[0]
+    readings.link = LinkMonitor(T0)  # never connected: DOWN since T0
+    notifier = FakeNotifier()
+    m = monitor(tmp_path, readings, notifier)
+    for now in every(T0, 13):  # 08:00 to 21:00 Pacific
+        m.tick(now)
+    ids = [a.alert_id for a in m._alerts.all()]  # type: ignore[union-attr]
+    disk = [i for i in ids if i.startswith("health:disk:")]
+    assert disk == ["health:disk:20260908T150000Z", "health:disk:20260908T150000Z:1",
+                    "health:disk:20260908T150000Z:2"]  # at once, after 6 hours and after 12
+    assert notifier.count("URGENT: only 1.0 GB free") == 1 and notifier.count("URGENT: Still so: only 1.0 GB") == 2
+    assert [i for i in ids if i.startswith("health:clock:")] == ["health:clock:20260908T150000Z"]
+    assert [i for i in ids if i.startswith("health:backup:")] == ["health:backup:20260908T150000Z"]
+    assert not any(i.startswith(("health:gateway", "health:data", "health:delivery")) for i in ids)
+    assert [i for i in ids if i.startswith("ibkr-gateway-down-")] == ["ibkr-gateway-down-20260908T150000Z"]
+    assert notifier.count("URGENT: IB Gateway is down or logged out") == 1  # the digest names it too, once a day
+    assert [i for i in ids if i.startswith("health-digest-")] == ["health-digest-2026-09-08"]
+    urgent = {a.alert_id: a.urgent for a in m._alerts.all()}  # type: ignore[union-attr]
+    assert urgent["health:disk:20260908T150000Z"] and urgent["health:clock:20260908T150000Z"]
+    assert not urgent["health:backup:20260908T150000Z"] and not urgent["health-digest-2026-09-08"]
+    assert RULES[Name.DISK].repeat == dt.timedelta(hours=6)
+    assert [n for n, r in RULES.items() if r.repeat is not None] == [Name.DISK]
+    assert {n for n, r in RULES.items() if not r.message} == {Name.GATEWAY, Name.DATA, Name.DELIVERY}
+    assert all(r.told_by for r in RULES.values() if not r.message)
+
+
+def test_an_event_from_before_a_restart_is_not_told_again_and_a_new_one_is(tmp_path: Path) -> None:
+    readings = Readings()
+    readings.free = GIB
+    notifier = FakeNotifier()
+    monitor(tmp_path, readings, notifier).tick(T0)
+    restarted = monitor(tmp_path, readings, notifier)  # a new process: the health file keeps the event's start
+    restarted.tick(T0 + dt.timedelta(minutes=30))
+    assert notifier.count("URGENT: only 1.0 GB free") == 1
+    readings.free = 50 * GIB
+    restarted.tick(T0 + dt.timedelta(hours=1))  # the event ends
+    readings.free = GIB
+    restarted.tick(T0 + dt.timedelta(hours=2))  # a new event: a new message
+    assert notifier.count("URGENT: only 1.0 GB free") == 2
+    restarted.tick(T0 + dt.timedelta(hours=11))  # 18:00 Pacific + 1 h: the digest names the recovery
+    digest = [t for t in notifier.sent if "Daily health" in t]
+    assert len(digest) == 1 and "Back to normal: DISK at 16:00 UTC" in digest[0] and "DISK (FAIL)" in digest[0]
+
+
+def test_the_daily_digest_comes_once_a_day_and_says_what_to_do(tmp_path: Path) -> None:
+    pacific = dt.timezone(dt.timedelta(hours=-7))  # September: daylight time in Los Angeles
+    before = dt.datetime(2026, 9, 8, 18, 44, tzinfo=pacific)
+    assert digest_due(before) is None and digest_due(before + dt.timedelta(minutes=1)) == dt.date(2026, 9, 8)
+    readings = Readings()
+    notifier = FakeNotifier()
+    m = monitor(tmp_path, readings, notifier)
+    for now in (before, before + dt.timedelta(minutes=1), before + dt.timedelta(minutes=45)):
+        m.tick(now)
+    m.tick(before + dt.timedelta(days=1, minutes=1))
+    digests = [t for t in notifier.sent if "Daily health" in t]
+    assert len(digests) == 2 and "2026-09-08" in digests[0] and "2026-09-09" in digests[1]
+    assert "1 need a look: DATA (UNKNOWN)." in digests[0] and "DATA: not read" in digests[0]  # no data source here
+    assert "Fine: DISK, GATEWAY, CLOCK, BACKUP, DELIVERY." in digests[0]
+    assert "Alerts in the last 24 hours" in digests[0]
+    readings.newest = SESSIONS[-1]
+    (tmp_path / "other").mkdir()
+    quiet = monitor(tmp_path / "other", readings, FakeNotifier())
+    text = mon.digest_text("PAPER", dt.date(2026, 9, 8), quiet.checks(before), [], [])
+    assert "every check is fine; nothing to do." in text and len(text) < TEXT_CHARS
+
+
+# --------------------------------------------------------------------------- a full disk
+
+
+def test_a_full_disk_blocks_the_ledgers_write_ahead_and_so_every_send(tmp_path: Path,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """ARCHITECTURE §5.1 rule 1: an intent is written and fsynced before ``place()``. On a full disk the ledger's
+    append fails, the ledger breaks, and every later append (the next intent) is refused, so nothing can be sent. The
+    block is the ledger's own; the disk check only tells the operator, and does so even when the outbox cannot write."""
+    ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
+    real_write = ledger_log.os.write
+
+    def full(fd: int, data: bytes) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(ledger_log.os, "write", full)
+    with pytest.raises(OSError, match="No space"):
+        ledger.append("config_loaded", {"mode": "PAPER", "config_hash": "c" * 64, "git_commit": "a" * 40})
+    monkeypatch.setattr(ledger_log.os, "write", real_write)
+    with pytest.raises(LedgerCorrupt, match="new orders halt"):
+        ledger.append("config_loaded", {"mode": "PAPER", "config_hash": "d" * 64, "git_commit": "a" * 40})
+    ledger.close()
+
+    def no_space(path: Path, records: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(alerts_module, "append_lines", no_space)  # the outbox shares the full disk
+    readings = Readings()
+    readings.free = 0
+    notifier = FakeNotifier(fails=1)
+    m = monitor(tmp_path, readings, notifier)
+    for now in every(T0, 1, step_minutes=5):
+        m.tick(now)
+    assert notifier.count("only 0.0 GB free") == 1 and "URGENT" in notifier.sent[0]  # told once, the failure retried
+    assert m._alerts.all() == []  # type: ignore[union-attr]  # nothing could be recorded
+
+
+# --------------------------------------------------------------------------- telemetry only
+
+
+@pytest.mark.parametrize("broken", [NotifyError, RuntimeError, OSError])
+def test_a_failed_send_changes_no_decision(tmp_path: Path, broken: type[Exception]) -> None:
+    r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT),
+             exposure=Fixed(flat("300000")))
+    r.halts.trip(Trigger.UNEXPLAINED_QTY, text="held 12, expected 10, no execution explains it", at=close(DAY))
+    first = r.review(buy(BBB, qty=5, limit="50", stop="48"))
+    halts, records = r.halts.halts(), list(r._ledger.records())  # type: ignore[attr-defined]
+    notifier = FakeNotifier(fails=10**6, other=None if broken is NotifyError else broken)
+    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts,
+                health_path=tmp_path / "h.json")
+    for now in every(close(DAY), 2, step_minutes=1):
+        m.tick(now)
+        m.after_event(now)
+    assert notifier.tried > 0 and notifier.sent == []
+    assert r.halts.halts() == halts and list(r._ledger.records()) == records  # type: ignore[attr-defined]
+    second = r.review(buy(BBB, qty=5, limit="50", stop="48"))
+    assert codes(first) == codes(second) and "HALT_UNEXPLAINED_QTY" in codes(second)
+    assert [a.alert_id for a in r.alerts.pending()][0].startswith("halt:UNEXPLAINED_QTY")  # type: ignore[union-attr]
+
+
+def test_a_failed_send_is_retried_after_its_wait_and_told_once(tmp_path: Path) -> None:
+    notifier = FakeNotifier(fails=2)
+    alerts = outbox(tmp_path)
+    alerts.add("halt:x", "a halt", urgent=True, at=T0)
+    m = Monitor("PAPER", alerts=alerts, notifier=notifier)
+    seconds = (0, 30, 60, 120, 179, 180, 240)
+    tried = [m.deliver(T0 + dt.timedelta(seconds=s)) is not None for s in seconds]
+    assert tried == [True, False, True, False, False, True, True]  # waits of 60 s, then 120 s; nothing left after
+    assert notifier.tried == 3 and notifier.count("a halt") == 1 and alerts.pending() == []
+    alerts.add("halt:y", "another halt", urgent=True, at=T0)
+    failing = FakeNotifier(fails=1)
+    n = Monitor("PAPER", alerts=alerts, notifier=failing)
+    n.deliver(T0)
+    assert n.after_event(T0 + dt.timedelta(seconds=1)).delivery.sent == ("halt:y",)  # type: ignore[union-attr]
+
+
+def test_a_replay_never_sends_and_a_monitor_never_uses_another_modes_outbox(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="never sends"):
+        Monitor("BACKTEST", alerts=Alerts("BACKTEST"), notifier=FakeNotifier())
+    with pytest.raises(ValueError, match="its own mode's outbox"):
+        Monitor("LIVE", alerts=outbox(tmp_path))
+    replay = Monitor("BACKTEST", alerts=Alerts("BACKTEST"))
+    replay._alerts.add("halt:x", "a replay's halt", urgent=True, at=T0)  # type: ignore[union-attr]
+    assert replay.tick(T0).delivery is None and replay.after_event(T0).delivery is None
+    no_notifier = Monitor("PAPER", alerts=outbox(tmp_path))
+    assert no_notifier.deliver(T0) is None  # the alerts wait in the outbox; DELIVERY turns FAIL after 15 minutes
+
+
+# --------------------------------------------------------------------------- P2-3: a halt reaches the operator once
+
+
+def test_a_halt_reaches_the_operator_once_through_deliver_and_a_failed_send_changes_no_decision(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A PAPER run on the real clock (S13-P03's harness): the daily halt of T's close reaches the operator once,
+    delivered after the event by ``monitored``; the same run with every send failing writes the same journal."""
+    journals, notifiers = [], []
+    for fails in (0, 10**6):
+        folder = tmp_path / f"run-{fails}"
+        folder.mkdir()
+        ledger = AppendLog.open(folder / "paper.jsonl", mode="PAPER")
+        real, r, desk, wall = paper(monkeypatch, folder, ledger)
+        notifier = FakeNotifier(fails=fails)
+        m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts,
+                    health_path=folder / "paper.health.json")
+        events = monitored(closes(wall), m, stop=threading.Event(), wall=lambda: wall[0])
+        journals.append(run(events, real, MarketView(bars_at_close(), real), EVERY_CLOSE, desk, r, ledger=ledger,
+                            **CODE))
+        notifiers.append(notifier)
+        ledger.close()
+    told, failed = notifiers
+    assert told.count("DAILY_LOSS halt, STOP_ENTRIES on the whole account.") == 1
+    assert told.count(ADVICE[Trigger.DAILY_LOSS]) == 1
+    assert failed.sent == [] and failed.tried >= 2
+    strip = (lambda journal: [{k: v for k, v in line.items() if k not in ("approval_id", "created_at")}
+                              for line in journal])
+    assert strip(journals[0]) == strip(journals[1])  # telemetry: the decisions do not depend on the sends
+
+
+def test_monitored_ticks_between_events_delivers_after_each_and_stops_on_sigterm(tmp_path: Path) -> None:
+    wall = [T0]
+    stop = threading.Event()
+    calls: list[str] = []
+
+    class Spy(Monitor):
+        def tick(self, now: dt.datetime) -> Any:
+            calls.append(f"tick {now:%H:%M}")
+            return super().tick(now)
+
+        def after_event(self, now: dt.datetime) -> Any:
+            calls.append(f"after {now:%H:%M}")
+            return super().after_event(now)
+
+    def sleep(seconds: float) -> None:
+        wall[0] += dt.timedelta(seconds=seconds)
+        if wall[0] >= T0 + dt.timedelta(minutes=10):
+            stop.set()
+
+    m = Spy("PAPER", alerts=outbox(tmp_path), notifier=FakeNotifier())
+    events = [Event(T0 + dt.timedelta(minutes=2), Phase.OPEN, DAY), Event(T0 + dt.timedelta(hours=7), Phase.CLOSE, DAY)]
+    got = list(monitored(events, m, stop=stop, wall=lambda: wall[0], sleep=sleep))
+    assert got == events[:1]  # the stop ends the wait for the second event: nothing more is yielded
+    assert calls[:4] == ["after 15:00", "tick 15:00", "tick 15:01", "after 15:02"]
+    assert calls[4:] == [f"tick 15:{m:02d}" for m in range(2, 10)]
+
+
+# --------------------------------------------------------------------------- P2-2: the overdue alert on the wall clock
+
+
+def test_the_overdue_alert_fires_between_an_open_and_a_close_on_the_wall_clock(tmp_path: Path) -> None:
+    """Juno's probe, made a test: the event clock stands at the OPEN, a result is registered a minute later and is
+    overdue 30 minutes after; risk, on the event clock, records nothing, and the monitor, on the wall clock, tells the
+    operator within a tick. Decision state stays on the event clock, and the CLOSE does not tell it again."""
+    opening = CAL.open_utc(DAY)
+    clock = SimClock(CAL)
+    clock.advance(Event(opening, Phase.OPEN, DAY))
+    r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), clock=clock,
+             exposure=Fixed(flat("300000")))
+    set_at = opening + dt.timedelta(minutes=1)
+    r.halts.pending("e1", security_id=AAA, session=DAY, worst=D("-1"), counted=D("0"), why="no commission report yet",
+                    at=set_at)
+    notifier = FakeNotifier()
+    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts)
+    for minutes in range(1, 31):  # each minute up to the deadline: no overdue alert yet
+        r.halt_state()
+        m.tick(set_at + dt.timedelta(minutes=minutes) - dt.timedelta(seconds=1))
+    assert notifier.count("is still unknown") == 0
+    m.tick(set_at + dt.timedelta(minutes=30))  # the deadline, between the OPEN and the CLOSE
+    assert notifier.count("the result of NASDAQ:AAA (e1) is still unknown 30 minutes") == 1
+    assert "URGENT" in next(t for t in notifier.sent if "e1) is still unknown" in t)
+    assert clock.now() == opening  # the event clock did not move
+    clock.advance(Event(CAL.close_utc(DAY), Phase.CLOSE, DAY))
+    r.halt_state(DAY)  # risk's own check at the CLOSE: the same id, so not told again
+    m.after_event(CAL.close_utc(DAY))
+    assert notifier.count("is still unknown") == 1
+
+
+# --------------------------------------------------------------------------- P3-1: S17-P03's STALE_INPUT trip
+
+
+def test_the_account_wide_stale_input_trip_reaches_the_operator_through_the_outbox(tmp_path: Path) -> None:
+    """Juno's S12-P06 review P3-1 (routed by S13-P10): the data refresh's account-wide trip, as S17-P03 makes it on the
+    mode's halt file, reaches the operator through the outbox once, with what to do; risk's own check later records
+    the same id, so it is not told twice."""
+    path = tmp_path / "halts.json"
+    late = close(DAY) + dt.timedelta(hours=4)
+    refresh = HaltBook("PAPER", HaltFile(path), sessions=CAL)  # the paper day's own book (S17-P03)
+    halt = refresh.trip(Trigger.STALE_INPUT, text=f"the data refresh for {DAY} did not finish by 20:00 ET", at=late)
+    alerts = outbox(tmp_path)
+    notifier = FakeNotifier()
+    m = Monitor("PAPER", alerts=alerts, notifier=notifier, calendar=CAL,
+                halts=HaltBook("PAPER", HaltFile(path), sessions=CAL))  # its own reader of the same file
+    m.tick(late + dt.timedelta(minutes=1))
+    m.tick(late + dt.timedelta(minutes=2))
+    alert_id, text, urgent = halt_alert(halt)
+    assert [a.alert_id for a in alerts.all()] == [alert_id] and not urgent
+    assert notifier.count("STALE_INPUT halt, STOP_ENTRIES on the whole account.") == 1
+    assert notifier.count(ADVICE[Trigger.STALE_INPUT]) == 1 and notifier.count("did not finish by 20:00 ET") == 1
+    clock = SimClock(CAL)
+    clock.advance(Event(close(SESSIONS[SESSIONS.index(DAY) + 1]), Phase.CLOSE, SESSIONS[SESSIONS.index(DAY) + 1]))
+    r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), clock=clock,
+             halts=HaltBook("PAPER", HaltFile(path), sessions=CAL), alerts=alerts, exposure=Fixed(flat("300000")))
+    assert Trigger.STALE_INPUT in {h.trigger for h in r.halt_state().halts}
+    m.after_event(close(DAY) + dt.timedelta(days=1))
+    assert notifier.count("STALE_INPUT halt") == 1
+
+
+def test_every_trigger_says_what_to_do_before_its_reason() -> None:
+    assert set(ADVICE) == set(Trigger) and all(text.strip().endswith(".") for text in ADVICE.values())
+    book = HaltBook("BACKTEST", sessions=CAL)
+    halt = book.trip(Trigger.STALE_INPUT, text="x" * 2000, at=close(DAY))
+    _, text, _ = halt_alert(halt)
+    alerts = Alerts("BACKTEST")
+    alerts.add("halt:long", text, at=close(DAY))
+    assert ADVICE[Trigger.STALE_INPUT] in alerts.all()[0].text  # the outbox's cut shortens only the reason
+
+
+# --------------------------------------------------------------------------- the watchdog (from outside)
+
+
+def test_the_watchdog_tells_once_when_the_service_is_not_alive(tmp_path: Path) -> None:
+    path = tmp_path / "paper.health.json"
+    alerts = outbox(tmp_path)
+    notifier = FakeNotifier()
+    assert watchdog("PAPER", path, alerts, notifier, T0) == "health:process:never"
+    assert watchdog("PAPER", path, alerts, notifier, T0 + dt.timedelta(minutes=5)) == "health:process:never"
+    assert notifier.count("service is not running") == 1 and "URGENT" in notifier.sent[0]
+    m = Monitor("PAPER", alerts=None, health_path=path)
+    m.tick(T0 + dt.timedelta(minutes=10))
+    assert watchdog("PAPER", path, alerts, notifier, T0 + dt.timedelta(minutes=14)) is None  # alive
+    found = watchdog("PAPER", path, alerts, notifier, T0 + dt.timedelta(minutes=16))
+    assert found == "health:process:20260908T151000Z" and notifier.count("service is not running since") == 1
+
+
+def test_the_status_command_reads_the_health_file_and_never_writes(tmp_path: Path,
+                                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    assert mon.main(["--mode", "PAPER", "status"], home=tmp_path) == 1
+    assert "NOT ALIVE" in capsys.readouterr().out and not (tmp_path / "velocity-runtime").exists()
+    path = RuntimeLayout(tmp_path / "velocity-runtime").health_path("PAPER")
+    Monitor("PAPER", alerts=None, health_path=path).tick(dt.datetime.now(UTC))
+    assert mon.main(["--mode", "PAPER", "status"], home=tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "PAPER: alive" in out and "DISK" in out
+    notifier = FakeNotifier()
+    assert mon.main(["--mode", "PAPER", "watchdog"], home=tmp_path, notifier_from=lambda: notifier) == 0
+    assert notifier.sent == []
+
+
+# --------------------------------------------------------------------------- the inventory (task 3)
+
+
+ALERT_ID = re.compile(r"""(?:_alert|\.add|_record|_warn|alert_id["']?\s*[=:]|alert\()\(?\s*f?["']([a-z][a-z-]*?)"""
+                      r"""(?::|-\{|\{)""")
+
+
+def test_the_inventory_lists_every_alert_the_code_records() -> None:
+    """docs/runbooks/OPERATOR_ALERTS.md names every alert id prefix the code records or sends, so a new alert is
+    checked against the list and none is sent twice."""
+    doc = (ROOT / "docs" / "runbooks" / "OPERATOR_ALERTS.md").read_text(encoding="utf-8")
+    found: set[str] = set()
+    for path in (ROOT / "velocity").rglob("*.py"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            found.update(ALERT_ID.findall(line))
+    found |= {"halt", "overdue", "halt-state", "health", "health-digest", "ibkr-weekly-login", "ibkr-gateway-down"}
+    assert {"plan", "resume", "hold", "kept-order", "stop-clamped", "service-stopped", "service-refused",
+            "restart-record"} <= found
+    missing = sorted(p for p in found if f"`{p}" not in doc)
+    assert missing == [], missing
