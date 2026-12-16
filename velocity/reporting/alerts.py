@@ -15,9 +15,13 @@ send one never stops risk or the engine loop.
   is. DEV and BACKTEST keep it in memory, and ``deliver`` refuses them: **a replay never sends a message**.
 - **Delivery** (``deliver``) sends the pending alerts, urgent ones first, through a ``Notifier`` and marks them
   delivered only after the send returned. A failed send loses nothing: they stay pending. A crash between the send
-  and the mark sends them again (at least once). The notifier redacts every message (ADR-002 rule 7). Its caller is
-  ``velocity.reporting.monitor`` (S18-P06): after each engine event and every minute between events, with a retry
-  (Juno's S12-P05 review P2-3). Every alert id and its writer: docs/runbooks/OPERATOR_ALERTS.md.
+  and the mark sends them again (at least once). A mark that cannot be written (a full disk) leaves the batch
+  pending; a caller that lives on (the monitor) asks ``keep_going`` to learn which were sent but not marked and to
+  reach the next batch, and leaves those out of its later sends (``exclude``), so a full disk does not repeat one
+  batch at every retry (Juno's S18-P06 review P2-1). The notifier redacts every message (ADR-002 rule 7). Its caller
+  is ``velocity.reporting.monitor`` (S18-P06), built to deliver after each engine event and every minute between
+  events, with a retry (Juno's S12-P05 review P2-3), **once S17-P03 wires it** into the PAPER process; until then
+  only tests call it (Juno's S18-P06 review P2-2). Every alert id and its writer: docs/runbooks/OPERATOR_ALERTS.md.
 """
 
 from __future__ import annotations
@@ -26,10 +30,11 @@ import datetime as dt
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Collection, Iterable
 
 from velocity.data.bars import as_utc
 from velocity.reporting.notify import Notifier, NotifyError
+from velocity.reporting.redact import redact
 from velocity.research.jsonl import LockBusy, append_lines, iso_z, locked, read_lines
 from velocity.risk.approval import MODES, SIM_MODES
 
@@ -109,6 +114,24 @@ class Alerts:
             log.error("alert %s could not be recorded: %s: %s", alert_id, type(exc).__name__, exc)
             return False
 
+    def writable(self) -> bool:
+        """Whether the outbox's own writer can append in its folder now: a probe file beside it, written, synced and
+        removed (a full disk: False). Memory: True. Never raises. The watchdog asks it before a delivery whose marks
+        it could not write (Juno's S18-P06 review P2-1)."""
+        if self.path is None:
+            return True
+        probe = self.path.with_name(f".{self.path.name}.probe")
+        try:
+            append_lines(probe, [{"kind": "probe"}])
+            return True
+        except Exception:
+            return False
+        finally:
+            try:
+                probe.unlink(missing_ok=True)
+            except OSError:
+                pass
+
     def all(self) -> list[Alert]:
         return sorted(self._read().values(), key=lambda a: (a.created_at, a.alert_id))
 
@@ -133,9 +156,15 @@ class Alerts:
 
 @dataclass(frozen=True)
 class Delivery:
+    """What one ``deliver`` did. ``sent``: sent and marked. ``pending``: not sent (or, without ``keep_going``, sent
+    and not marked). ``error``: why delivery stopped. With ``keep_going``: ``unmarked``, the ids sent whose mark could
+    not be written (the outbox still lists them as pending), and ``mark_error``, why."""
+
     sent: tuple[str, ...]
     pending: tuple[str, ...]
     error: str | None
+    unmarked: tuple[str, ...] = ()
+    mark_error: str | None = None
 
 
 def message(alerts: Iterable[Alert], mode: str) -> str:
@@ -145,23 +174,39 @@ def message(alerts: Iterable[Alert], mode: str) -> str:
     return "\n".join(lines)
 
 
-def deliver(alerts: Alerts, notifier: Notifier, *, at: dt.datetime) -> Delivery:
+def deliver(alerts: Alerts, notifier: Notifier, *, at: dt.datetime, exclude: Collection[str] = frozenset(),
+            keep_going: bool = False) -> Delivery:
     """Send every pending alert, ``MESSAGE_BATCH`` per message, marking a batch delivered only after its send. DEV and
-    BACKTEST never send (S12-P05): their outbox is refused."""
+    BACKTEST never send (S12-P05): their outbox is refused.
+
+    ``exclude``: ids the caller has already sent but could not mark; they are not sent again. ``keep_going``: a batch
+    whose mark cannot be written (a full disk) goes into ``Delivery.unmarked`` and the next batch is sent; without
+    it, delivery stops there and the batch stays pending, so the next call sends it again (at least once). A failed
+    send always stops delivery; with ``keep_going`` any exception of the notifier counts as one (redacted), so the
+    batches already sent but not marked are still returned (Juno's S18-P06 review P2-1)."""
     if alerts.mode in SIM_MODES:
         raise ValueError(f"{alerts.mode} never sends a message: alerts are delivered in PAPER, LIVE_READ_ONLY and LIVE")
-    waiting = alerts.pending()
+    waiting = [a for a in alerts.pending() if a.alert_id not in exclude]
     sent: list[str] = []
+    unmarked: list[str] = []
+    mark_error: str | None = None
     for start in range(0, len(waiting), MESSAGE_BATCH):
         batch = waiting[start:start + MESSAGE_BATCH]
         try:
             notifier.send(message(batch, alerts.mode))
-        except NotifyError as exc:
-            log.warning("alerts not delivered (kept for the next run): %s", exc)
-            return Delivery(tuple(sent), tuple(a.alert_id for a in waiting[start:]), str(exc))
+        except Exception as exc:
+            if not isinstance(exc, NotifyError) and not keep_going:
+                raise
+            why = str(exc) if isinstance(exc, NotifyError) else redact(f"{type(exc).__name__}: {exc}")
+            log.warning("alerts not delivered (kept for the next run): %s", why)
+            return Delivery(tuple(sent), tuple(a.alert_id for a in waiting[start:]), why, tuple(unmarked), mark_error)
         try:
             alerts.mark_delivered((a.alert_id for a in batch), notifier.channel, at)
         except (LockBusy, OSError, ValueError) as exc:  # sent, not marked: sent once more next time (at least once)
-            return Delivery(tuple(sent), tuple(a.alert_id for a in waiting[start:]), f"sent, not marked: {exc}")
+            if not keep_going:
+                return Delivery(tuple(sent), tuple(a.alert_id for a in waiting[start:]), f"sent, not marked: {exc}")
+            unmarked.extend(a.alert_id for a in batch)
+            mark_error = f"sent, not marked: {exc}"
+            continue
         sent.extend(a.alert_id for a in batch)
-    return Delivery(tuple(sent), (), None)
+    return Delivery(tuple(sent), (), None, tuple(unmarked), mark_error)

@@ -1,14 +1,14 @@
 # Operator alerts: what Velocity tells you, from where, and what to do (S18-P06)
 
-**Status:** Kai, 2026-12-16 (S18-P06 task 3, the inventory Rowan was to list; PROPOSED until Juno's check). A test keeps it whole: `tests/velocity/test_monitor_s18p06.py::test_the_inventory_lists_every_alert_the_code_records` fails when the code records an alert whose id is not in this page.
+**Status:** Kai, 2026-12-16 (S18-P06 task 3, the inventory Rowan was to list; PROPOSED until Juno's check). Juno's round 1 (`docs/reviews/S18-P06_JUNO_REVIEW_2026-12-16.md`) fixes applied the same day; Rowan checks and signs this page and ARCHITECTURE §6.4 before the package closes (Juno's P3-8). A test keeps it whole: `tests/velocity/test_monitor_s18p06.py::test_the_inventory_lists_every_alert_the_code_records` fails when the code records an alert whose id is not in this page.
 
-**The channel** is Telegram (D19: "telegram works for me", operator, 2026-10-11). Almost every alert goes through the mode's **outbox** (`~/velocity-data/alerts/paper.jsonl`, `velocity.reporting.alerts`), which keeps each alert **once by its id**: an alert recorded again under the same id is never sent again. The outbox's sender is `velocity.reporting.monitor` (S18-P06): it delivers after each engine event and every minute between events, urgent alerts first, and retries a failed send after 1 minute, doubling to 15 minutes. A replay (DEV, BACKTEST) never sends; the rehearsal's alerts are logged only. Every message passes `velocity.reporting.redact`, so no token or account number is sent.
+**The channel** is Telegram (D19: "telegram works for me", operator, 2026-10-11). Almost every alert goes through the mode's **outbox** (`~/velocity-data/alerts/paper.jsonl`, `velocity.reporting.alerts`), which keeps each alert **once by its id**: an alert recorded again under the same id is never sent again. The outbox's sender is `velocity.reporting.monitor` (S18-P06): once S17-P03 wires it into the PAPER process, it delivers after each engine event and every minute between events, urgent alerts first, and retries a failed send after 1 minute, doubling to 15 minutes. **Until then nothing runs it** outside the tests (§7, gap 2), so the alerts below are recorded in the outbox but not sent. A replay (DEV, BACKTEST) never sends; the rehearsal's alerts are logged only. Every message passes `velocity.reporting.redact`, so no token or account number is sent.
 
 **How to read the table:** "Once" means one message per event, named by its id. "Repeats" names the only schedules that send again while a problem lasts. Everything else that is not urgent waits for the **daily digest** (18:45 Pacific, after the daily backup).
 
 ## 1. Halts and the kill switch (`velocity.risk`; S12-P05, S12-P06, S13-P07, S14-P09)
 
-Risk records these at each engine event. The monitor records the first four kinds between events too, on the wall clock, with the same id and text (`velocity.risk.halts.halt_alert`, `state_alert`, `overdue_alert`), so you hear each once, minutes after it happens rather than at the next event.
+Risk records these at each engine event. The monitor records three of them between events too (`halt`, `halt-state` and `overdue`; never `released`), on the wall clock, with the same id and text (`velocity.risk.halts.halt_alert`, `state_alert`, `overdue_alert`), so you hear each once, minutes after it happens rather than at the next event.
 
 | Id | What happened | Urgent | How often | What to do |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ Risk records these at each engine event. The monitor records the first four kind
 
 ## 3. IB Gateway (`velocity.reporting.login`; S13-P05)
 
-Built in S13-P05 and recorded only when called; the monitor now calls it on the wall clock (S18-P06), so these reach you.
+Built in S13-P05 and recorded only when called. The monitor calls it on the wall clock (S18-P06), so these reach you once S17-P03 wires the monitor; the weekly reminder needs no Gateway, while the down alert also needs the Gateway's link state, which S17-P03 wires too.
 
 | Id | What happened | Urgent | How often | What to do |
 |---|---|---|---|---|
@@ -53,14 +53,14 @@ Built in S13-P05 and recorded only when called; the monitor now calls it on the 
 
 ## 5. Health (`velocity.reporting.monitor`, `velocity.reporting.health`; S18-P06, new)
 
-The monitor checks every minute and writes `~/velocity-runtime/run/paper.health.json`, which the dashboard's hero bar reads (S15-P02). A check whose source is not wired yet reads UNKNOWN ("not read"), never fine.
+Once S17-P03 wires it, the monitor checks every minute and writes `~/velocity-runtime/run/paper.health.json`, which the dashboard's hero bar reads (S15-P02). A check whose source is not wired yet reads UNKNOWN ("not read"), never fine.
 
 | Id | What happened | Urgent | How often | What to do |
 |---|---|---|---|---|
-| `health:disk:<since>` | under 2 GB free on the iMac's disk: when it is full the ledger cannot write, and Velocity then sends nothing | yes | **repeats** every 6 hours while it lasts (`:<n>` on the id) | free space on the iMac |
+| `health:disk:<since>` | under 2 GB free on the iMac's disk: when it is full the ledger cannot write, and Velocity then sends nothing, so no protective stop or exit can be sent or changed | yes | **repeats** every 6 hours while it lasts (`:<n>` on the id) | check your positions' stops in TWS, then free space on the iMac |
 | `health:clock:<since>` | the iMac's clock is 30 seconds or more off | yes | once | turn on "Set time and date automatically" |
 | `health:backup:<since>` | no complete backup set in 36 hours | no | once | `~/velocity-runtime/logs/housekeeping.log`, `docs/runbooks/BACKUP_AND_RESTORE.md` |
-| `health:process:<last>` | the service has not rewritten its health file for 5 minutes: it is not running, or one step has held its loop that long (the watchdog, run from outside the service) | yes | once per outage; when the outbox cannot record it (a full disk), sent straight at the first run or two and again every 6 hours | `launchctl print gui/$(id -u)/com.velocity.paper` and the log |
+| `health:process:<last>` | the service has not rewritten its health file for 5 minutes: it is not running, or one step has held its loop that long (with the free space when under 2 GB); or, when the watchdog cannot write in Velocity's data folder, the disk is likely full, which stops the file while the service may still run (the watchdog, run from outside the service) | yes | once per outage; when the data folder cannot be written, sent straight, with the outbox's waiting alerts, at the first two runs, so **it may come twice**, and again every 6 hours | on a full disk: your positions' stops in TWS, then free space; else `launchctl print gui/$(id -u)/com.velocity.paper` and the log |
 | `health-digest-<date>` | the daily digest: what needs a look, what is fine, what came back, the day's alert count | no | daily at 18:45 Pacific | what it lists |
 
 Checks that send **nothing of their own**, so no alert goes twice:
@@ -74,12 +74,13 @@ Checks that send **nothing of their own**, so no alert goes twice:
 - **The allow-list change** (`velocity.config.startup`, S14-P01): sent straight through the notifier at start, recorded as `config_changed.alert_sent`. Its caller, S14-P07's start sequence, is not built yet.
 - **Report requests** (`velocity.research.requests`, S06-P02, RI-7): their own list and their own `deliver()`. **Nothing calls it yet** (gap, below).
 - **An alert the outbox cannot record** (a full disk): the monitor sends it straight through the notifier, once per process, on the outbox's retry clock (1 minute, doubling to 15), so a channel that is down is not tried at every tick.
+- **An alert sent whose delivery mark cannot be written** (a full disk): the monitor remembers it and never sends it again in that process; only the mark is tried again (1 minute, doubling to 15), and the alerts after it still go. A restart before the disk is freed may send it once more (at least once).
 
-## 7. Gaps found by this inventory (PROPOSED owners; Atlas routes)
+## 7. Gaps found by this inventory (each owned by a task in `planning/backlog.json`, 2026-12-16, after Juno's S18-P06 review P2-2)
 
-1. The report requests' delivery has no caller: the monitor can deliver that list too, once S17-P03 wires the list in PAPER (S18-P06's second session, or S17-P03).
-2. The paper day (S17-P03) builds the service's monitor with `velocity.reporting.monitor.for_service(...)` (the mode's outbox, the Keychain's notifier, the health file, its own reader of the halt file, the disk and backup checks), adds what it owns (the Gateway's link state, the bar store's newest session, a clock reference) and wraps its events with `monitored`; until then the monitor runs only in tests.
-3. The watchdog job (`python -m velocity.reporting.monitor --mode PAPER watchdog` every 5 minutes) is installed by S18-P08 with the other launchd jobs.
-4. A missing Telegram or Flex secret is to trip `STALE_INPUT` (ADR-002's table); no code trips it yet (S14-P07's start sequence).
-5. The clock check needs a reference time (IBKR's server time through a read-only call, or the OS's own time check); until one is wired it reads UNKNOWN.
+1. The report requests' delivery has no caller: S06-P10 (the job that sends requests) delivers that list after each PAPER decision run, through the monitor's delivery or its own.
+2. The paper day (S17-P03) builds the service's monitor with `velocity.reporting.monitor.for_service(...)` (the mode's outbox, the Keychain's notifier, the health file, its own reader of the halt file, the disk and backup checks), adds what it owns (the Gateway's link state, the bar store's newest session, a clock reference) and wraps its events with `monitored`, with a test that the paper day's halt reaches a fake notifier through the monitor; until then the monitor runs only in tests.
+3. The watchdog job (`python -m velocity.reporting.monitor --mode PAPER watchdog` every 5 minutes) is installed by S18-P08 with the other launchd jobs. Until then nothing delivers the service's own `service-stopped`, `service-refused` and `restart-record` alerts (§4), since the service is down when they are recorded.
+4. A missing Telegram or Flex secret is to trip `STALE_INPUT` (ADR-002's table); no code trips it yet: S14-P07's start sequence.
+5. The clock check needs a reference time (IBKR's server time through the read-only connection, or the OS's own time check); until one is wired it reads UNKNOWN: S17-P03, with the monitor's other sources.
 6. The monitor runs on the engine loop's thread, so an engine event that takes longer than 5 minutes leaves the health file stale meanwhile, and the watchdog then reports the loop as not alive (a false `health:process` alert). S18-P09's drills measure how long the paper day's events take; if one runs longer, S17-P03 chooses between a longer threshold and a monitor tick between the event's steps.

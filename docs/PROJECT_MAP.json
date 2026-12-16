@@ -1562,6 +1562,7 @@
    "imports": [
     "velocity.data.bars",
     "velocity.reporting.notify",
+    "velocity.reporting.redact",
     "velocity.research.jsonl",
     "velocity.risk.approval"
    ],
@@ -1618,7 +1619,8 @@
     "velocity.reporting.notify"
    ],
    "tests": [
-    "tests/velocity/test_broker_gateway.py"
+    "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_monitor_s18p06.py"
    ]
   },
   "velocity.reporting.monitor": {
@@ -1682,6 +1684,7 @@
     "velocity.engine.runner",
     "velocity.ledger.log",
     "velocity.orchestrator.entry",
+    "velocity.reporting.alerts",
     "velocity.reporting.health",
     "velocity.reporting.monitor",
     "velocity.reporting.notify",

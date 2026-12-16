@@ -26,8 +26,9 @@ the reason, never ``OK`` by default (research 12 §6 rule 3, which the hero bar 
 **The health file** (``velocity.health.v1``, DATA_CONTRACTS §5): one atomic, fsynced JSON document per service mode at
 ``<runtime>/run/<mode>.health.json`` (``velocity.runtime.layout.RuntimeLayout.health_path``), rewritten at every tick:
 the mode, ``written_at`` and each check with its level, its plain-words detail (through ``redact``), when it was read
-and since when it has held its level. The dashboard's hero bar reads it (S15-P02). It holds no secret and no account
-id, and is not backed up.
+and since when it has held its level, and on a check not read (``UNKNOWN``) the start of the failure it interrupts
+(``failing_since``). The dashboard's hero bar reads it (S15-P02). It holds no secret and no account id, and is not
+backed up.
 
 The thresholds below are PROPOSED (Kai, S18-P06; Juno checks; S18-P09's drills try them on the iMac), not knobs yet:
 like ``velocity.runtime.backup.MIN_FREE_BYTES`` they only time what the operator is told.
@@ -88,31 +89,43 @@ class Name(str, Enum):
 @dataclass(frozen=True)
 class Check:
     """One check's answer at ``read_at`` (UTC). ``since``: when the check came to this level (kept across ticks and
-    restarts by the monitor), None until the monitor sets it. ``detail`` is plain words for the operator."""
+    restarts by the monitor), None until the monitor sets it. ``failing_since``: on an ``UNKNOWN`` check only, the
+    start of the FAIL its reader last saw, so a FAIL, a missed reading, a restart and the same FAIL stay one event
+    (Juno's S18-P06 review P3-1). ``detail`` is plain words for the operator."""
 
     name: Name
     level: Level
     detail: str
     read_at: dt.datetime
     since: dt.datetime | None = None
+    failing_since: dt.datetime | None = None
 
     def __post_init__(self) -> None:
         if type(self.name) is not Name or type(self.level) is not Level:
             raise ValueError("a check has a Name and a Level")
+        if self.failing_since is not None and self.level is not Level.UNKNOWN:
+            raise ValueError("only an UNKNOWN check keeps the start of the FAIL before it")
         object.__setattr__(self, "read_at", _utc(self.read_at, "read_at"))
         if self.since is not None:
             object.__setattr__(self, "since", _utc(self.since, "since"))
+        if self.failing_since is not None:
+            object.__setattr__(self, "failing_since", _utc(self.failing_since, "failing_since"))
         object.__setattr__(self, "detail", redact(" ".join(str(self.detail).split())))
 
     def record(self) -> dict[str, Any]:
-        return {"name": self.name.value, "level": self.level.value, "detail": self.detail,
-                "read_at": iso_z(self.read_at), "since": iso_z(self.since) if self.since is not None else None}
+        out = {"name": self.name.value, "level": self.level.value, "detail": self.detail,
+               "read_at": iso_z(self.read_at), "since": iso_z(self.since) if self.since is not None else None}
+        if self.failing_since is not None:
+            out["failing_since"] = iso_z(self.failing_since)
+        return out
 
     @classmethod
     def from_record(cls, rec: Mapping[str, Any]) -> "Check":
-        since = rec.get("since")
+        if not isinstance(rec, Mapping):
+            raise ValueError("each check in the health file is an object")
+        since, failing = rec.get("since"), rec.get("failing_since")
         return cls(Name(rec["name"]), Level(rec["level"]), str(rec["detail"]), _time(rec["read_at"]),
-                   _time(since) if since is not None else None)
+                   _time(since) if since is not None else None, _time(failing) if failing is not None else None)
 
 
 def _utc(value: dt.datetime, what: str) -> dt.datetime:
@@ -153,7 +166,8 @@ def disk(free_bytes: int | None, *, at: dt.datetime) -> Check:
         return unknown(Name.DISK, f"the free space read {free_bytes!r}, not a count of bytes", at)
     if free_bytes < DISK_FAIL_BYTES:
         return Check(Name.DISK, Level.FAIL, f"only {_size(free_bytes)} free on the iMac's disk: when it is full the "
-                     "ledger cannot write, and Velocity then sends nothing. Free space on the iMac now (old logs, "
+                     "ledger cannot write, and Velocity then sends nothing: no protective stop or exit can be sent or "
+                     "changed, so check your positions' stops in TWS. Free space on the iMac now (old logs, "
                      "downloads, old backup sets on another drive).", at)
     if free_bytes < DISK_WARN_BYTES:
         return Check(Name.DISK, Level.WARN, f"{_size(free_bytes)} free on the iMac's disk; the daily backup stops "
@@ -331,14 +345,22 @@ class HealthRead:
 
 
 def read_health(path: Path | str, now: dt.datetime) -> HealthRead:
-    """Read the health file for a dashboard or a check from outside the service (S15-P02's hero bar)."""
+    """Read the health file for a dashboard or a check from outside the service (S15-P02's hero bar). Never raises on
+    the file's content. A file dated more than ``CLOCK_FAIL`` ahead of ``now`` is not alive either: the clock that
+    wrote it ran ahead and was set right, or something else wrote it, and a service that runs would have rewritten
+    it since (Juno's S18-P06 review P3-2)."""
+    now = _utc(now, "now")
     try:
         health = Health.from_record(read_json_strict(Path(path)))
     except FileNotFoundError:
         return HealthRead(None, True, "no health file: the service has not run its monitor")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return HealthRead(None, True, redact(f"the health file cannot be read ({type(exc).__name__}: {exc})"))
-    stale = _utc(now, "now") - health.written_at > HEALTH_STALE_AFTER
+    if health.written_at - now > CLOCK_FAIL:
+        return HealthRead(health, True, f"dated {health.written_at:%Y-%m-%d %H:%M} UTC, ahead of this clock: was the "
+                                        "iMac's clock set back? The service is not alive, or it would have rewritten "
+                                        "it since")
+    stale = now - health.written_at > HEALTH_STALE_AFTER
     return HealthRead(health, stale, f"not rewritten since {health.written_at:%Y-%m-%d %H:%M} UTC: the service or its "
                                      "loop is not alive" if stale else None)
 
