@@ -15,7 +15,9 @@ send one never stops risk or the engine loop.
   is. DEV and BACKTEST keep it in memory, and ``deliver`` refuses them: **a replay never sends a message**.
 - **Delivery** (``deliver``) sends the pending alerts, urgent ones first, through a ``Notifier`` and marks them
   delivered only after the send returned. A failed send loses nothing: they stay pending. A crash between the send
-  and the mark sends them again (at least once). The notifier redacts every message (ADR-002 rule 7).
+  and the mark sends them again (at least once). The notifier redacts every message (ADR-002 rule 7). Its caller is
+  ``velocity.reporting.monitor`` (S18-P06): after each engine event and every minute between events, with a retry
+  (Juno's S12-P05 review P2-3). Every alert id and its writer: docs/runbooks/OPERATOR_ALERTS.md.
 """
 
 from __future__ import annotations

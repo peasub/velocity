@@ -200,6 +200,7 @@ class Monitor:
         self._retry = _Retry()
         self._known: set[str] = set()  # ids recorded in the outbox, or found there
         self._direct: set[str] = set()  # ids the outbox could not take, sent straight to the operator
+        self._unrecorded: set[str] = set()  # ids the outbox could not take, already logged
         self._before: dict[Name, Check] = self._previous()
         self._recovered: list[tuple[Name, dt.datetime]] = []
         self._said_no_notifier = False
@@ -285,7 +286,9 @@ class Monitor:
         return False
 
     def _send_direct(self, alert_id: str, text: str, urgent: bool, now: dt.datetime) -> None:
-        log.error("ALERT %s (the outbox could not record it): %s", alert_id, text)
+        if alert_id not in self._unrecorded:  # logged once; the send is tried at every tick until it goes
+            self._unrecorded.add(alert_id)
+            log.error("ALERT %s (the outbox could not record it): %s", alert_id, text)
         if self._notifier is None or self.mode in SIM_MODES:
             return
         try:
@@ -429,7 +432,9 @@ class Monitor:
 
     # ------------------------------------------------------------------ the health file
 
-    def _note_recoveries(self, checks: Iterable[Check]) -> None:
+    def _note_recoveries(self, checks: Sequence[Check]) -> None:
+        if not checks:  # a tick that read nothing keeps every event's start, so no event is told twice
+            return
         for c in checks:
             prev = self._before.get(c.name)
             if prev is not None and prev.level is Level.FAIL and c.level is not Level.FAIL:
