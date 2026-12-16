@@ -32,7 +32,9 @@ to background jobs and the cloud folders (``velocity.runtime.layout.protected_fo
 ``<UTC stamp>.partial``, rehearsed part by part, and only then renamed to ``<UTC stamp>``; ``MANIFEST.json``
 (``velocity.backup.v1``) lists every file with its size and SHA-256. A file whose bytes equal the previous set's (read
 again and hashed first) becomes a hard link to it where the volume allows, so the kept sets cost little more than one.
-Set files are read-only. A backup refuses to start when its volume would keep less than ``MIN_FREE_BYTES`` free.
+The copies in a set are read-only (0400); ``MANIFEST.json`` is the owner's alone (0600). A backup refuses to start when
+its volume would keep less than ``MIN_FREE_BYTES`` free, and refuses a destination inside the runtime folder or on a
+``/Volumes/<drive>`` that is not mounted.
 
 **How often:** daily, by the ``com.velocity.housekeeping`` job at 18:15 on the iMac's clock, after the decision window
 (``scripts/velocity_backup.py daily``). ``prune`` keeps the newest ``KEEP_SETS`` sets and, for every part, the newest
@@ -41,12 +43,16 @@ set whose copy of it is good; it deletes nothing else.
 **The rehearsal** (``rehearse``) restores a set into a scratch folder and checks it with Velocity's own readers: every
 file against its SHA-256, each ledger opened by ``AppendLog.open`` (the whole chain and the anchor) at the recorded
 ``seq`` and hash, each store opened by DuckDB read-only, the archive read as the provider reads it, the settings as
-TOML, the halt and allocator files as JSON. Every backup is rehearsed before it counts.
+TOML, the halt and allocator files as JSON. Every backup is rehearsed before it counts. A scratch folder the operator
+names (``--scratch``) is refused when it is, lies in or holds a live folder (the data folder, the runtime folder, a
+ledger's folder, the halts folder) or the backups, and the copy goes under ``<scratch>/rehearsal-<set>/``: a rehearsal
+never puts a ledger, a halt file or a high-water mark back at its live path (Juno's S18-P05 review, P1-1).
 
 **A restore is the operator's procedure, never automatic** (``docs/runbooks/BACKUP_AND_RESTORE.md``;
 ``docs/runbooks/LEDGER_REPAIR.md`` step 3). ``restore_ledger`` puts a rehearsed set's ledger back, log and ``.head``
-together, only with the operator's words, only while the service is stopped (it takes the runtime lock and the
-ledger's own lock), after copying the damaged files aside. It never reads or writes the allocator's folder, and it
+together, only over a damaged ledger (one that opens cleanly needs the operator's ``--not-damaged``), only with the
+operator's words, only while the service is stopped (it takes the runtime lock and the ledger's own lock), after
+copying the damaged files aside and writing ``RESTORE.json``. It never reads or writes the allocator's folder, and it
 writes down what comes next: the lost range, IBKR checked for it, the allocator's high-water mark moved past every
 intent id found, and no new order until start-up reconciliation with IBKR is clean. A folder restored as a whole is
 invisible to the hash chain (DATA_CONTRACTS §3), so that reconciliation is the guard. Only ``scripts/velocity_backup.py
@@ -68,8 +74,8 @@ import shutil
 import tempfile
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, Collection, Iterator, Mapping
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping
 
 from velocity.config.loader import CONFIG_DIR, LOCAL_SETTINGS, Mode
 from velocity.data.bars import as_utc
@@ -79,7 +85,7 @@ from velocity.reporting.redact import account_numbers, redact
 from velocity.research.archive import MANIFEST as ARCHIVE_MANIFEST
 from velocity.research.archive import first_seen
 from velocity.research.jsonl import iso_z, read_lines
-from velocity.runtime.layout import LayoutError, RuntimeLayout, check_layout, protected_folder
+from velocity.runtime.layout import DATA_ROOT, RUNTIME_ROOT, LayoutError, RuntimeLayout, check_layout, protected_folder
 from velocity.runtime.lock import AlreadyRunning, RuntimeLock
 from velocity_resources.persistence import full_fsync, read_json_strict, write_bytes, write_json
 
@@ -104,6 +110,14 @@ _BUSY = {errno.EAGAIN, errno.EACCES, getattr(errno, "EWOULDBLOCK", errno.EAGAIN)
 
 OK, ABSENT, BUSY, SKIPPED, FAILED = "OK", "ABSENT", "BUSY", "SKIPPED", "FAILED"
 DONE = frozenset({OK, ABSENT})  # a set is complete when every part is one of these
+# Each part's files lie in one top folder of the set, the live layout's name for it (a rehearsal's scratch folder is
+# therefore never one of the live folders: ``check_scratch``)
+PART_FOLDERS = {"ledger": "ledger", "store": "stores", "archive": "archive", "settings": "settings", "halts": "halts",
+                "allocator": "allocator"}
+# Finder's folder settings and AppleDouble files: written into a set when the operator opens it in Finder or copies it
+# to an exFAT drive; never part of a set, never restored, and never a reason to refuse one (Juno's S18-P05 review, P2-3)
+FINDER_FILE = re.compile(r"\.DS_Store|\._.*")
+REHEARSAL_FOLDER = "rehearsal-"  # a kept rehearsal is laid out under <scratch>/rehearsal-<set>/, never at its top
 
 RESTORE_NOTES = {
     "ledger": "operator only, with the service stopped: docs/runbooks/LEDGER_REPAIR.md step 3 "
@@ -141,7 +155,8 @@ def _inside(path: Path, folder: Path) -> bool:
 
 @dataclass(frozen=True)
 class BackupPlan:
-    """What a set copies and where it goes. Every path is absolute; ``keep`` is the number of sets kept."""
+    """What a set copies and where it goes. Every path is absolute; ``keep`` is the number of sets kept. ``runtime`` is
+    the runtime folder: never copied as a whole, but a destination stays apart from all of it (Juno's review, P3-4)."""
 
     destination: Path
     ledgers: tuple[Path, ...] = ()
@@ -151,13 +166,14 @@ class BackupPlan:
     halts: Path | None = None
     allocator: Path | None = None
     keep: int = KEEP_SETS
+    runtime: Path | None = None
 
     def __post_init__(self) -> None:
         put = object.__setattr__
         put(self, "destination", _abs(self.destination, "backup destination"))
         put(self, "ledgers", tuple(_abs(p, "ledger") for p in self.ledgers))
         put(self, "stores", tuple(_abs(p, "store") for p in self.stores))
-        for name in ("archive", "settings", "halts", "allocator"):
+        for name in ("archive", "settings", "halts", "allocator", "runtime"):
             value = getattr(self, name)
             if value is not None:
                 put(self, name, _abs(value, name))
@@ -175,6 +191,21 @@ class BackupPlan:
         if self.settings is not None:
             out.append(self.settings.parent)
         return out
+
+
+def _this_machine() -> list[Path]:
+    """This machine's own runtime and data folders, kept apart whatever a plan or a caller says (fail closed)."""
+    return [RUNTIME_ROOT, DATA_ROOT, HALT_FOLDER, LOCAL_SETTINGS.parent]
+
+
+def live_folders(plan: BackupPlan, *more: Path) -> list[Path]:
+    """The live folders a backup destination and a kept rehearsal's scratch folder must stay apart from (neither in
+    one, nor holding one): every folder a set copies from, the runtime folder (all of it, not only ``allocator/``),
+    ``more`` (the CLI adds the configured data folder), and this machine's own runtime and data folders."""
+    out = plan.sources() + [Path(p) for p in more]
+    if plan.runtime is not None:
+        out.append(plan.runtime)
+    return out + _this_machine()
 
 
 def config_value(mode: Mode, section: str, key: str, config_dir: Path = CONFIG_DIR) -> Any:
@@ -201,7 +232,7 @@ def default_plan(destination: Path | str = DEFAULT_DESTINATION, *, layout: Runti
     data = data_folder(config_dir)
     return BackupPlan(Path(destination), ledgers=ledger_paths(config_dir), stores=tuple(data / n for n in STORE_NAMES),
                       archive=data / "botdata" / "archive", settings=settings, halts=halts,
-                      allocator=layout.allocator, keep=keep)
+                      allocator=layout.allocator, keep=keep, runtime=layout.root)
 
 
 def _git_tree(path: Path) -> Path | None:
@@ -212,8 +243,9 @@ def _git_tree(path: Path) -> Path | None:
 
 
 def check_destination(plan: BackupPlan, *, home: Path | None = None) -> None:
-    """Refuse a destination in git, in a folder macOS closes to background jobs or a cloud folder, or one that holds,
-    or lies in, a folder the set copies from. Raises BackupError naming the problem."""
+    """Refuse a destination in git, in a folder macOS closes to background jobs or a cloud folder, on an external
+    drive that is not mounted, or one that holds, or lies in, a live folder (``live_folders``: what the set copies
+    from and the runtime folder). Raises BackupError naming the problem."""
     dest = _real(plan.destination)
     found = protected_folder(dest, home)
     if found:
@@ -223,11 +255,32 @@ def check_destination(plan: BackupPlan, *, home: Path | None = None) -> None:
     if tree is not None:
         raise BackupError(f"the backup destination {dest} is inside the git work tree {tree}: backups never go "
                           "into git (AGENTS.md)")
-    for source in plan.sources():
+    if len(dest.parts) > 2 and dest.parts[1] == "Volumes" and not os.path.ismount(Path(*dest.parts[:3])):
+        raise BackupError(f"{Path(*dest.parts[:3])} is not a mounted drive: the backup would be written to the iMac's "
+                          "own disk under that name; mount the drive first (Juno's review, P3-3)")
+    for source in live_folders(plan):
         src = _real(source)
         if _inside(dest, src) or _inside(src, dest):
             raise BackupError(f"the backup destination {dest} and {src} must be apart: a backup inside what it "
                               "copies copies itself, and is restored or lost with it")
+
+
+def check_scratch(scratch: Path | str, apart_from: Iterable[Path | str]) -> None:
+    """Refuse a kept rehearsal's scratch folder that is, lies in or holds one of ``apart_from`` (the live folders and
+    the backup destination), or lies in git. A rehearsal lays each part out under its live name (``ledger/<mode>``,
+    ``halts/``, ``allocator/``): in the data or the runtime folder it would put an older ledger, halt file or high-water
+    mark back at its live path, outside the operator's restore (Juno's S18-P05 review, P1-1; DATA_CONTRACTS §3)."""
+    root = _real(scratch)
+    for folder in apart_from:
+        live = _real(folder)
+        if _inside(root, live) or _inside(live, root):
+            raise BackupError(f"the scratch folder {root} and {live} must be apart: a rehearsal never writes into a "
+                              "live folder or the backups (a restore is the operator's restore-ledger, never this); "
+                              "nothing was written")
+    tree = _git_tree(root)
+    if tree is not None:
+        raise BackupError(f"the scratch folder {root} is inside the git work tree {tree}: a ledger copy never goes "
+                          "into git (AGENTS.md); nothing was written")
 
 
 # --- files ---------------------------------------------------------------------------------------------------------
@@ -535,7 +588,8 @@ def read_manifest(set_dir: Path | str) -> dict[str, Any]:
     data = read_json_strict(Path(set_dir) / MANIFEST)
     parts = data.get("parts")
     if data.get("schema") != SCHEMA or not isinstance(parts, list) or not all(
-            isinstance(p, dict) and isinstance(p.get("files"), list) for p in parts):
+            isinstance(p, dict) and isinstance(p.get("files"), list)
+            and all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in p["files"]) for p in parts):
         raise ValueError(f"not a {SCHEMA} manifest")
     return data
 
@@ -714,9 +768,27 @@ class Rehearsal:
         return not self.problems
 
 
+def _in_part_folder(part: Part, rel: Any) -> bool:
+    """Whether a manifest's ``path`` is a plain relative path inside its part's folder: never absolute, never ``..``,
+    so a tampered manifest cannot make a rehearsal write outside its scratch folder (Juno's review, P3-11)."""
+    if not isinstance(rel, str) or "\\" in rel or "\0" in rel:
+        return False
+    p = PurePosixPath(rel)
+    return (not p.is_absolute() and str(p) == rel and ".." not in p.parts and len(p.parts) >= 2
+            and p.parts[0] == PART_FOLDERS[part.part])
+
+
+def _plain_name(name: str) -> bool:
+    return bool(name) and name not in (".", "..") and not any(c in name for c in "/\\\0")
+
+
 def _restore_files(set_dir: Path, part: Part, scratch: Path) -> list[str]:
     problems = []
     for f in part.files:
+        if not _in_part_folder(part, f.get("path")):
+            problems.append(f"{f.get('path')!r}: not a path inside the set's {PART_FOLDERS[part.part]}/ folder: "
+                            "refused (a tampered manifest)")
+            continue
         src = set_dir / f["path"]
         if src.is_symlink() or not src.is_file():
             problems.append(f"{f['path']}: missing from the set")
@@ -809,47 +881,67 @@ def _rehearse_part(set_dir: Path, part: Part, scratch: Path, *, keep: bool) -> t
     """Restore one part into ``scratch`` and check it; (problems, notes). A file that cannot be read or written is a
     problem, never an exception, so one bad part never hides the others."""
     notes: list[str] = []
+    if part.part not in PART_FOLDERS or not _plain_name(part.name):
+        return [f"{part.key}: not a part a set holds, or not a plain file name: refused (a tampered manifest)"], notes
     try:
         problems = _restore_files(set_dir, part, scratch)
         if not problems:
             problems, notes = _CHECKS[part.part](part, scratch)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         problems = [f"{part.key}: {redact(f'{type(exc).__name__}: {exc}')}"]
     finally:
         if not keep:  # one part's scratch at a time, so a rehearsal needs room for its largest part only
-            shutil.rmtree(scratch / ("stores" if part.part == "store" else part.part), ignore_errors=True)
+            shutil.rmtree(scratch / PART_FOLDERS.get(part.part, "_"), ignore_errors=True)
     return problems, notes
 
 
-def rehearse(set_dir: Path | str, *, scratch: Path | str | None = None, only: Collection[str] | None = None) -> Rehearsal:
+def _is_finder_file(rel: str) -> bool:
+    return bool(FINDER_FILE.fullmatch(PurePosixPath(rel).name))
+
+
+def rehearse(set_dir: Path | str, *, scratch: Path | str | None = None, only: Collection[str] | None = None,
+             apart_from: Iterable[Path | str] = ()) -> Rehearsal:
     """Restore a finished set into a scratch folder and check every part with Velocity's own readers (module doc). It
-    only reads the set. ``scratch``, when given, must be new or empty and is kept for the operator to look at;
-    otherwise a hidden scratch folder beside the set is used and removed. ``only``: part keys (``ledger:paper``)."""
+    only reads the set. ``scratch``, when given, must be new or empty and apart from every live folder and the backups
+    (``check_scratch``: ``apart_from``, the set's own destination and this machine's runtime and data folders); the
+    copy is laid out under ``<scratch>/rehearsal-<set>/`` and kept for the operator to look at. Otherwise a hidden
+    scratch folder beside the set is used and removed. ``only``: part keys (``ledger:paper``): then only those parts'
+    folders are listed against the manifest, so a file in another part never blocks them. Finder's ``.DS_Store`` and
+    ``._*`` files are notes, never problems: they are never restored."""
     set_dir = Path(set_dir)
     report = Rehearsal(set_dir)
     try:
         manifest = read_manifest(set_dir)
         parts = [Part.from_record(p) for p in manifest["parts"]]
+        chosen = [p for p in parts if only is None or p.key in only]
+        listed_anywhere = {f["path"] for p in parts for f in p.files}
+        listed = {f["path"] for p in chosen for f in p.files}
+        folders = {PART_FOLDERS.get(p.part) for p in chosen}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         report.problems.append(f"{MANIFEST}: cannot be read ({redact(exc)}): not a finished set")
         return report
-    listed = {f["path"] for p in parts for f in p.files}
     present = set(_files_under(set_dir)) - {MANIFEST}
-    report.problems += [f"{rel}: in the set but not in its manifest" for rel in sorted(present - listed)]
+    if only is not None:  # the parts asked for, only: a store deleted to free space never blocks the ledger's restore
+        present = {rel for rel in present if PurePosixPath(rel).parts[0] in folders}
+    finder = {rel for rel in present if _is_finder_file(rel)}
+    report.notes += [f"{rel}: a Finder file, not part of the set; ignored, never restored" for rel in sorted(finder)]
+    report.problems += [f"{rel}: in the set but not in its manifest"
+                        for rel in sorted(present - listed_anywhere - finder)]
     report.problems += [f"{rel}: in the manifest but not in the set" for rel in sorted(listed - present)]
     keep = scratch is not None
     if scratch is not None:
-        root = Path(scratch)
-        if root.exists() and any(root.iterdir()):
-            raise BackupError(f"the scratch folder {root} must be new or empty")
-        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        check_scratch(scratch, [*apart_from, _real(set_dir).parent, *_this_machine()])
+        top = Path(scratch)
+        if top.exists() and (not top.is_dir() or any(top.iterdir())):
+            raise BackupError(f"the scratch folder {top} must be new or empty")
+        top.mkdir(parents=True, exist_ok=True, mode=0o700)
+        root = top / f"{REHEARSAL_FOLDER}{set_dir.name}"  # never the live layout at the folder's top (P1-1)
+        root.mkdir(mode=0o700)
         report.scratch = root
     else:
         root = Path(tempfile.mkdtemp(prefix=".rehearsal-", dir=set_dir.parent))
     try:
-        for part in parts:
-            if only is not None and part.key not in only:
-                continue
+        for part in chosen:
             if part.status != OK:
                 report.notes.append(f"{part.key}: {part.status} in this set" + (f" ({part.detail})" if part.detail else ""))
                 continue
@@ -903,11 +995,53 @@ class RestoreResult:
     damaged_head: Mapping[str, Any] | None
     lost_intents: tuple[str, ...]
     record: Path
+    not_damaged: bool = False  # the ledger opened cleanly, and the operator said --not-damaged
 
 
-def _damaged_view(target: Path, restored_seq: int) -> tuple[dict[str, Any] | None, str, int, list[str]]:
-    """What the damaged files still say (LEDGER_REPAIR step 3.5.1): the damaged anchor's seq and hash, and every
-    readable line after the restored ``seq``, with the ``intent_id`` of each ``order_intent`` among them."""
+def _hashes(raw: bytes) -> dict[int, str]:
+    """``seq`` -> ``hash`` of every readable line of a log; an unreadable line is skipped."""
+    out: dict[int, str] = {}
+    for line in raw.split(b"\n"):
+        try:
+            rec = json.loads(line.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            continue
+        if isinstance(rec, dict) and type(rec.get("seq")) is int and isinstance(rec.get("hash"), str):
+            out.setdefault(rec["seq"], rec["hash"])
+    return out
+
+
+def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work: Path) -> tuple[bool, str]:
+    """Whether the live ledger is damaged, as a start would find it: (damaged, what was found; free text). Its files
+    are copied into ``work`` and opened there with ``AppendLog.open``, the reader every start uses; the live files are
+    only read (an open in place could write a new anchor). No ``.head`` is damage: a ledger is anchored before its
+    first line, so a missing one was lost, alone or with the whole ledger (Juno's S18-P05 review, P2-2)."""
+    anchor = anchor_path(target)
+    if not anchor.exists() and not anchor.is_symlink():
+        return True, "its .head is missing (lost, alone or with the whole ledger)"
+    try:
+        for src in (target, anchor):
+            if src.exists() or src.is_symlink():
+                _copy_path(src, work, src.name, read_only=False)
+        with AppendLog.open(work / target.name) as log:
+            records = list(log.records())
+    except (LedgerCorrupt, LedgerRefused, OSError) as exc:
+        return True, redact(f"it does not open: {exc}")
+    n = len(records)
+    if n >= part.seq and (part.seq == 0 or records[part.seq - 1].get("hash") == part.hash):
+        how = f"at or beyond the set's seq {part.seq} with the same history, so a restore would only lose records"
+    elif n < part.seq and (n == 0 or restored.get(n) == records[-1].get("hash")):
+        how = f"behind the set's seq {part.seq} with the same history (a whole folder put back?)"
+    else:
+        how = "with another history than the set's"
+    return False, f"it opens cleanly at seq {n}, {how}"
+
+
+def _damaged_view(target: Path, restored: Mapping[int, str], restored_seq: int) -> dict[str, Any]:
+    """What the damaged files still say (LEDGER_REPAIR step 3.5.1): the damaged anchor's seq and hash; the first seq at
+    or below the restored one whose line has another hash than the restored copy's (another history: a fork; Juno's
+    review, P3-12); and every readable line after the restored ``seq``, with the ``intent_id`` of each
+    ``order_intent`` among them."""
     head: dict[str, Any] | None = None
     note = "absent"
     try:
@@ -918,7 +1052,7 @@ def _damaged_view(target: Path, restored_seq: int) -> tuple[dict[str, Any] | Non
         pass
     except (OSError, BackupError):
         note = "unreadable"
-    later, intents = 0, []
+    later, intents, other = 0, [], None
     try:
         raw = target.read_bytes()
     except OSError:
@@ -928,12 +1062,17 @@ def _damaged_view(target: Path, restored_seq: int) -> tuple[dict[str, Any] | Non
             rec = json.loads(line.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             continue
-        if not isinstance(rec, dict) or type(rec.get("seq")) is not int or rec["seq"] <= restored_seq:
+        if not isinstance(rec, dict) or type(rec.get("seq")) is not int or rec["seq"] < 1:
+            continue
+        if rec["seq"] <= restored_seq:
+            if rec.get("hash") != restored.get(rec["seq"]) and (other is None or rec["seq"] < other):
+                other = rec["seq"]
             continue
         later += 1
         if rec.get("kind") == "order_intent" and isinstance(rec.get("intent_id"), str):
             intents.append(rec["intent_id"])
-    return head, note, later, intents
+    return {"head": head, "head_was": note, "first_seq_unlike_restored": other,
+            "readable_lines_after_restored_seq": later, "order_intents_after_restored_seq": intents}
 
 
 NEXT_STEPS = (
@@ -950,18 +1089,20 @@ NEXT_STEPS = (
 
 
 def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str, words: str, layout: RuntimeLayout,
-                   data_dir: Path | str, now: dt.datetime) -> RestoreResult:
+                   data_dir: Path | str, now: dt.datetime, not_damaged: bool = False) -> RestoreResult:
     """The operator's restore of one mode's ledger, log and ``.head`` together, from a finished set (LEDGER_REPAIR.md
     step 3). Never called by Velocity itself: only by ``scripts/velocity_backup.py restore-ledger`` on a terminal.
 
     In order, stopping at the first refusal (``RestoreRefused``; nothing changed unless the message says so): the
     operator's words; a connected mode; the layout (``check_layout``: the ledger apart from the runtime folder and the
     allocator); a finished set whose ledger part is good and rehearses (chain and anchor), and holds this mode's
-    records; the runtime lock (the service is stopped) and the ledger's own lock (no writer). Then the damaged log and
-    ``.head`` are copied aside (``before-restore/<stamp>-<name>`` in the destination; never deleted), the set's log and
-    then its ``.head`` replace them (a crash between the two leaves a log behind its anchor, which refuses to open),
-    and the restored ledger is opened to check it. ``RESTORE.json`` beside the copies records the operator's words,
-    the restored seq, the lost range the damaged files still show and the steps that come next (``NEXT_STEPS``).
+    records; the runtime lock (the service is stopped) and the ledger's own lock (no writer); and a live ledger that is
+    damaged: one that opens cleanly is refused unless ``not_damaged`` (the operator's ``--not-damaged``, recorded).
+    Then the damaged log and ``.head`` are copied aside (``before-restore/<stamp>-<name>`` in the destination; never
+    deleted), ``RESTORE.json`` is written beside them (state ``started``), the set's log and then its ``.head`` replace
+    them (a crash between the two leaves a log behind its anchor, which refuses to open), and the restored ledger is
+    opened to check it; the record's state becomes ``done`` or ``incomplete``. It holds the operator's words, the
+    restored seq, the lost range the damaged files still show and the steps that come next (``NEXT_STEPS``).
 
     The intent allocator's folder is never read or written: its high-water mark is not rolled back."""
     now = as_utc(now, "now")
@@ -1018,13 +1159,14 @@ def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str,
         raise RestoreRefused("a Velocity process holds the runtime lock: stop the service first; nothing was changed") \
             from None
     with runtime_lock:
-        return _replace(set_dir, part, target, log_bytes, head_bytes, mode, words, now)
+        return _replace(set_dir, part, target, log_bytes, head_bytes, mode, words, now, not_damaged)
 
 
 def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_bytes: bytes, mode: Mode, words: str,
-             now: dt.datetime) -> RestoreResult:
+             now: dt.datetime, not_damaged: bool) -> RestoreResult:
     """The restore itself, under the runtime lock (see ``restore_ledger``)."""
     assert part.seq is not None and part.hash is not None
+    restored = _hashes(log_bytes)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock_fd = os.open(target.with_name(target.name + ".lock"), os.O_WRONLY | os.O_CREAT | os.O_APPEND | _NOFOLLOW,
                       0o600)
@@ -1034,6 +1176,12 @@ def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_byt
         except OSError:
             raise RestoreRefused(f"{target.name} is open for writing: stop its writer first "
                                  "(docs/runbooks/LEDGER_REPAIR.md step 5); nothing was changed") from None
+        with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent) as tmp:
+            damaged, found = _current_ledger(target, part, restored, Path(tmp))
+        if not damaged and not not_damaged:
+            raise RestoreRefused(f"the {mode.value} ledger {target.name} is not damaged: {found}. A restore is only "
+                                 "for a damaged ledger (docs/runbooks/LEDGER_REPAIR.md step 3); to replace a sound "
+                                 "one anyway, say so with --not-damaged (it is recorded); nothing was changed")
         aside = set_dir.parent / BEFORE_RESTORE / f"{stamp(now)}-{target.name}"
         if aside.exists():
             raise RestoreRefused(f"{aside} already exists; nothing was changed")
@@ -1042,28 +1190,33 @@ def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_byt
             if src.is_file() and not src.is_symlink():
                 _copy_path(src, aside, src.name)
         _fsync_dir(aside)
-        damaged_head, head_note, later, intents = _damaged_view(target, part.seq)
+        view = _damaged_view(target, restored, part.seq)
+        record: dict[str, Any] = {
+            "schema": RESTORE_SCHEMA, "at": iso_z(now), "state": "started", "words": redact(words),
+            "set": set_dir.name, "ledger": str(target), "mode": mode.value,
+            "restored": {"seq": part.seq, "hash": part.hash},
+            "before": {"damaged": damaged, "found": found, "operator_said": "--not-damaged" if not_damaged else None},
+            "damaged": view, "kept_aside": str(aside),
+            "allocator": "not read or written: move its high-water mark past every intent id found "
+                         "(docs/runbooks/LEDGER_REPAIR.md step 3.5.3)",
+            "next": list(NEXT_STEPS)}
+        record_path = aside / RESTORE_RECORD
+        write_json(record_path, record)  # before the ledger is touched: a crash leaves the record "started" (P3-1)
         write_bytes(target, log_bytes)  # the log first: a crash before the anchor leaves it behind its anchor
         write_bytes(anchor_path(target), head_bytes)
     finally:
         os.close(lock_fd)
+    problem = ""
     try:
         with AppendLog.open(target, mode=mode.value) as log:
-            opened = log.head
+            if log.head != part.hash:
+                problem = "the ledger opens at another hash"
     except (LedgerCorrupt, LedgerRefused) as exc:
-        raise RestoreRefused(f"RESTORED, BUT the ledger does not open ({redact(exc)}): the files that were there are "
-                             f"in {aside}; no orders; ask Claude and Juno") from None
-    if opened != part.hash:
-        raise RestoreRefused(f"RESTORED, BUT the ledger opens at another hash; the files that were there are in "
-                             f"{aside}; no orders; ask Claude and Juno")
-    record = {"schema": RESTORE_SCHEMA, "at": iso_z(now), "words": redact(words), "set": set_dir.name,
-              "ledger": str(target), "mode": mode.value, "restored": {"seq": part.seq, "hash": part.hash},
-              "damaged": {"head": damaged_head, "head_was": head_note, "readable_lines_after_restored_seq": later,
-                          "order_intents_after_restored_seq": intents},
-              "kept_aside": str(aside),
-              "allocator": "not read or written: move its high-water mark past every intent id found "
-                           "(docs/runbooks/LEDGER_REPAIR.md step 3.5.3)",
-              "next": list(NEXT_STEPS)}
-    record_path = aside / RESTORE_RECORD
+        problem = redact(f"the ledger does not open ({exc})")
+    record.update(state="incomplete" if problem else "done", problem=problem or None)
     write_json(record_path, record)
-    return RestoreResult(target, set_dir.name, part.seq, part.hash, aside, damaged_head, tuple(intents), record_path)
+    if problem:
+        raise RestoreRefused(f"RESTORED, BUT {problem}: the files that were there and {RESTORE_RECORD} are in "
+                             f"{aside}; no orders; ask Claude and Juno")
+    return RestoreResult(target, set_dir.name, part.seq, part.hash, aside, view["head"],
+                         tuple(view["order_intents_after_restored_seq"]), record_path, not damaged)

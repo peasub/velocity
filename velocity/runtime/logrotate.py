@@ -10,9 +10,13 @@
   Gateway's log holds the paper account id in its window titles (docs/runbooks/IMAC_PAPER_GATEWAY.md), and the copies
   keep it masked. Rotated copies older than ``keep_days`` days are deleted; a live log never is.
 - **Never the ledger:** a plan is refused before anything is read (``check_rotation``) when a log is not an absolute
-  path to a ``.log`` file, is a link, is named twice, or is, or lies in, a folder it must never touch: each ledger's
-  folder (log, ``.head``, ``.lock``) and the data folder (``default_rotation``). Deletion matches only
+  path to a ``.log`` file, is a link, has a second name (a hard link: ``ln <ledger> logs/paper.log`` passes every
+  name and folder rule; Juno's S18-P05 review, P2-4), is named twice, or is, or lies in, a folder it must never touch:
+  each ledger's folder (log, ``.head``, ``.lock``) and the data folder (``default_rotation``). The file opened is
+  checked again (a regular file with one name) before it is read or cut. Deletion matches only
   ``<log name>.<YYYY-MM-DD>`` beside a listed log. The ledger is append-only and hash-chained (DATA_CONTRACTS §3).
+- **One log at a time:** a log that cannot be rotated (a disk error, a second name that appeared since the check) is
+  ``FAILED`` with its reason, and the others are still rotated (Juno's review, P3-13).
 
 KNOWN LIMITATIONS: a line written in the instant between the last read and the cut is lost (copy-truncate's gap). A
 writer that does not append (no ``O_APPEND``) keeps its offset after the cut, which leaves NUL bytes at the start of
@@ -40,7 +44,7 @@ JOB_LOGS = ("paper", "rehearsal", "research-load", "housekeeping")  # <runtime>/
 KEEP_DAYS = 14  # PROPOSED (Finch, S18-P05; Juno checks): two weeks of daily copies beside each log
 CHUNK = 1 << 20
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-ROTATED, EMPTY, ABSENT = "ROTATED", "EMPTY", "ABSENT"
+ROTATED, EMPTY, ABSENT, FAILED = "ROTATED", "EMPTY", "ABSENT", "FAILED"
 
 
 class RotationError(ValueError):
@@ -77,6 +81,11 @@ def _inside(path: Path, folder: Path) -> bool:
     return path == folder or folder in path.parents
 
 
+def _second_name(log: Path, names: int) -> str:
+    return (f"{log} has {names} names (a hard link): it could be the ledger under another name, so rotation never "
+            "cuts it")
+
+
 def check_rotation(plan: RotationPlan) -> None:
     """Refuse an unsafe plan (module doc); returns None when every log is safe to copy, cut and prune beside."""
     seen: set[Path] = set()
@@ -88,6 +97,12 @@ def check_rotation(plan: RotationPlan) -> None:
             raise RotationError(f"{log} is not a .log file: rotation never touches anything else")
         if log.is_symlink():
             raise RotationError(f"{log} is a link: rotation never follows one (it could name the ledger)")
+        try:
+            names = os.lstat(log).st_nlink
+        except FileNotFoundError:
+            names = 1  # no log yet: nothing to cut (ABSENT)
+        if names != 1:
+            raise RotationError(_second_name(log, names))
         real = log.resolve()
         if real in seen:
             raise RotationError(f"{log} is named twice")
@@ -100,7 +115,8 @@ def check_rotation(plan: RotationPlan) -> None:
 
 @dataclass(frozen=True)
 class Rotated:
-    """What happened to one log: ``ROTATED`` (``copied`` bytes went to ``copy``), ``EMPTY`` or ``ABSENT``."""
+    """What happened to one log: ``ROTATED`` (``copied`` bytes went to ``copy``), ``EMPTY``, ``ABSENT`` or ``FAILED``
+    (``detail`` says why, through ``redact``)."""
 
     log: Path
     status: str
@@ -108,6 +124,7 @@ class Rotated:
     copy: Path | None = None
     pruned: tuple[Path, ...] = ()
     nul_prefix: int = 0
+    detail: str = ""
 
 
 def rotated_name(log: Path, day: dt.date) -> Path:
@@ -164,8 +181,11 @@ def _rotate_one(log: Path, day: dt.date) -> Rotated:
     except FileNotFoundError:
         return Rotated(log, ABSENT)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
             raise RotationError(f"{log} is not a regular file")
+        if st.st_nlink != 1:  # the file opened, not only the name checked: a hard link made since is refused too
+            raise RotationError(_second_name(log, st.st_nlink))
         copy: _Copy | None = None
         offset = 0
         try:
@@ -216,12 +236,21 @@ def _prune(log: Path, day: dt.date, keep_days: int) -> tuple[Path, ...]:
 
 def rotate(plan: RotationPlan, now: dt.datetime) -> list[Rotated]:
     """Rotate every log of a checked plan (``check_rotation`` first: an unsafe plan touches nothing), then delete the
-    copies older than ``keep_days``. The copies are named by ``now``'s UTC date."""
+    copies older than ``keep_days``. The copies are named by ``now``'s UTC date. A log that fails is ``FAILED``, and
+    the others go on."""
     check_rotation(plan)
     day = as_utc(now, "now").date()
     out = []
     for log in plan.logs:
-        result = _rotate_one(log, day)
-        pruned = _prune(log, day, plan.keep_days)
-        out.append(Rotated(result.log, result.status, result.copied, result.copy, pruned, result.nul_prefix))
+        try:
+            result = _rotate_one(log, day)
+        except (OSError, RotationError) as exc:
+            out.append(Rotated(log, FAILED, detail=redact(f"{type(exc).__name__}: {exc}")))
+            continue
+        try:
+            pruned, detail = _prune(log, day, plan.keep_days), ""
+        except OSError as exc:
+            pruned, detail = (), redact(f"old copies not pruned: {type(exc).__name__}: {exc}")
+        out.append(Rotated(result.log, result.status if not detail else FAILED, result.copied, result.copy, pruned,
+                           result.nul_prefix, detail))
     return out
