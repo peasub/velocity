@@ -9832,6 +9832,10 @@
             {
               "t": "Rotate the paper Gateway job's log ~/velocity-ibc/logs/paper-gateway.log too (Juno S18-P10 review P3-6); it grows with every Gateway window event",
               "done": true
+            },
+            {
+              "t": "Juno round 2 (PASS WITH FIXES, P3 only; merged to main 2026-12-16), before S18-P08 installs the job: R2-P3-1 (a ledger line that is valid JSON but not an object breaks restore-ledger and the daily backup: catch every exception at backup.py ~1028 and ~890; reader bug at velocity/ledger/log.py:741 to the ledger's owner), R2-P3-2 (name-keeping printer can leak a 'token=<set name>' shape), R2-P3-3 (7 missing tests: rotation exit 1 / daily, PAPER restore from a two-ledger set), R2-P3-4 (case-insensitive folder guards for APFS); open P3s 5-8 and 10 routed to AGENTS.md rule change, S17-P03, S13-P08, S18-P08 drill",
+              "done": false
             }
           ],
           "acceptance": [
@@ -15667,6 +15671,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Small wording fix in the plan: the VH-07 adoption decision now comes before its design run. No other package was ready for a cloud cycle that fit. Nothing needs you."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S18-P05 (backups, restore, log rotation) is built by Finch and merged to main after two reviews by Juno (PASS WITH FIXES, only small P3s left). A restore can never roll the order-id counter back, and only you can run it. One question for the S18-P08 drill: does the iMac have an external drive for backups? Nothing needs you now."
     }
   ],
   "breakthroughs": [

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-16:** Cloud cycle: S18-P05 (backups, restore, log rotation) is built by Finch and merged to main after two reviews by Juno (PASS WITH FIXES, only small P3s left). A restore can never roll the order-id counter back, and only you can run it. One question for the S18-P08 drill: does the iMac have an external drive for backups? Nothing needs you now.
 - **2026-12-16:** Small wording fix in the plan: the VH-07 adoption decision now comes before its design run. No other package was ready for a cloud cycle that fit. Nothing needs you.
 - **2026-12-16:** Rowan fixed all 5 new points and 12 small ones in the reconciliation design. Next Juno checks only those changes (round 3); Remy confirms four trading points. Nothing needs you.
-- **2026-12-16:** Juno re-checked the reconciliation design: all 19 earlier points are fixed, and she found 5 new medium points. Next Rowan makes one more change; Kai can start the safe parts of the build meanwhile. Nothing needs you.
 
 ## Breakthroughs
 

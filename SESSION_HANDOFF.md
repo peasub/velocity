@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-16 (cloud, Nova/Finch/Juno), S18-P05:** Finch (Opus xhigh) built backups, an operator-only ledger restore and log rotation (`velocity/runtime/backup.py`, `logrotate.py`, `scripts/velocity_backup.py`, runbook BACKUP_AND_RESTORE.md, launchd job `com.velocity.housekeeping`). Juno round 1 found 1 P1 and 6 P2, all fixed; round 2 PASS WITH FIXES, P3 only; merged to main. Open P3s (task on the card) are to be fixed before S18-P08 installs the job. Ask the operator in S18-P08 about an external drive. S08-P06 stays parked (needs the Mac's data). Tests: 4,906 + 402 + 292 pass. Claim released.
+
 - **2026-12-16 (cloud, Nova/Rowan), S14-P03:** Rowan (Opus xhigh) fixed Juno's round-2 items in one dated change (design §12): 5 P2 (N1-N5) and 12 P3. Four choices beyond her fixes (O-19, O-20, OtherAsset in same lists, alerts) for Juno to check. O-18: a fractional currency conversion makes the reader raise and blocks protective stop sends (inferred; Kai to confirm). Next: Juno's round-3 diff check; Remy confirms O-12, O-13, N1, N2; Atlas adds the missing §8 backlog items. Claim released.
 
 - **2026-12-16 (cloud, Nova/Juno), S14-P03:** Juno (Opus xhigh) checked Rowan's §12: PASS WITH FIXES (`docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_R2_2026-12-16.md`). 19/19 fixed, no new P1; 5 new P2 (N1 stop decisions from a lagging position, N2, N3 Flex watermark, N4 Flex id guard, N5 currency conversion) and 12 P3. Next: Rowan's round-2 change; Kai may build K1, K2, K3, K5, K6, K8 and K4's core meanwhile (K4 requests and K7 release rule wait). Remy: O-12, O-13, N1, N2. Claim released.
