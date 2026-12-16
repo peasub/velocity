@@ -194,3 +194,17 @@ Altair 5.5.0 on Python 3.9.6 was used only to reproduce defect 13 under V1-era A
 - **Spot-check of the scout's V1 citations** at `ed25d9b4`: every cited line, line count and test file confirmed;
   the HALT row's lines differ between V1 commits (see the scout note, S4).
 - No code in `velocity_resources/` changed; no test added or removed (nothing was admitted).
+
+## 2026-12-16 - S18-P05 check (backups and log rotation; no new module)
+
+- **Checked first, as the package asks** (Finch): `resources/` holds no backup, restore or log-rotation module, and V1
+  has none proven to admit (its `hygiene_curator` was killed, research 08 row 16; its evidence mirror is reference
+  only). Nothing was read from V1 for this package.
+- **Attached, unchanged:** `persistence` (`write_bytes`, `write_json`, `read_json_strict`, `full_fsync`) carries the
+  backup manifest, the restore record and every fsync in `velocity/runtime/backup.py` and `logrotate.py`.
+- **Pattern only** (`reference_only/runtime_evidence_sync/README.md`): one-way copies, a manifest that hashes every
+  file, a set sealed only after it is verified, bounded retention by count, and a status command that refuses
+  unverified evidence. Its code is V1-specific (rsync over SSH, V1 paths and labels) and was not copied.
+- **Not used:** `ops.process_supervisor` (the housekeeping job is a plain launchd calendar job; nothing lists or
+  signals a process).
+- No code in `velocity_resources/` changed; no test added or removed (nothing was admitted).

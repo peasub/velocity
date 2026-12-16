@@ -1,5 +1,5 @@
 {
- "module_count": 109,
+ "module_count": 111,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -262,6 +262,7 @@
     "velocity.broker.wiring",
     "velocity.config",
     "velocity.config.startup",
+    "velocity.runtime.backup",
     "velocity.runtime.layout",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
@@ -352,6 +353,8 @@
     "velocity.risk.halts",
     "velocity.risk.spread",
     "velocity.risk.stop_price",
+    "velocity.runtime.backup",
+    "velocity.runtime.logrotate",
     "velocity.runtime.research_job",
     "velocity.runtime.restarts",
     "velocity.studies.baselines",
@@ -1273,6 +1276,7 @@
     "velocity.ledger.log"
    ],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
@@ -1308,7 +1312,9 @@
   },
   "velocity.ledger.halt_file": {
    "file": "velocity/ledger/halt_file.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.runtime.backup"
+   ],
    "imports": [
     "velocity.research.jsonl"
    ],
@@ -1335,6 +1341,7 @@
     "velocity.engine.runner",
     "velocity.ledger",
     "velocity.ledger.outcome",
+    "velocity.runtime.backup",
     "velocity.runtime.service"
    ],
    "imports": [
@@ -1618,12 +1625,15 @@
     "velocity.research.requests",
     "velocity.risk.engine",
     "velocity.risk.halt_history",
+    "velocity.runtime.backup",
+    "velocity.runtime.logrotate",
     "velocity.runtime.research_job",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
    ],
    "imports": [],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_broker_flex.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_config.py",
@@ -1674,7 +1684,8 @@
    "file": "velocity/research/archive.py",
    "imported_by": [
     "velocity.research.drive_match",
-    "velocity.research.provider"
+    "velocity.research.provider",
+    "velocity.runtime.backup"
    ],
    "imports": [
     "velocity.research.botdata",
@@ -1774,6 +1785,7 @@
     "velocity.research.archive",
     "velocity.research.drive_match",
     "velocity.research.requests",
+    "velocity.runtime.backup",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
    ],
@@ -2220,6 +2232,7 @@
    "imported_by": [],
    "imports": [],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_runtime_s18p02.py"
    ]
   },
@@ -2231,9 +2244,29 @@
    ],
    "tests": []
   },
+  "velocity.runtime.backup": {
+   "file": "velocity/runtime/backup.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.config.loader",
+    "velocity.data.bars",
+    "velocity.ledger.halt_file",
+    "velocity.ledger.log",
+    "velocity.reporting.redact",
+    "velocity.research.archive",
+    "velocity.research.jsonl",
+    "velocity.runtime.layout",
+    "velocity.runtime.lock"
+   ],
+   "tests": [
+    "tests/velocity/test_backup_s18p05.py"
+   ]
+  },
   "velocity.runtime.layout": {
    "file": "velocity/runtime/layout.py",
    "imported_by": [
+    "velocity.runtime.backup",
+    "velocity.runtime.logrotate",
     "velocity.runtime.research_job",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
@@ -2242,19 +2275,34 @@
     "velocity.config.loader"
    ],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_runtime_s18p02.py"
    ]
   },
   "velocity.runtime.lock": {
    "file": "velocity/runtime/lock.py",
    "imported_by": [
+    "velocity.runtime.backup",
     "velocity.runtime.research_job",
     "velocity.runtime.restarts",
     "velocity.runtime.service"
    ],
    "imports": [],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_runtime_s18p02.py"
+   ]
+  },
+  "velocity.runtime.logrotate": {
+   "file": "velocity/runtime/logrotate.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.reporting.redact",
+    "velocity.runtime.layout"
+   ],
+   "tests": [
+    "tests/velocity/test_backup_s18p05.py"
    ]
   },
   "velocity.runtime.research_job": {
@@ -2268,6 +2316,7 @@
     "velocity.runtime.lock"
    ],
    "tests": [
+    "tests/velocity/test_backup_s18p05.py",
     "tests/velocity/test_runtime_s18p02.py"
    ]
   },

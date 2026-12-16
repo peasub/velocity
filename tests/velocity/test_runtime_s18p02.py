@@ -647,7 +647,7 @@ def test_runtime_code_never_lists_or_signals_another_process():
     banned = {"kill", "killpg", "send_signal", "terminate", "pkill", "killall", "iter_processes",
               "sweep_unmanaged_duplicates", "reap_stale_children", "ProcessSupervisor", "getpgid", "Popen"}
     files = sorted((ROOT / "velocity" / "runtime").glob("*.py"))
-    assert len(files) == 7
+    assert len(files) == 9  # S18-P05 added backup.py and logrotate.py; each is scanned like the rest
     for path in files:
         for node in ast.walk(ast.parse(path.read_text())):
             name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None

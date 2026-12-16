@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Velocity: the daily backup and log rotation (S18-P05 template; ADR-001's change of 2026-12-16;
+  docs/runbooks/BACKUP_AND_RESTORE.md). Runs scripts/velocity_backup.py daily: one backup set (the ledgers with their
+  .head, the stores, the research archive, the machine-local settings masked, the halt files, and the intent
+  allocator's marks kept apart), rehearsed into a scratch folder, the old sets pruned, then each log copied through
+  redact and cut. It never restores anything: a restore is the operator's own step on a terminal
+  (docs/runbooks/LEDGER_REPAIR.md step 3).
+  Starts at 18:15 on the iMac's clock, every day: 20:15 to 22:15 US/Eastern whether the iMac's zone is UTC-7 or
+  UTC-8, after the daily decision window closes (20:00 US/Eastern) and 45 minutes before the research loads (19:00
+  on the same clock). Not at load and no KeepAlive. If launchd runs it late (after a sleep) inside the window, the
+  stores are skipped, so the engine's store is never locked then.
+  The backup folder is on the iMac's own disk (__HOME__/velocity-backups); S18-P08 may name a folder on an external
+  drive instead (/Volumes/<drive>/velocity-backups). Never in git or a cloud folder; no paid service (D6).
+  A template: S18-P08's install steps replace __HOME__ and install it in ~/Library/LaunchAgents.
+  Its own label; it never touches another job or process. Paths are outside the protected home folders.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.velocity.housekeeping</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/velocity-runtime/venv/bin/python</string>
+		<string>__HOME__/velocity-runtime/app/scripts/velocity_backup.py</string>
+		<string>daily</string>
+		<string>--to</string>
+		<string>__HOME__/velocity-backups</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__HOME__/velocity-runtime/app</string>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>18</integer>
+		<key>Minute</key>
+		<integer>15</integer>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__HOME__/velocity-runtime/logs/housekeeping.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/velocity-runtime/logs/housekeeping.log</string>
+</dict>
+</plist>
