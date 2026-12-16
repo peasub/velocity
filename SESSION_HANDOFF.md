@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-12-16 (cloud, Nova/Kai/Juno), S18-P06:** Kai (Opus xhigh) finished the health monitor and operator alerts from the earlier wip branch; Juno round 1 PASS WITH FIXES (P2-1 full-disk resend, P2-2 nothing wires the monitor), fixed; round 2 PASS. Merged to main. Package stays REVIEW until P3-8 (Rowan signs the alert list) and P3-9 (Kai, 4 tests) close; 3 more P3s routed. S17-P03 must call `for_service`; S18-P08 installs the watchdog. Tests: 4,950 + 402 + 292 pass. Claim released.
 
 - **2026-12-16 (cloud, Nova/Finch/Juno), S18-P05:** Finch (Opus xhigh) built backups, an operator-only ledger restore and log rotation (`velocity/runtime/backup.py`, `logrotate.py`, `scripts/velocity_backup.py`, runbook BACKUP_AND_RESTORE.md, launchd job `com.velocity.housekeeping`). Juno round 1 found 1 P1 and 6 P2, all fixed; round 2 PASS WITH FIXES, P3 only; merged to main. Open P3s (task on the card) are to be fixed before S18-P08 installs the job. Ask the operator in S18-P08 about an external drive. S08-P06 stays parked (needs the Mac's data). Tests: 4,906 + 402 + 292 pass. Claim released.
 

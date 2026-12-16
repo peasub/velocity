@@ -9949,6 +9949,10 @@
             {
               "t": "Juno's S18-P06 review P3-9 (Kai), before the close: four tests in tests/velocity/test_monitor_s18p06.py (the full-disk paper close, a failed send, the P2-3 halt, the overdue alert) give the monitor risk's own halt book, through which a read can write back risk's unsaved records; give them a separate reader, as for_service does, or say in Monitor's docstring that halts must be a reader only",
               "done": false
+            },
+            {
+              "t": "Juno's round 2 R2-P3-1 (Kai): on a full disk the watchdog sends more often than OPERATOR_ALERTS.md:63 and ARCHITECTURE §6.4 say (two runs every 6 h; up to 3 sends in the first 10 minutes; every run with no or future-dated health file): correct the wording or add a wall-clock window. R2-P3-2: read_health raises RecursionError on a deeply nested file; catch it with a test. R2-P3-3 (older defect, jsonl.py:132): a real disk-full write leaves a torn outbox line and the reader warns twice per tick; S18-P09's drill confirms on the iMac",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9983,6 +9987,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixes for Juno's round 1, on wip/S18-P06, PROPOSED until her diff check. P2-1: on a full disk the monitor no longer repeats the same alerts at every retry. It remembers what it sent but could not mark (also when the notifier breaks partway), retries only the mark (1 minute, doubling to 15), and goes on to the next batch, so the 6th and 7th alerts now arrive, each once. The watchdog, which remembers nothing between runs, first checks that it can write in the outbox's folder: if it can, it delivers as before; if not, it sends the waiting alerts only with its own alert (its first two runs, then every 6 hours). P2-2: the code and the runbook no longer say the monitor runs: it will once S17-P03 wires it (now a task there, with a fake-notifier test); the watchdog job is a task in S18-P08; the runbook's gaps 1, 4 and 5 have owners (S06-P10, S14-P07, S17-P03); and the weekly login reminder now goes even with no Gateway link wired. P3s fixed: 1 (a failing check read UNKNOWN across a restart stays one event: the health file keeps its start, for up to 6 hours of UNKNOWN, after which the next FAIL is told as new), 2 (a malformed or future-dated health file never crashes the reader and reads not alive), 3 (the watchdog names a likely full disk when it cannot write in Velocity's data folder, and the free space when under 2 GB; the runbook says it may come twice), 5, 6 (the repo's fake token) and 10 (the disk alert says to check your stops in TWS). A code review of my own diff found five more gaps in these fixes, all fixed and tested. Routed: P3-4 to S17-P03, P3-7 to S18-P09, P3-8 (Rowan) and P3-9 to this package before it closes. 9 new tests (10 cases) and 2 extended (44 in the file); 25 of my 25 mutants of the fixes killed. Suites: 4,950 / 402 / 292."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 2 (docs/reviews/S18-P06_JUNO_REVIEW_R2_2026-12-16.md): PASS, mergeable. P2-1 and P2-2 fixed (a real 64 KB full disk: each alert goes once; 40 random runs, none lost or doubled); nothing in the diff can change a decision. Package stays in REVIEW until P3-8 and P3-9 close. Three new P3s routed below."
             }
           ]
         },
@@ -15729,6 +15740,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: S18-P05 (backups, restore, log rotation) is built by Finch and merged to main after two reviews by Juno (PASS WITH FIXES, only small P3s left). A restore can never roll the order-id counter back, and only you can run it. One question for the S18-P08 drill: does the iMac have an external drive for backups? Nothing needs you now."
+    },
+    {
+      "date": "2026-12-16",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Health monitor and operator alerts (S18-P06) are built, reviewed twice and merged. Nothing runs them yet: the paper process (S17-P03) must switch them on. Two small checks remain before the package closes. No decision needed from you."
     }
   ],
   "breakthroughs": [
@@ -21931,6 +21949,18 @@
         "by": "kai",
         "item": "S18-P06",
         "did": "Juno round 1 fixes: P2-1 (sent-but-unmarked alerts remembered, only the mark retried, next batch reached; the watchdog probes its folder and sends on its schedule when it cannot write), P2-2 (two claims corrected, weekly reminder without a link, tasks in S17-P03, S18-P08, S06-P10, S14-P07), P3-1 (bounded by UNKNOWN_KEEPS), 3-2, 3-3, 3-5, 3-6, 3-10; 5 own code-review findings fixed; P3-4, 3-7, 3-8, 3-9 routed; 9 new tests and 2 extended, 25 of 25 mutants killed; suites 4,950 / 402 / 292"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S18-P06",
+        "did": "Round 2 diff check: PASS, mergeable; 3 new P3s routed; 34 mutants, 32 killed; suites 4,950 / 402 / 292"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "nova",
+        "item": "S18-P06",
+        "did": "Cycle: continued Kai's wip branch; Kai build and fixes, Juno rounds 1 and 2 (PASS); merged to main; package stays REVIEW for P3-8 and P3-9"
       }
     ],
     "last_weekly": "2026-W51"
