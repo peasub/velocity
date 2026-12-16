@@ -9800,38 +9800,38 @@
         {
           "id": "S18-P05",
           "title": "Backups and log rotation, without ever rolling the ledger or the order-id counter back silently",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Finch (code curator) + Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity's ledger, data and settings are backed up and its logs rotated, and a restore can never quietly roll the ledger or the order-id counter back.",
           "tasks": [
             {
               "t": "Backups and log rotation",
-              "done": false
+              "done": true
             },
             {
               "t": "What is backed up, where and how often: the ledger with its .head, the bar store, the research mirror and the machine-local settings (no secrets); on the iMac's own disk or an external drive, no paid service (D6); never into git (AGENTS.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "A restore is an operator procedure (docs/runbooks/LEDGER_REPAIR.md) followed by startup reconciliation with IBKR, never automatic: a folder restored as a whole is not detectable by the hash chain (DATA_CONTRACTS §3), and the intent allocator's high-water mark is never rolled back with it (Juno S11-P07 round 2, R2-3)",
-              "done": false
+              "done": true
             },
             {
               "t": "Log rotation keeps a set number of days and never touches the ledger, which is append-only and hashed; logs pass velocity.reporting.redact",
-              "done": false
+              "done": true
             },
             {
               "t": "Finch checks resources/ for proven code first (resources/README.md: persistence, ops)",
-              "done": false
+              "done": true
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
-              "done": false
+              "done": true
             },
             {
               "t": "Rotate the paper Gateway job's log ~/velocity-ibc/logs/paper-gateway.log too (Juno S18-P10 review P3-6); it grows with every Gateway window event",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9849,8 +9849,16 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Parked to 2026-12-14 so S18-P02 and the order path (S13, S14) go first; from then it leads the cloud queue, because the iMac install (S18-P08) needs it before paper. The operator chose the iMac (Q1: \"No, wait for iMac\") (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "finch",
+              "needs_reply": false,
+              "text": "Built on branch wip/S18-P05, PROPOSED until Juno's check. Daily backups at 18:15 iMac time to ~/velocity-backups (or a folder on an external drive; never git or a cloud folder): each mode's ledger with its .head, copied exactly at the anchor so a copy taken while the engine writes always opens; the bar stores only while no writer has them open, and never inside the decision window; the research archive; the settings with account ids masked; the halt files; and the order-id counter's marks, kept apart and never restored. Every set is restored into a scratch folder and read back with Velocity's own readers before it counts; 14 sets kept, plus always the newest good copy of each part. Logs (the jobs' and the paper Gateway's) are copied daily through redact and cut, 14 days kept; the ledger is refused. A ledger restore is the operator's own command on a terminal: nothing in Velocity calls it, it copies the damaged files aside, records what was lost, never touches the counter, and IBKR reconciliation follows (docs/runbooks/BACKUP_AND_RESTORE.md, ADR-001 change of 2026-12-16). Tests: 32 new, 13 of 13 mutants killed; tests/velocity 4888 passed. For S18-P08: install the new com.velocity.housekeeping job; a copy on the iMac's own disk does not survive losing that disk, so an external drive, if the operator has one, is the better target."
             }
-          ]
+          ],
+          "review_since": "2026-12-16"
         },
         {
           "id": "S18-P06",
@@ -21798,6 +21806,12 @@
         "by": "rowan",
         "item": "S14-P03",
         "did": "design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2"
+      },
+      {
+        "date": "2026-12-16",
+        "by": "finch",
+        "item": "S18-P05",
+        "did": "built backups, rehearsal restore, log rotation and the operator-only ledger restore (allocator never rolled back); 32 tests; to REVIEW for Juno"
       }
     ],
     "last_weekly": "2026-W51"
