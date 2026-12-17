@@ -102,6 +102,12 @@ def outbox(tmp_path: Path, name: str = "paper.jsonl") -> Alerts:
     return Alerts("PAPER", tmp_path / name)
 
 
+def halt_book(path: Path) -> HaltBook:
+    """A new book on a halt file. Risk gets one and the monitor another on the same file, as ``for_service`` builds the
+    monitor's (Juno's S18-P06 review P3-9): never risk's own book, so telemetry cannot write risk's records."""
+    return HaltBook("PAPER", HaltFile(path), sessions=CAL)
+
+
 def monitor(tmp_path: Path, readings: Readings | None = None, notifier: Any = None, **kw: Any) -> Monitor:
     kw.setdefault("alerts", outbox(tmp_path))
     kw.setdefault("health_path", tmp_path / "paper.health.json")
@@ -446,7 +452,8 @@ def test_a_full_disk_stops_every_send_of_a_monitored_paper_close_and_the_operato
     real, r, desk, wall = paper(monkeypatch, tmp_path, ledger)
     readings = Readings()
     notifier = FakeNotifier()
-    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, sources=readings.sources(), calendar=CAL, halts=r.halts,
+    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, sources=readings.sources(), calendar=CAL,
+                halts=halt_book(tmp_path / "halts.json"),  # ``paper`` keeps risk's book there
                 health_path=tmp_path / "paper.health.json")
     real_write = ledger_log.os.write
 
@@ -570,13 +577,13 @@ def test_a_notifier_that_breaks_mid_delivery_on_a_full_disk_still_sends_each_ale
 @pytest.mark.parametrize("broken", [NotifyError, RuntimeError, OSError])
 def test_a_failed_send_changes_no_decision(tmp_path: Path, broken: type[Exception]) -> None:
     r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT),
-             exposure=Fixed(flat("300000")))
+             exposure=Fixed(flat("300000")), halts=halt_book(tmp_path / "halts.json"))  # risk's own book
     r.halts.trip(Trigger.UNEXPLAINED_QTY, text="held 12, expected 10, no execution explains it", at=close(DAY))
     first = r.review(buy(BBB, qty=5, limit="50", stop="48"))
     halts, records = r.halts.halts(), list(r._ledger.records())  # type: ignore[attr-defined]
     notifier = FakeNotifier(fails=10**6, other=None if broken is NotifyError else broken)
-    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts,
-                health_path=tmp_path / "h.json")
+    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL,
+                halts=halt_book(tmp_path / "halts.json"), health_path=tmp_path / "h.json")  # its own reader
     for now in every(close(DAY), 2, step_minutes=1):
         m.tick(now)
         m.after_event(now)
@@ -676,7 +683,8 @@ def test_a_halt_reaches_the_operator_once_through_deliver_and_a_failed_send_chan
         ledger = AppendLog.open(folder / "paper.jsonl", mode="PAPER")
         real, r, desk, wall = paper(monkeypatch, folder, ledger)
         notifier = FakeNotifier(fails=fails)
-        m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts,
+        m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL,
+                    halts=halt_book(folder / "halts.json"),  # ``paper`` keeps risk's book there; this is its own
                     health_path=folder / "paper.health.json")
         events = monitored(closes(wall), m, stop=threading.Event(), wall=lambda: wall[0])
         journals.append(run(events, real, MarketView(bars_at_close(), real), EVERY_CLOSE, desk, r, ledger=ledger,
@@ -730,12 +738,13 @@ def test_the_overdue_alert_fires_between_an_open_and_a_close_on_the_wall_clock(t
     clock = SimClock(CAL)
     clock.advance(Event(opening, Phase.OPEN, DAY))
     r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), clock=clock,
-             exposure=Fixed(flat("300000")))
+             exposure=Fixed(flat("300000")), halts=halt_book(tmp_path / "halts.json"))  # risk's own book
     set_at = opening + dt.timedelta(minutes=1)
     r.halts.pending("e1", security_id=AAA, session=DAY, worst=D("-1"), counted=D("0"), why="no commission report yet",
                     at=set_at)
     notifier = FakeNotifier()
-    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL, halts=r.halts)
+    m = Monitor("PAPER", alerts=r.alerts, notifier=notifier, calendar=CAL,
+                halts=halt_book(tmp_path / "halts.json"))  # its own reader of the same file
     for minutes in range(1, 31):  # each minute up to the deadline: no overdue alert yet
         r.halt_state()
         m.tick(set_at + dt.timedelta(minutes=minutes) - dt.timedelta(seconds=1))
@@ -1110,3 +1119,12 @@ def test_the_inventory_lists_every_alert_the_code_records() -> None:
             "restart-record"} <= found
     missing = sorted(p for p in found if f"`{p}" not in doc)
     assert missing == [], missing
+
+
+def test_read_health_reads_a_deeply_nested_file_as_one_that_cannot_be_read(tmp_path: Path) -> None:
+    """Juno's S18-P06 round 2 review R2-P3-2: 100,000 nested brackets raise ``RecursionError``; ``read_health`` still
+    never raises on the file's content."""
+    path = tmp_path / "paper.health.json"
+    path.write_text("[" * 100_000 + "]" * 100_000)
+    bad = hc.read_health(path, T0)
+    assert bad.health is None and not bad.alive and "cannot be read" in str(bad.problem)

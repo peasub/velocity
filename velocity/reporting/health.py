@@ -354,7 +354,7 @@ def read_health(path: Path | str, now: dt.datetime) -> HealthRead:
         health = Health.from_record(read_json_strict(Path(path)))
     except FileNotFoundError:
         return HealthRead(None, True, "no health file: the service has not run its monitor")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
         return HealthRead(None, True, redact(f"the health file cannot be read ({type(exc).__name__}: {exc})"))
     if health.written_at - now > CLOCK_FAIL:
         return HealthRead(health, True, f"dated {health.written_at:%Y-%m-%d %H:%M} UTC, ahead of this clock: was the "
