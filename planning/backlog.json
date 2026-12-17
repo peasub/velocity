@@ -9857,6 +9857,10 @@
             },
             {
               "t": "Juno round 3 P3s, before S18-P08 installs the job: R3-P3-1 (a disk error in the restore check's own copy counts as damage; write it in its own try, add a test), R3-P3-2 (test a too-deeply-nested .head); route R3-P3-3 (protected_folder case-sensitive, to S18-P02's owner), R3-P3-4 (one bad manifest part breaks status, S18-P06), R3-P3-5 (spacing); still open: R2 P3-5 to 8 and 10 routing",
+              "done": true
+            },
+            {
+              "t": "Juno round 4 P3s (PASS WITH FIXES), before S18-P08 installs the job: R4-P3-1 (a lock error in the check's work folder still counts as damage: add `except LedgerRefused: return _unchecked(exc)` before _DOES_NOT_OPEN at backup.py ~1036/1091, name the short anchor write in the runbook, test a flock failure), R4-P3-2 (pass ignore_cleanup_errors=True to the TemporaryDirectory at ~1245 so a real EMFILE shows the refusal), R4-P3-3 (add ENFILE and ENOMEM cases)",
               "done": false
             }
           ],
@@ -9917,6 +9921,20 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Kai fixed Juno's four round-2 P3s (bad ledger lines no longer crash backup or restore, a name-keeping printer leak, 7 missing tests, case-insensitive folder guards). Juno round 3: PASS WITH FIXES, P3 only; merged to main. Two small P3s remain before S18-P08 installs the backup job. Suites: 4,975 + 402 + 292 pass."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 4 (diff check of a05a6ff): PASS WITH FIXES, P3 only; branch merged. R3-P3-1 and R3-P3-2 are fixed: in 280 injected disk errors, none replaced a sound ledger (main replaced all of them), and a real read error on the live ledger is still repaired. Three new P3s are on the card (R4-P3-1 to 3), to do before S18-P08. Suites: 4,987 + 402 + 292."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Kai fixed Juno's two round-3 backup findings (a disk error while checking a ledger can no longer cause a wrong roll-back). Juno passed it with three small P3s left. Merged to main; suites pass."
             }
           ],
           "review_since": "2026-12-16"
@@ -22036,6 +22054,24 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no operator comments or Inbox ideas; S18-P05 R3-P3-1/2 fixes cannot be claimed by the queue (package in REVIEW, builders barred); Atlas to split them into a small build package; no decisions recorded"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "kai",
+        "item": "S18-P05",
+        "did": "fixed Juno's R3-P3-1 and R3-P3-2 (a05a6ff)"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "juno",
+        "item": "S18-P05",
+        "did": "Review round 4 (diff check of a05a6ff): PASS WITH FIXES (P3 only); R3 fixes rechecked with 280 injected faults; 3 new P3s"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "nova",
+        "item": "S18-P05",
+        "did": "Cycle: claimed review as juno, Kai (Opus xhigh) fixed R3 P3s, Juno round 4, merged to main"
       }
     ],
     "last_weekly": "2026-W51"

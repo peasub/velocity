@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 288 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 155 · Vera 28 · Juno 208 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 289 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 156 · Vera 28 · Juno 209 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-17 · S00-P12: Stand-up: yesterday S18-P05 round 3 and S08-P12 prereg merged; today daily loop only, no build claimable; blockers: S06-P12 (needs Mac Drive checksums and prices), S06-P10 (operator answer), S06-P13 and S18-P11 stale local claims |
+| 🧭 Nova | Scrum master | 2026-12-17 · S18-P05: Cycle: claimed review as juno, Kai (Opus xhigh) fixed R3 P3s, Juno round 4, merged to main |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-16 · S18-P06: Juno round 1 fixes: P2-1 (sent-but-unmarked alerts remembered, only the mark retried, next batch reached; the watchdog probes its folder and sends on its schedule when it cannot write), P2-2 (two claims corrected, weekly reminder without a link, tasks in S17-P03, S18-P08, S06-P10, S14-P07), P3-1 (bounded by UNKNOWN_KEEPS), 3-2, 3-3, 3-5, 3-6, 3-10; 5 own code-review findings fixed; P3-4, 3-7, 3-8, 3-9 routed; 9 new tests and 2 extended, 25 of 25 mutants killed; suites 4,950 / 402 / 292 |
+| 🔧 Kai | Senior developer | 2026-12-17 · S18-P05: fixed Juno's R3-P3-1 and R3-P3-2 (a05a6ff) |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
-| ✅ Juno | Reviewer | 2026-12-17 · S18-P05: Review round 3 (diff check of eb5f684): PASS WITH FIXES (P3 only); R2-P3-1..4 fixed, rechecked with own probes (ledger damage, leak fuzz, path guards); 36 of 38 own mutants killed (A15 equivalent, A12 survives); 5 new P3s |
+| ✅ Juno | Reviewer | 2026-12-17 · S18-P05: Review round 4 (diff check of a05a6ff): PASS WITH FIXES (P3 only); R3 fixes rechecked with 280 injected faults; 3 new P3s |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-12-16 · S18-P05: Juno round 1 fixes: P1-1, P2-1 to P2-6 and 8 P3s (3-1, 3-2, 3-3, 3-4, 3-9, 3-11, 3-12, 3-13); 18 new tests, 29 of 29 mutants killed; P3-5 rule, P3-6, P3-7, P3-8, P3-10 left open |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |
