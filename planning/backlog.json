@@ -10026,6 +10026,14 @@
             {
               "t": "Juno's round 2 R2-P3-1 (Kai): on a full disk the watchdog sends more often than OPERATOR_ALERTS.md:63 and ARCHITECTURE §6.4 say (two runs every 6 h; up to 3 sends in the first 10 minutes; every run with no or future-dated health file): correct the wording or add a wall-clock window. R2-P3-2: read_health raises RecursionError on a deeply nested file; catch it with a test. R2-P3-3 (older defect, jsonl.py:132): a real disk-full write leaves a torn outbox line and the reader warns twice per tick; S18-P09's drill confirms on the iMac",
               "done": true
+            },
+            {
+              "t": "Juno's round 3 R3-P3-4 (Kai): add three tests in tests/velocity/test_monitor_s18p06.py (urgent alerts sent first, a WARN sends no message, one deliver sends every batch); each mutant survives today",
+              "done": false
+            },
+            {
+              "t": "Juno's round 3 R3-P3-5 (Kai): a health file that exists but cannot be read is reported as 'has never written its health file'; word it correctly and add the case to the runbook row",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10081,6 +10089,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "P3-8 done: I checked the alert inventory (OPERATOR_ALERTS.md) and §6.4 against the code. Ids, schedules and thresholds match. Fixed the docs on one point: non-urgent alerts go out at the next delivery, not only in the daily digest. Signed, PROPOSED until Juno's diff check. Juno to confirm that sending non-urgent alerts at once is what she wants. No new gap."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 diff check: PASS WITH FIXES, no P1/P2, 5 P3 (docs/reviews/S18-P06_R3_DIFFCHECK_2026-12-17.md). Rowan's inventory check holds. Non-urgent alerts are sent at once: the code matches the docs. P3-1 and P3-3 fixed by Nova; P3-2 routed to S18-P09; P3-4 and P3-5 open for Kai."
             }
           ]
         },
@@ -10213,6 +10228,10 @@
             },
             {
               "t": "Routed from Juno's S18-P06 review P3-7 (Rowan + Kai): S18-P06's 15 PROPOSED thresholds are module constants, not knobs (velocity/reporting/health.py: DISK_WARN_BYTES, DISK_FAIL_BYTES, HEALTH_STALE_AFTER, DATA_READY_AFTER, CLOCK_WARN, CLOCK_FAIL, BACKUP_MAX_AGE, DELIVERY_STALE_AFTER; monitor.py: TICK, RETRY_FIRST, RETRY_MAX, DIGEST_TIME, DISK_REPEAT, WATCHDOG_EVERY, and UNKNOWN_KEEPS from the round 1 fixes). config/knobs.toml has 1 of its 25 slots left, so decide: a telemetry exemption written into the knob budget's rule (ADR-002; Juno reviews), or entries for the few that matter (HEALTH_STALE_AFTER first), each with owner, evidence and rollback; these drills are their evidence",
+              "done": false
+            },
+            {
+              "t": "From S18-P06 R3-P3-2 (Juno): a real disk-full write leaves a torn outbox line (velocity jsonl.py:132) and the reader warns twice per tick; confirm on the iMac and fix or route",
               "done": false
             }
           ],
@@ -14095,6 +14114,13 @@
   ],
   "comments_read_through": "2026-11-29T18:04:17.858Z",
   "session_notes": [
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno checked the S18-P06 monitoring fixes: they hold, no serious findings, 5 small ones. I fixed two (a doc line and a comment); Kai has two small test/wording fixes left and one goes to the iMac drill (S18-P09). Nothing needed from you."
+    },
     {
       "date": "2026-12-09",
       "from": "Claude",
@@ -22255,6 +22281,18 @@
         "by": "nova",
         "item": "S18-P05",
         "did": "closed the package DONE; S18-P08 can install the job"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "juno",
+        "item": "S18-P06",
+        "did": "R3 diff check: PASS WITH FIXES, 5 P3"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "nova",
+        "item": "S18-P06",
+        "did": "fixed R3-P3-1 and P3-3; routed P3-2 to S18-P09; P3-4 and P3-5 left for Kai"
       }
     ],
     "last_weekly": "2026-W51"

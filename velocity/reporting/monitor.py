@@ -25,8 +25,8 @@ engine. Decision state stays on the event clock: the engine's ``RealClock`` is n
   across restarts through the health file, and through readings that are UNKNOWN for up to ``UNKNOWN_KEEPS``); a
   repeat only where ``RULES`` names a schedule (and ``UNPROTECTED`` every
   ``risk.unprotected_alert_minutes``, which risk's own alert ids carry); a check another module already tells about
-  sends nothing of its own (``RULES[...].told_by``); everything else goes in one daily digest (``DIGEST_TIME``,
-  Pacific). Every message says what happened and what to do; every text passes ``redact``.
+  sends nothing of its own (``RULES[...].told_by``); an urgent alert or an event that needs action is sent at once; the rest goes in one daily digest (``DIGEST_TIME``,
+  Pacific), as OPERATOR_ALERTS.md says. Every message says what happened and what to do; every text passes ``redact``.
 - **Delivery** (``deliver``, P2-3): after each event and at each tick, ``velocity.reporting.alerts.deliver`` sends the
   pending alerts, urgent first. A failed send keeps them pending and is retried after ``RETRY_FIRST``, doubling to
   ``RETRY_MAX``; a notifier that raises anything is caught, and its own timeout (``notify.TIMEOUT_SECONDS``) bounds
