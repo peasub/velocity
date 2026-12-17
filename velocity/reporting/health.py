@@ -330,6 +330,9 @@ def write_health(path: Path | str, health: Health) -> None:
     write_json(Path(path), health.record())
 
 
+NO_HEALTH_FILE = "no health file: the service has not run its monitor"  # ``HealthRead.problem`` when none exists
+
+
 @dataclass(frozen=True)
 class HealthRead:
     """What a reader of the health file knows: the health, whether it is stale (the service or its loop is not alive:
@@ -353,7 +356,7 @@ def read_health(path: Path | str, now: dt.datetime) -> HealthRead:
     try:
         health = Health.from_record(read_json_strict(Path(path)))
     except FileNotFoundError:
-        return HealthRead(None, True, "no health file: the service has not run its monitor")
+        return HealthRead(None, True, NO_HEALTH_FILE)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
         return HealthRead(None, True, redact(f"the health file cannot be read ({type(exc).__name__}: {exc})"))
     if health.written_at - now > CLOCK_FAIL:

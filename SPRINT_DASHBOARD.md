@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 8 of 21 sprints · 126 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 295 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 159 · Vera 28 · Juno 212 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
+- **Done:** 8 of 21 sprints · 127 of 168 planned packages
+- **Activity** (finished steps in team.log): Nova 295 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 160 · Vera 28 · Juno 212 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-17 · S18-P05: fixed R4D-P3-1/2/3 (restore's first check refuses cleanly on disk and lock errors; status lists scratch leftovers); 5 new tests, 6/6 mutants killed |
+| 🔧 Kai | Senior developer | 2026-12-17 · S18-P06: fixed R3-P3-4 (3 tests, K6/K7/K12 each killed) and R3-P3-5 (unreadable health file named, runbook and 6.4 updated); 4 new tests |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-17 · S18-P06: R3 diff check: PASS WITH FIXES, 5 P3 |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
@@ -109,7 +109,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 11/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | DONE | 8/8 done |
-| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 5/11 done |
+| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 6/11 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 5/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | IN PROGRESS | 1/9 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |

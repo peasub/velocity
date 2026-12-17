@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai), S18-P06:** Kai fixed Juno's last two P3 (3 guard tests; unreadable-health-file wording); Nova checked (mutants killed; 5,652 + 292 pass). Package DONE. Claim released.
+
 - **2026-12-17 (cloud, Nova/Juno), S18-P06:** Juno (Opus xhigh) round 3: PASS WITH FIXES, no P1/P2, 5 P3 (`docs/reviews/S18-P06_R3_DIFFCHECK_2026-12-17.md`). Nova fixed P3-1 (doc) and P3-3 (docstring); P3-2 routed to S18-P09; Kai still has P3-4 (3 tests) and P3-5 (wording). Package stays REVIEW. Claim released.
 
 - **2026-12-17 (cloud, Nova/Juno), S18-P05:** Juno (Opus xhigh) final sign-off: PASS, no findings (`docs/reviews/S18-P05_R5_SIGNOFF_2026-12-17.md`). Package DONE; S18-P08 can install the job. Tests: 402 + 297 pass. Claim released.

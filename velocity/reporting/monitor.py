@@ -702,7 +702,9 @@ def watchdog(mode: str, health_path: Path | str, alerts: Alerts, notifier: Notif
         return None
     last = read.health.written_at if read.health is not None else None
     alert_id = f"health:process:{_stamp(last) if last is not None else 'never'}"
-    if last is None:
+    if last is None and read.problem not in (None, hc.NO_HEALTH_FILE):  # a file is there that cannot be read
+        since = f"has a health file that cannot be read: {read.problem}"
+    elif last is None:
         since = "has never written its health file"
     elif last > now:
         since = f"has not rewritten its health file, dated {last:%Y-%m-%d %H:%M} UTC, ahead of this clock"

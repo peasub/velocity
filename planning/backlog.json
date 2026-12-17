@@ -9965,8 +9965,7 @@
         {
           "id": "S18-P06",
           "title": "Disk and health monitoring, and the operator's notifications: weekly login, Gateway down, kill switch",
-          "status": "REVIEW",
-          "review_since": "2026-12-16",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Velocity watches its own health (disk, process, Gateway link, data age, clock, backups) and tells the operator on Telegram only what needs them, once, in plain words.",
@@ -10029,11 +10028,11 @@
             },
             {
               "t": "Juno's round 3 R3-P3-4 (Kai): add three tests in tests/velocity/test_monitor_s18p06.py (urgent alerts sent first, a WARN sends no message, one deliver sends every batch); each mutant survives today",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's round 3 R3-P3-5 (Kai): a health file that exists but cannot be read is reported as 'has never written its health file'; word it correctly and add the case to the runbook row",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -10046,7 +10045,6 @@
             "S13-P05",
             "S12-P05"
           ],
-          "wait_until": "2026-12-14",
           "notes": [
             {
               "date": "2026-12-04",
@@ -10096,6 +10094,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 diff check: PASS WITH FIXES, no P1/P2, 5 P3 (docs/reviews/S18-P06_R3_DIFFCHECK_2026-12-17.md). Rowan's inventory check holds. Non-urgent alerts are sent at once: the code matches the docs. P3-1 and P3-3 fixed by Nova; P3-2 routed to S18-P09; P3-4 and P3-5 open for Kai."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's last two small items (PROPOSED until her diff check). R3-P3-4: three new tests (urgent alert first in the message; a disk at 5 GB and a clock 5 s off send nothing, and the 18:45 digest lists them; seven alerts go in one deliver as two messages). I checked each one fails when its fault is put back (urgent order ignored, a WARN sends a message, deliver stops after the first batch), then removed the fault. R3-P3-5: a health file that is there but cannot be read now says so, with the reason, instead of 'has never written'; one test, and the runbook row and section 6.4 name the case. No risk, broker or ledger code touched."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed S18-P06. Kai's last two P3 fixes (3 guard tests, unreadable-health-file wording) checked by Nova under the round cap: each test kills its mutant, 5,652 + 292 tests pass. Juno's round 3 had no P1/P2. Remaining routed items sit in S18-P08/P09, S17-P03, S06-P10, S14-P07."
             }
           ]
         },
@@ -22293,6 +22305,12 @@
         "by": "nova",
         "item": "S18-P06",
         "did": "fixed R3-P3-1 and P3-3; routed P3-2 to S18-P09; P3-4 and P3-5 left for Kai"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "kai",
+        "item": "S18-P06",
+        "did": "fixed R3-P3-4 (3 tests, K6/K7/K12 each killed) and R3-P3-5 (unreadable health file named, runbook and 6.4 updated); 4 new tests"
       }
     ],
     "last_weekly": "2026-W51"

@@ -502,6 +502,55 @@ def test_deliver_can_go_past_a_mark_it_cannot_write_and_leave_out_what_was_sent(
     assert len(alerts.pending()) == 7  # the outbox still lists them: only the caller knows they went
 
 
+def test_the_urgent_alert_comes_first_in_the_message_whatever_its_age(tmp_path: Path) -> None:
+    """Juno's S18-P06 round-3 R3-P3-4 (mutant K7): ``Alerts.pending`` lists urgent alerts first, then the oldest, as the
+    runbook, ARCHITECTURE §6.4 and ``alerts.py`` say. The urgent one here is the newer."""
+    alerts = outbox(tmp_path)
+    alerts.add("halt:old", "an old alert that can wait.", urgent=False, at=T0 - dt.timedelta(hours=2))
+    alerts.add("halt:new", "a new alert that cannot wait.", urgent=True, at=T0 - dt.timedelta(minutes=1))
+    assert [a.alert_id for a in alerts.pending()] == ["halt:new", "halt:old"]
+    notifier = FakeNotifier()
+    alerts_module.deliver(alerts, notifier, at=T0)
+    [text] = notifier.sent
+    assert text.index("a new alert that cannot wait.") < text.index("an old alert that can wait.")
+    assert "URGENT: a new alert" in text and "URGENT: an old alert" not in text
+
+
+def test_a_warn_on_disk_and_clock_sends_and_records_nothing_and_the_digest_lists_both(tmp_path: Path) -> None:
+    """R3-P3-4 (mutant K12): 5 GB free is under ``DISK_WARN_BYTES`` and a clock 5 s off is over ``CLOCK_WARN``, both
+    only WARN. They record no alert and send no message; the 18:45 digest names them (OPERATOR_ALERTS: "the digest,
+    no message")."""
+    readings = Readings()
+    readings.free = 5 * GIB
+    readings.skew = dt.timedelta(seconds=5)
+    readings.newest = SESSIONS[-1]  # the data check is fine, so only the two WARNs need a look
+    notifier = FakeNotifier()
+    m = monitor(tmp_path, readings, notifier)
+    levels = {c.name: c.level for c in m.checks(T0)}
+    assert levels[Name.DISK] is Level.WARN and levels[Name.CLOCK] is Level.WARN
+    pacific = dt.timezone(dt.timedelta(hours=-7))
+    before = dt.datetime(2026, 9, 8, 18, 44, tzinfo=pacific)
+    for now in every(T0, 3, step_minutes=10):
+        m.tick(now)
+    m.tick(before)
+    assert notifier.sent == [] and m._alerts.all() == []  # type: ignore[union-attr]
+    m.tick(before + dt.timedelta(minutes=1))
+    [digest] = notifier.sent
+    assert "Daily health" in digest and "2 need a look: DISK (WARN), CLOCK (WARN)." in digest
+    assert [a.alert_id for a in m._alerts.all()] == ["health-digest-2026-09-08"]  # type: ignore[union-attr]
+
+
+def test_seven_pending_alerts_on_a_sound_disk_all_go_in_one_deliver(tmp_path: Path) -> None:
+    """R3-P3-4 (mutant K6): ``alerts.deliver`` sends every pending alert, five per message, not just its first batch."""
+    alerts = outbox(tmp_path)
+    seven_pending(alerts)
+    notifier = FakeNotifier()
+    done = alerts_module.deliver(alerts, notifier, at=T0)
+    assert len(notifier.sent) == 2 and done.pending == () and len(done.sent) == 7 and done.error is None
+    assert alerts.pending() == []
+    assert [notifier.count(f"pending alert number {n}.") for n in range(7)] == [1] * 7
+
+
 def test_a_full_disk_sends_each_pending_alert_once_and_reaches_the_next_batch(tmp_path: Path,
                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S18-P06 review P2-1: seven alerts (six urgent) wait in the outbox when the disk fills, so no delivery mark
@@ -955,6 +1004,24 @@ def test_the_watchdog_tells_once_when_the_service_is_not_alive(tmp_path: Path) -
     found = watchdog("PAPER", path, alerts, notifier, T0 + dt.timedelta(minutes=16))
     assert found == "health:process:20260908T151000Z"
     assert notifier.count("has not written its health file since 2026-09-08 15:10 UTC: it is not running") == 1
+
+
+def test_a_health_file_that_cannot_be_read_is_named_so_not_as_never_written(tmp_path: Path) -> None:
+    """Juno's S18-P06 round-3 R3-P3-5: a file that is there but damaged is not "never written"; the message says it
+    cannot be read and why (``HealthRead.problem``), while a missing file still says "never written"."""
+    path = tmp_path / "paper.health.json"
+    path.write_text("{not json", encoding="utf-8")
+    alerts = outbox(tmp_path)
+    notifier = FakeNotifier()
+    assert watchdog("PAPER", path, alerts, notifier, T0) == "health:process:never"
+    [text] = [a.text for a in alerts.all()]
+    assert "has a health file that cannot be read: the health file cannot be read (" in text
+    assert "never written" not in text and "it is not running, or one step" in text
+    assert notifier.count("health file that cannot be read") == 1
+    (tmp_path / "gone").mkdir()
+    gone = outbox(tmp_path / "gone")
+    watchdog("PAPER", tmp_path / "gone" / "none.json", gone, FakeNotifier(), T0)
+    assert "has never written its health file" in gone.all()[0].text
 
 
 def test_the_watchdog_still_tells_when_the_outbox_cannot_record_its_alert(tmp_path: Path,
