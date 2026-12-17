@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai/Juno), S14-P03:** Kai (Opus xhigh) built K2, the one matcher (`velocity/broker/keys.py`, 60 tests, 26 mutants killed); Juno PASS WITH FIXES (no P1/P2, 7 P3: task on the card), merged to main. Next: Kai's 3 mutant tests, then K3 (ordered read), K5, K6, K8; Rowan round 3 (TRIM rule, LiveExposure double count). Tests: 5,146 + 402 + 292 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S14-P03:** Kai (Opus xhigh) built K1, exact share arithmetic (`velocity/data/corporate.py`, 86 tests, 20 mutants killed; commit 7cd10cff). Doubts for Juno/Rowan: a split with known_at after as_of is neither applied nor pending; later moves are not filtered (K4/K7 must); same split under two names is refused. Next: Juno round-3 diff check, then K2, K3, K5, K6, K8. Tests: 5,086 + 401 + 297 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Kai), S18-P05:** Kai fixed Juno's round-4 P3s (R4-P3-1 to 3); no round 5 (cap passed). Leftovers: first TemporaryDirectory in restore_ledger lacks ignore_cleanup_errors; 'not a PAPER ledger' text misleading. Tests: 5,000 + 402 + 292 pass. Claim released.

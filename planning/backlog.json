@@ -12009,6 +12009,14 @@
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
+            },
+            {
+              "t": "Juno K2 review P3s (docs/reviews/S14-P03_K2_REVIEW_2026-12-17.md): Kai: three tests for surviving mutants (key shared by real and unresolvable target; intent con_id as float/Decimal/bool; amends None) and fix the stale docstring at velocity/broker/flex.py:27. Rowan (round 3, Remy confirms): rule for a refused TRIM raising the stop size (P3-1); LiveExposure double count of an intent with no con_id, never a cancel of a real stop (P3-2); outcome for a plain BrokerDataError from ingest (P3-3); ledger 'shown' to read only the read's intent_id (P3-4); DATA_CONTRACTS.md:286 and the design header. K4: classify column of the parity test. S13-P08: every PAPER and LIVE intent names its con_id.",
+              "done": false
+            },
+            {
+              "t": "K2 the one matcher built (Kai, velocity/broker/keys.py, 60 tests, 26 mutants killed) and merged to main; Juno PASS WITH FIXES, no P1/P2",
+              "done": true
             }
           ],
           "acceptance": [
@@ -12035,6 +12043,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Juno's round 2 (docs/reviews/S14-P03_JUNO_DESIGN_REVIEW_R2_2026-12-16.md): PASS WITH FIXES. All 19 round-1 items fixed, no new P1. New: 5 P2 (N1 stop decisions from a lagging position; N2 an unexplained quantity Velocity's own late fills explain still waits for the operator; N3 Flex watermark skips days nothing read; N4 Flex id guard false positive; N5 currency conversion) and 12 P3. Kai may build K1, K2, K3, K5, K6, K8 and K4's core; K4's requests and K7's release rule wait for Rowan's round-2 change. Remy: O-12, O-13, N1, N2. No operator question."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "K2 the one matcher built: one matcher for orders and fills, an unknown orderRef never falls through to ids, a permId never matches. 60 tests, 26 mutants killed. Suites 5,146 + 402 + 292."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "K2 review: PASS WITH FIXES, no P1/P2, 7 P3 (refused TRIM can raise the stop size, a double count for an intent with no con_id, three surviving mutants, stale texts). K2 merged. Task on the card."
             }
           ]
         },
@@ -15825,6 +15847,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Kai built the first piece of the reconciliation check (exact share counts through stock splits, 86 tests, all pass). The rest waits on Juno's round-3 design check. No decision needed from you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Reconciliation build moved on: Kai built K2 (one rule for matching broker orders and fills to Velocity's own), Juno passed it with 7 small P3s, merged to main. Next: K3 (the ordered read), then K5, K6, K8. Suites pass. No question for you."
     }
   ],
   "breakthroughs": [

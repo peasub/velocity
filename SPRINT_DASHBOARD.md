@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-17:** Reconciliation build moved on: Kai built K2 (one rule for matching broker orders and fills to Velocity's own), Juno passed it with 7 small P3s, merged to main. Next: K3 (the ordered read), then K5, K6, K8. Suites pass. No question for you.
 - **2026-12-17:** Kai built the first piece of the reconciliation check (exact share counts through stock splits, 86 tests, all pass). The rest waits on Juno's round-3 design check. No decision needed from you.
 - **2026-12-17:** The backup code's last three small review findings are fixed (a lock error is no longer mistaken for a damaged ledger). Tests pass. No decision needed from you.
-- **2026-12-16:** The loss-streak study (VH-07) now has its refusal rules fixed and checked by Juno. Nothing has been run yet. Next is the design run on your Mac, then the verdict run. No decision needed from you.
 
 ## Breakthroughs
 
