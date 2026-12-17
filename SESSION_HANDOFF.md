@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Juno), S14-P03:** Juno (Opus xhigh) checked K3: PASS WITH FIXES, no P1/P2, six P3 (report `docs/reviews/S14-P03_K3_REVIEW_2026-12-17.md`). Fixes: Kai (IbkrReader request error to READ_FAILED; equal-timestamp test; 2 surviving mutants), Rowan round 3 (equal-stamp rule, freshness, run.py item). Next: K5, K6, K8. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S14-P03:** Kai (Opus xhigh) built K3, the ordered read (`velocity/reconcile/reads.py`, `types.py`, `BrokerOrder.oca_group`; 94 tests, 60 mutants killed) and Juno's K2 P3-5/P3-6 fixes. Not yet reviewed: Juno diff check next, then K5, K6, K8; Rowan round 3 (N5 OtherAsset waits for it; Kai's six doubts are on the card). Tests: 5,240 + 402 + 292 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Kai/Juno), S14-P03:** Kai (Opus xhigh) built K2, the one matcher (`velocity/broker/keys.py`, 60 tests, 26 mutants killed); Juno PASS WITH FIXES (no P1/P2, 7 P3: task on the card), merged to main. Next: Kai's 3 mutant tests, then K3 (ordered read), K5, K6, K8; Rowan round 3 (TRIM rule, LiveExposure double count). Tests: 5,146 + 402 + 292 pass. Claim released.
