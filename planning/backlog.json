@@ -12011,12 +12011,20 @@
               "done": false
             },
             {
-              "t": "Juno K2 review P3s (docs/reviews/S14-P03_K2_REVIEW_2026-12-17.md): Kai: three tests for surviving mutants (key shared by real and unresolvable target; intent con_id as float/Decimal/bool; amends None) and fix the stale docstring at velocity/broker/flex.py:27. Rowan (round 3, Remy confirms): rule for a refused TRIM raising the stop size (P3-1); LiveExposure double count of an intent with no con_id, never a cancel of a real stop (P3-2); outcome for a plain BrokerDataError from ingest (P3-3); ledger 'shown' to read only the read's intent_id (P3-4); DATA_CONTRACTS.md:286 and the design header. K4: classify column of the parity test. S13-P08: every PAPER and LIVE intent names its con_id.",
+              "t": "Juno K2 review P3s (docs/reviews/S14-P03_K2_REVIEW_2026-12-17.md): Kai: three tests for surviving mutants (key shared by real and unresolvable target; intent con_id as float/Decimal/bool; amends None) and fix the stale docstring at velocity/broker/flex.py:27. Rowan (round 3, Remy confirms): rule for a refused TRIM raising the stop size (P3-1); LiveExposure double count of an intent with no con_id, never a cancel of a real stop (P3-2); outcome for a plain BrokerDataError from ingest (P3-3); ledger 'shown' to read only the read's intent_id (P3-4); DATA_CONTRACTS.md:286 and the design header. K4: classify column of the parity test. S13-P08: every PAPER and LIVE intent names its con_id. [Kai did the three mutant tests, the flex.py text and the ids-of-a-doubled-intent fix on 2026-12-17; the rest stays open.]",
               "done": false
             },
             {
               "t": "K2 the one matcher built (Kai, velocity/broker/keys.py, 60 tests, 26 mutants killed) and merged to main; Juno PASS WITH FIXES, no P1/P2",
               "done": true
+            },
+            {
+              "t": "K3 the ordered read built (Kai, velocity/reconcile/reads.py + types.py, BrokerOrder.oca_group; 94 tests, 60 mutants killed); NOT yet reviewed by Juno (Opus xhigh diff check next). Waits for design round 3: N5 OtherAsset. Kai's doubts for Rowan/Juno: re-read pause arg in Reconciler signature; TimeoutError=READ_FAILED; no freshness check on executions; K5 must accept equal stamps (<=); attempts 0 when link down; PROBLEM_CODES move to ledger.reconciliation in K5.",
+              "done": true
+            },
+            {
+              "t": "Juno: diff check of K3 (reads.py, types.py, ibkr/fake oca_group) and of Kai's K2 P3 fixes",
+              "done": false
             }
           ],
           "acceptance": [
@@ -15854,6 +15862,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Reconciliation build moved on: Kai built K2 (one rule for matching broker orders and fills to Velocity's own), Juno passed it with 7 small P3s, merged to main. Next: K3 (the ordered read), then K5, K6, K8. Suites pass. No question for you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Reconciliation build moved on: Kai built K3 (the ordered read of the broker's account, orders, positions and fills, which stops on a wrong account and never places an order). Suites pass. Next: Juno checks it, then K5, K6, K8. No question for you."
     }
   ],
   "breakthroughs": [
@@ -22134,6 +22149,18 @@
         "by": "nova",
         "item": "S14-P03",
         "did": "Cycle: claimed as kai, K1 built on Opus xhigh, suites pass, merged; next Juno round-3 design check, then K2+"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "kai",
+        "item": "S14-P03",
+        "did": "K3 ordered read (reconcile/reads.py, types.py, BrokerOrder.oca_group) and K2 review P3-5/P3-6; 94 tests; 60/60 mutants killed; suites 5240/402/292; N5 OtherAsset skipped (round 3)"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "nova",
+        "item": "S14-P03",
+        "did": "Cycle: claimed as kai, Kai built K3 on Opus xhigh, suites pass, merged; next Juno diff check, then K5, K6, K8; Rowan round 3"
       }
     ],
     "last_weekly": "2026-W51"

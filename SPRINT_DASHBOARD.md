@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-17:** Reconciliation build moved on: Kai built K3 (the ordered read of the broker's account, orders, positions and fills, which stops on a wrong account and never places an order). Suites pass. Next: Juno checks it, then K5, K6, K8. No question for you.
 - **2026-12-17:** Reconciliation build moved on: Kai built K2 (one rule for matching broker orders and fills to Velocity's own), Juno passed it with 7 small P3s, merged to main. Next: K3 (the ordered read), then K5, K6, K8. Suites pass. No question for you.
 - **2026-12-17:** Kai built the first piece of the reconciliation check (exact share counts through stock splits, 86 tests, all pass). The rest waits on Juno's round-3 design check. No decision needed from you.
-- **2026-12-17:** The backup code's last three small review findings are fixed (a lock error is no longer mistaken for a damaged ledger). Tests pass. No decision needed from you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 290 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 157 · Vera 28 · Juno 209 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 291 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 158 · Vera 28 · Juno 209 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-17 · S14-P03: Cycle: claimed as kai, K1 built on Opus xhigh, suites pass, merged; next Juno round-3 design check, then K2+ |
+| 🧭 Nova | Scrum master | 2026-12-17 · S14-P03: Cycle: claimed as kai, Kai built K3 on Opus xhigh, suites pass, merged; next Juno diff check, then K5, K6, K8; Rowan round 3 |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-17 · S14-P03: K1 exact share arithmetic, 7cd10cff (86 tests, 20 mutants killed) |
+| 🔧 Kai | Senior developer | 2026-12-17 · S14-P03: K3 ordered read (reconcile/reads.py, types.py, BrokerOrder.oca_group) and K2 review P3-5/P3-6; 94 tests; 60/60 mutants killed; suites 5240/402/292; N5 OtherAsset skipped (round 3) |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-17 · S18-P05: Review round 4 (diff check of a05a6ff): PASS WITH FIXES (P3 only); R3 fixes rechecked with 280 injected faults; 3 new P3s |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
