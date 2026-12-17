@@ -1,14 +1,16 @@
 # Operator alerts: what Velocity tells you, from where, and what to do (S18-P06)
 
-**Status:** Kai, 2026-12-16 (S18-P06 task 3, the inventory Rowan was to list; PROPOSED until Juno's check). Juno's round 1 (`docs/reviews/S18-P06_JUNO_REVIEW_2026-12-16.md`) fixes applied the same day; Rowan checks and signs this page and ARCHITECTURE §6.4 before the package closes (Juno's P3-8). A test keeps it whole: `tests/velocity/test_monitor_s18p06.py::test_the_inventory_lists_every_alert_the_code_records` fails when the code records an alert whose id is not in this page.
+**Status:** Kai, 2026-12-16 (S18-P06 task 3, the inventory Rowan was to list; PROPOSED until Juno's check). Juno's round 1 (`docs/reviews/S18-P06_JUNO_REVIEW_2026-12-16.md`) fixes applied the same day; Rowan's check of this page and ARCHITECTURE §6.4 (Juno's P3-8) is signed below. A test keeps it whole: `tests/velocity/test_monitor_s18p06.py::test_the_inventory_lists_every_alert_the_code_records` fails when the code records an alert whose id is not in this page.
+
+Checked by Rowan, 2026-12-17 (S18-P06 P3-8); PROPOSED until Juno's diff check. Checked against `velocity/reporting/alerts.py`, `monitor.py`, `health.py` and `login.py`, `velocity.risk.halts` and `velocity.risk.engine` (every `alert` call), the engine runner, `velocity.runtime`, ARCHITECTURE §3.2, §5.1 and §6, and ADR-002.
 
 **The channel** is Telegram (D19: "telegram works for me", operator, 2026-10-11). Almost every alert goes through the mode's **outbox** (`~/velocity-data/alerts/paper.jsonl`, `velocity.reporting.alerts`), which keeps each alert **once by its id**: an alert recorded again under the same id is never sent again. The outbox's sender is `velocity.reporting.monitor` (S18-P06): once S17-P03 wires it into the PAPER process, it delivers after each engine event and every minute between events, urgent alerts first, and retries a failed send after 1 minute, doubling to 15 minutes. **Until then nothing runs it** outside the tests (§7, gap 2), so the alerts below are recorded in the outbox but not sent. A replay (DEV, BACKTEST) never sends; the rehearsal's alerts are logged only. Every message passes `velocity.reporting.redact`, so no token or account number is sent.
 
-**How to read the table:** "Once" means one message per event, named by its id. "Repeats" names the only schedules that send again while a problem lasts. Everything else that is not urgent waits for the **daily digest** (18:45 Pacific, after the daily backup).
+**How to read the table:** "Urgent" means the message starts with "URGENT:" and goes first in a delivery; **a non-urgent alert in the outbox is still sent, at the next delivery** (`alerts.deliver` sends every pending alert, urgent ones first), so it is not held for the digest. "Once" means one message per event, named by its id. "Repeats" names the only schedules that send again while a problem lasts. The **daily digest** (from 18:45 Pacific, after the daily backup) is for what no alert of its own tells: a health check that is only a WARN or not read, what came back to normal, and the day's alert count. A check's own failure is its own alert (§5), as the table says.
 
 ## 1. Halts and the kill switch (`velocity.risk`; S12-P05, S12-P06, S13-P07, S14-P09)
 
-Risk records these at each engine event. The monitor records three of them between events too (`halt`, `halt-state` and `overdue`; never `released`), on the wall clock, with the same id and text (`velocity.risk.halts.halt_alert`, `state_alert`, `overdue_alert`), so you hear each once, minutes after it happens rather than at the next event.
+Risk records these at each engine event. The monitor records three of them between events too (`halt`, `halt-state` and `overdue`; never `released`), on the wall clock, with the same id and text (`velocity.risk.halts.halt_alert`, `state_alert`, `overdue_alert`), so you hear each once, minutes after it happens rather than at the next event. Only an unexplained quantity, your kill command and any FLATTEN are urgent halts (`velocity.risk.halts.TABLE`); the others (a daily or total loss, an unknown result, a mismatch, a lost connection, a stale input, an over-fill, a full limit) are sent, not urgent. **Not built yet:** `STOP_FIRED_UNSOLD` (ARCHITECTURE §3.2, S13-P09) will use this same `halt:<halt_id>` and be urgent.
 
 | Id | What happened | Urgent | How often | What to do |
 |---|---|---|---|---|
@@ -19,8 +21,8 @@ Risk records these at each engine event. The monitor records three of them betwe
 | `halt-history:<session>`, `halt-history:<kind>:<halt_id>` | the halt file lacks a halt the ledger knows (a file restored from an older copy), or the ledger did not record one | yes | once per session, or per halt | `docs/runbooks/KILL_COMMAND.md` §2: cancel and sell in TWS by hand if needed, then restore the file |
 | `kill-unheld:<halt_id>` | your FLATTEN or REDUCE names a stock risk neither holds nor has an order in (likely the wrong VENUE:TICKER) | yes | once per kill | send the kill again on the right id |
 | `kept-order:<order>:<security>:<side>:<halt_id>` | a halt would cancel an order that carries no Velocity decision (yours, or one Velocity cannot match): it is kept | yes | once per order and halt | cancel it in TWS if the halt should cover it |
-| `exit-vetoed:<decision_id>` | risk vetoed an exit of a held stock at review (its contract or the exposure unreadable) | only for the kill switch's own sale | once | the resting stop still protects it; check the contract and the account |
-| `exit-confirm-vetoed:<decision_id>` | an exit was vetoed at send time | no | once | the resting stop still protects it |
+| `exit-vetoed:<decision_id>` | risk vetoed an exit of a held stock at review (its contract or the exposure unreadable, or any other reason except a short sale, a repeat review or a sell already working, which are quiet) | only for the kill switch's own sale | once | the resting stop still protects it; check the contract and the account |
+| `exit-confirm-vetoed:<decision_id>` | an exit was vetoed at send time (not for those same quiet reasons) | no | once | the resting stop still protects it |
 | `stop-confirm-vetoed:<decision_id>:<slot>` | a protective stop was vetoed at send time: the position may be **UNPROTECTED** | yes | **repeats** every `risk.unprotected_alert_minutes` (15) while it lasts (the id carries the window) | check the position's stop in TWS |
 | `stop-amend-vetoed:<decision_id>:<slot>` | a stop's amend was refused on its price; the working stop stays | no | at most once per 15-minute window | nothing; the old stop keeps working |
 | `stop-clamped:<decision_id>:<price>:<slot>` | rule P moved a stop's price inside its margin (the one bounded loosening) | no | at most once per 15-minute window | nothing |
@@ -57,7 +59,7 @@ Once S17-P03 wires it, the monitor checks every minute and writes `~/velocity-ru
 
 | Id | What happened | Urgent | How often | What to do |
 |---|---|---|---|---|
-| `health:disk:<since>` | under 2 GB free on the iMac's disk: when it is full the ledger cannot write, and Velocity then sends nothing, so no protective stop or exit can be sent or changed | yes | **repeats** every 6 hours while it lasts (`:<n>` on the id) | check your positions' stops in TWS, then free space on the iMac |
+| `health:disk:<since>` | under 2 GB free on the iMac's disk: when it is full the ledger cannot write, and Velocity then sends nothing, so no protective stop or exit can be sent or changed | yes | **repeats** every 6 hours while it lasts (`:<n>` on the id). Under 10 GB free is only a WARN: the digest, no message | check your positions' stops in TWS, then free space on the iMac |
 | `health:clock:<since>` | the iMac's clock is 30 seconds or more off | yes | once | turn on "Set time and date automatically" |
 | `health:backup:<since>` | no complete backup set in 36 hours | no | once | `~/velocity-runtime/logs/housekeeping.log`, `docs/runbooks/BACKUP_AND_RESTORE.md` |
 | `health:process:<last>` | the service has not rewritten its health file for 5 minutes: it is not running, or one step has held its loop that long (with the free space when under 2 GB); or, when the watchdog cannot write in Velocity's data folder, the disk is likely full, which stops the file while the service may still run (the watchdog, run from outside the service) | yes | once per outage; when the data folder cannot be written, sent straight, with the outbox's waiting alerts, at two runs, so **it may come twice**, and again at two runs every 6 hours; an alert already waiting may also come once from the service; with no health file, or one dated ahead of the clock, at every run | on a full disk: your positions' stops in TWS, then free space; else `launchctl print gui/$(id -u)/com.velocity.paper` and the log |
@@ -66,7 +68,7 @@ Once S17-P03 wires it, the monitor checks every minute and writes `~/velocity-ru
 Checks that send **nothing of their own**, so no alert goes twice:
 
 - **Gateway:** `ibkr-gateway-down-<since>` above tells you.
-- **Data age:** stale bars and research already stop buys through risk's per-stock vetoes (no alert: a vetoed buy is not alerted, D19); the account-wide message is the `STALE_INPUT` halt's `halt:<halt_id>`, once S17-P03's data refresh trips it.
+- **Data age:** stale bars and research already stop buys through risk's per-stock vetoes (no alert: a vetoed buy is not alerted, D19); the account-wide message is the `STALE_INPUT` halt's `halt:<halt_id>` (sent, not urgent), once S17-P03's data refresh trips it.
 - **Delivery:** an alert stuck in the outbox for 15 minutes is the channel itself failing; it shows in the log, the health file and the next digest.
 
 ## 6. Outside the outbox
