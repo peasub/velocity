@@ -22022,19 +22022,19 @@
       {
         "date": "2026-12-17",
         "by": "nova",
-        "item": "daily",
+        "item": "S00-P12",
         "did": "Stand-up: yesterday S18-P05 round 3 and S08-P12 prereg merged; today daily loop only, no build claimable; blockers: S06-P12 (needs Mac Drive checksums and prices), S06-P10 (operator answer), S06-P13 and S18-P11 stale local claims"
       },
       {
         "date": "2026-12-17",
         "by": "ari",
-        "item": "daily",
+        "item": "S00-P12",
         "did": "Activation check: 8 idle (Atlas, Sage, Quinn, Vera, Piper, Orion, Ellis, Remy). Jobs today: Sage S13-P06 and Quinn S08-P06/P12 wait for a Mac session (prices); Vera S13-P12 local; Atlas to plan more cloud-ready work; Piper, Orion, Ellis, Remy no ready work, training tasks tied to S09-P04 and S14 reconciliation next cycle"
       },
       {
         "date": "2026-12-17",
         "by": "iris",
-        "item": "daily",
+        "item": "S00-P12",
         "did": "Minutes: no operator comments or Inbox ideas; S18-P05 R3-P3-1/2 fixes cannot be claimed by the queue (package in REVIEW, builders barred); Atlas to split them into a small build package; no decisions recorded"
       }
     ],
