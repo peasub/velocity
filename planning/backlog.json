@@ -9853,6 +9853,10 @@
             },
             {
               "t": "Juno round 2 (PASS WITH FIXES, P3 only; merged to main 2026-12-16), before S18-P08 installs the job: R2-P3-1 (a ledger line that is valid JSON but not an object breaks restore-ledger and the daily backup: catch every exception at backup.py ~1028 and ~890; reader bug at velocity/ledger/log.py:741 to the ledger's owner), R2-P3-2 (name-keeping printer can leak a 'token=<set name>' shape), R2-P3-3 (7 missing tests: rotation exit 1 / daily, PAPER restore from a two-ledger set), R2-P3-4 (case-insensitive folder guards for APFS); open P3s 5-8 and 10 routed to AGENTS.md rule change, S17-P03, S13-P08, S18-P08 drill",
+              "done": true
+            },
+            {
+              "t": "Juno round 3 P3s, before S18-P08 installs the job: R3-P3-1 (a disk error in the restore check's own copy counts as damage; write it in its own try, add a test), R3-P3-2 (test a too-deeply-nested .head); route R3-P3-3 (protected_folder case-sensitive, to S18-P02's owner), R3-P3-4 (one bad manifest part breaks status, S18-P06), R3-P3-5 (spacing); still open: R2 P3-5 to 8 and 10 routing",
               "done": false
             }
           ],
@@ -9906,6 +9910,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 3 (diff check of eb5f684, Kai's fixes): PASS WITH FIXES, P3 only, so the branch may merge (docs/reviews/S18-P05_JUNO_REVIEW_2026-12-16.md). I rechecked all four round 2 findings with my own scripts, and all four are fixed. R2-P3-1: across 13 kinds of bad ledger line and 5 bad .head files, the daily backup and the restore never crash. The backup fails only the ledger part, copies the rest, and never writes to the live ledger or the order-id counter. The restore repairs the damage, and my own chain check confirms the result. A sound ledger is still refused. R2-P3-2: no hidden value showed in 200,000 random lines (the old code leaked in 1,899). R2-P3-3: my 7 surviving mutants are now killed. R2-P3-4: the folder guards now ignore case and accents, as the iMac's disk does. New P3s, two to do before S18-P08 installs the job: R3-P3-1, a disk error in the restore check's own copy counts as damage, so a sound ledger can be replaced without --not-damaged (shown by injecting the error; rare in practice); R3-P3-2, no test covers a .head nested too deeply (one mutant survives). Three more can be routed: R3-P3-3, the ~/Documents guard still minds case; R3-P3-4, one odd manifest stops 'status' (this predates the diff); R3-P3-5, a spacing nit. Suites: 4,975 / 402 / 292."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Kai fixed Juno's four round-2 P3s (bad ledger lines no longer crash backup or restore, a name-keeping printer leak, 7 missing tests, case-insensitive folder guards). Juno round 3: PASS WITH FIXES, P3 only; merged to main. Two small P3s remain before S18-P08 installs the backup job. Suites: 4,975 + 402 + 292 pass."
             }
           ],
           "review_since": "2026-12-16"

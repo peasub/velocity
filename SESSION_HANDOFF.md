@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai/Juno), S18-P05:** Kai fixed Juno's round-2 P3s; Juno round 3 PASS WITH FIXES (P3 only), merged to main. Open before S18-P08: R3-P3-1 and R3-P3-2 (task on the card). Package stays REVIEW. Tests: 4,975 + 402 + 292 pass. Claim released.
+
 - **2026-12-16 (cloud, Nova/Juno), S08-P12:** Quinn's VH07_PREREG third entry (VH-07 adopts VH05's two refusal caps and run-time stop; new SHA-256 cfb2a6c8...01cf) brought onto main; Juno diff review PASS WITH FIXES (P3 only; F1 map and F2 note fixed at merge; F4: fix run_vh05.py:484 docstring at next re-pin). No VH-07 run yet: next is the design run on the Mac (clean clone, --out-dir docs/studies), then the verdict run. Claim released.
 - **2026-12-16 (cloud, Nova/Kai/Juno), S18-P06:** Kai (Opus xhigh) finished the health monitor and operator alerts from the earlier wip branch; Juno round 1 PASS WITH FIXES (P2-1 full-disk resend, P2-2 nothing wires the monitor), fixed; round 2 PASS. Merged to main. Package stays REVIEW until P3-8 (Rowan signs the alert list) and P3-9 (Kai, 4 tests) close; 3 more P3s routed. S17-P03 must call `for_service`; S18-P08 installs the watchdog. Tests: 4,950 + 402 + 292 pass. Claim released.
 
