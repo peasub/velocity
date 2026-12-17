@@ -24,12 +24,19 @@ S12-P02 review N3; Juno's S11-P07 review round 4, R4-3; R6-1). Pure rules: no br
   because OCA joining stays UNVERIFIED until S17 and ADR-018's rollback cancels the stop first if it fails). A TRIM
   goes once the stop has been amended down by its size (Invariant S c), and review never refuses on it: the
   pre-open run amends the stop before it sends the TRIM.
+
+Every order is matched by **the one matcher** (``velocity.broker.keys``; S14-P03 K2, Juno's P2-1), the reconciler's
+and the fill book's too: by ``orderRef``, else by the recorded ``order_id`` and ``client_id``, every key present
+agreeing, of the order's ``con_id`` and side. An ``orderRef`` that names no intent never falls through to the ids, and a
+``permId`` never matches. An order the matcher cannot give to an intent is unmatched here: an exit leg, subtracted as
+``unmatched``, so it may under-protect and never oversells.
 """
 
 from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
+from velocity.broker.keys import IntentKeys
 from velocity.broker.types import BrokerOrder
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.orchestrator.types import Reason, WorkingOrder
@@ -40,34 +47,18 @@ STOP_TYPES = ("STP", "TRAIL")  # a protective intent's type in the ledger (veloc
 Intent = Mapping[str, Any]  # an order_intent record as the ledger returns it
 
 
-def _index(intents: Iterable[Intent]) -> tuple[dict[str, Intent], dict[tuple[Any, Any], Intent | None], set[str]]:
-    """The ledger's intents by id and by their recorded ``order_id`` and ``client_id`` (an amend resolved to the stop
-    it names; None for keys two intents share, so neither matches by them: fail closed), and the stops a re-place
-    named."""
-    by_ref: dict[str, Intent] = {}
-    for rec in intents:
-        if isinstance(rec, Mapping) and type(rec.get("intent_id")) is str and rec["intent_id"]:
-            by_ref[rec["intent_id"]] = rec
-    by_keys: dict[tuple[Any, Any], Intent | None] = {}
-    for rec in by_ref.values():
-        keys = (rec.get("order_id"), rec.get("client_id"))
-        if all(type(k) is int for k in keys):
-            target = by_ref.get(rec["amends"], rec) if type(rec.get("amends")) is str else rec
-            by_keys[keys] = target if by_keys.get(keys, target) is target else None
-    replaced = {rec["replaces"] for rec in by_ref.values() if type(rec.get("replaces")) is str}
-    return by_ref, by_keys, replaced
+def _index(intents: Iterable[Intent]) -> tuple[IntentKeys, set[str]]:
+    """The one matcher's index of the ledger's intents (``velocity.broker.keys``: an amend resolved to the stop it
+    names; a key two intents share matches neither, fail closed), and the stops a re-place named."""
+    given = [rec for rec in intents if isinstance(rec, Mapping) and type(rec.get("intent_id")) is str
+             and rec["intent_id"]]
+    return IntentKeys(given), {rec["replaces"] for rec in given if type(rec.get("replaces")) is str}
 
 
-def _match(order: BrokerOrder, by_ref: Mapping[str, Intent],
-           by_keys: Mapping[tuple[Any, Any], Intent | None]) -> Intent | None:
-    """The intent Velocity matches an order to: by ``orderRef``, else by the recorded ``order_id`` and ``client_id``
-    (ARCHITECTURE §5.1 rule 4); an amend's ``orderRef`` is never an order's, so a match is the stop it names."""
-    found = by_ref.get(order.order_ref) if order.order_ref else None
-    if found is None:
-        found = by_keys.get((order.broker_ref.order_id, order.broker_ref.client_id))
-    if found is not None and type(found.get("amends")) is str:
-        found = by_ref.get(found["amends"])
-    return found
+def _match(order: BrokerOrder, keys: IntentKeys) -> Intent | None:
+    """The intent the one matcher gives an order (ARCHITECTURE §5.1 rule 4; S14-P03 P2-1), an amend resolved to the
+    stop it names; None for an order Velocity cannot match."""
+    return keys.match_record(order).intent
 
 
 def _own_stop(order: BrokerOrder, intent: Intent | None, security_id: str, replaced: set[str]) -> bool:
@@ -87,9 +78,9 @@ def working_orders(orders: Iterable[BrokerOrder], *, security_id: str, con_id: i
     mine = list(orders)
     if not all(type(o) is BrokerOrder for o in mine):
         raise ValueError("open orders are BrokerOrder values (velocity.broker.types)")
-    by_ref, by_keys, replaced = _index(intents)
+    keys, replaced = _index(intents)
     mine = [o for o in mine if o.con_id == con_id]
-    matched = [_match(o, by_ref, by_keys) for o in mine]
+    matched = [_match(o, keys) for o in mine]
     stops = [i for i, (o, m) in enumerate(zip(mine, matched)) if _own_stop(o, m, security_id, replaced)]
     named = [m["intent_id"] for m in matched if m is not None]
     out = []
@@ -114,26 +105,12 @@ def working_orders(orders: Iterable[BrokerOrder], *, security_id: str, con_id: i
 
 
 def matched_intents(orders: Iterable[BrokerOrder], intents: Iterable[Intent]) -> set[str]:
-    """The intent ids of the ledger's orders that IBKR shows among ``orders`` (by ``orderRef``, else by the recorded
-    ``order_id`` and ``client_id``; an amend counts for the stop it names): the live exposure source adds every other
-    intent that is not terminal as still working (ARCHITECTURE §4.3; S13-P07 task 5)."""
-    by_ref, by_keys, _ = _index(intents)
-    found = (_match(o, by_ref, by_keys) for o in orders if type(o) is BrokerOrder)
+    """The intent ids of the ledger's orders that IBKR shows among ``orders`` (the one matcher; an amend counts for
+    the stop it names): the live exposure source adds every other intent that is not terminal as still working
+    (ARCHITECTURE §4.3; S13-P07 task 5)."""
+    keys, _ = _index(intents)
+    found = (_match(o, keys) for o in orders if type(o) is BrokerOrder)
     return {m["intent_id"] for m in found if m is not None}
-
-
-def _read_match(row: Mapping[str, Any], by_ref: Mapping[str, Intent],
-                by_keys: Mapping[tuple[Any, Any], Intent | None]) -> Intent | None:
-    """The intent a read's order row is Velocity's: its ``intent_id``, its ``orderRef``, else the recorded keys."""
-    found = None
-    for ref in (row.get("intent_id"), row.get("order_ref")):
-        if type(ref) is str and ref and found is None:
-            found = by_ref.get(ref)
-    if found is None:
-        found = by_keys.get((row.get("order_id"), row.get("client_id")))
-    if found is not None and type(found.get("amends")) is str:
-        found = by_ref.get(found["amends"])
-    return found
 
 
 def read_stop_inputs(read: Mapping[str, Any], intents: Iterable[Intent],
@@ -142,22 +119,25 @@ def read_stop_inputs(read: Mapping[str, Any], intents: Iterable[Intent],
     Park 9), each the smaller or larger of what the record says and what its own lists give, whichever refuses more:
     ``held_used`` (``agreement.held_used``, never above ``position.held``), ``protected`` (``sizing.protected``),
     ``trim`` (the open and pending sells Velocity matches to a TRIM's exit intent; ``actions`` maps a decision id to
-    its action) and ``unmatched`` (``unmatched_sell_open``, never below the open and pending sells no intent matches).
-    A row that is a BUY is no seller; a side that is neither counts as one (fail closed). Raises ``ValueError`` for a
-    record without these numbers as whole shares."""
-    by_ref, by_keys, _ = _index(intents)
+    its action) and ``unmatched`` (``unmatched_sell_open``, never below the open and pending sells no intent matches,
+    by the one matcher against the read's ``con_id``). A row that is a BUY is no seller; a side that is neither counts
+    as one (fail closed); a pending row is a sell. Raises ``ValueError`` for a record without these numbers as whole
+    shares."""
+    keys, _ = _index(intents)
     try:
         held = min(read["agreement"]["held_used"], read["position"]["held"])
-        protected, recorded = read["sizing"]["protected"], read["unmatched_sell_open"]
-        rows = [o for o in read["orders"] if o.get("side") != "BUY"] + list(read["pending"])
+        protected, recorded, con_id = read["sizing"]["protected"], read["unmatched_sell_open"], read["con_id"]
+        rows = [(o, o.get("side")) for o in read["orders"] if o.get("side") != "BUY"] + [
+            (o, "SELL") for o in read["pending"]]
     except (KeyError, TypeError, AttributeError):
-        raise ValueError("the read names no agreement, position, sizing or order lists") from None
-    if not all(type(v) is int for v in (held, protected, recorded)) or not all(
-            isinstance(o, Mapping) and type(o.get("remaining")) is int and o["remaining"] >= 0 for o in rows):
-        raise ValueError("the read's quantities are whole shares")
+        raise ValueError("the read names no con_id, agreement, position, sizing or order lists") from None
+    if not all(type(v) is int for v in (held, protected, recorded, con_id)) or not all(
+            isinstance(o, Mapping) and type(o.get("remaining")) is int and o["remaining"] >= 0 for o, _ in rows):
+        raise ValueError("the read's con_id and quantities are whole numbers")
     trim = listed = 0
-    for row in rows:
-        intent = _read_match(row, by_ref, by_keys)
+    for row, side in rows:
+        # the one matcher: the row's own intent_id (the read's match) counts as an orderRef, every key agreeing
+        intent = keys.match_row(row, con_id=con_id, side=side).intent
         if intent is None:
             listed += row["remaining"]
         elif intent.get("purpose") == "EXIT" and actions.get(intent.get("decision_id")) == "TRIM":

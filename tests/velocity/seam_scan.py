@@ -52,6 +52,10 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # pure data as well. ContractDetails: IBKR's contract for a conId (S13-P04), which risk.sources.QualifiedContracts
     # turns into the Contract the contract vetoes check (S13-P06); pure data, read through a function the wiring gives
     "velocity.broker.types": {"BrokerOrder", "AccountSnapshot", "DelayedPrice", "ContractDetails"},
+    # IntentKeys: the one matcher (S14-P03 K2; Juno's P2-1), which risk.sellers classes every order by, as the fill book
+    # and the reconciler do; pure rules over the intents and records given to it (it imports velocity.broker.types and
+    # the standard library only: no connection, no file, no clock)
+    "velocity.broker.keys": {"IntentKeys"},
     # q_down, q_up: the tested decimal rounding to a tick (resources/README.md; V1's, ported and tested): rule P's clamp
     # rounds down to the tick, its fallback up (S13-P07 task 6). Pure functions of their arguments
     "velocity_resources.money.quantize": {"q_down", "q_up"},

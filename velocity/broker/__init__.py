@@ -7,6 +7,8 @@
   no writer).
 - S13-P06: ISIN/CUSIP qualification to one US-listed contract and the conId map (`contracts.py`), the reader's
   ``contracts_by_id`` lookup, and the market rule on ``ContractDetails``.
+- S14-P03: the one matcher (`keys.py`), which risk's sellers, the fill book and the reconciler share; `RowsContradict`
+  and `newest_rows` in `types.py`.
 
 Only `ibkr.py` and `flex.py` may reach IBKR; every other module here opens no connection (tests/velocity/
 test_broker_fake.py). Nothing in this package connects by itself: the adapters take a client that the Gateway

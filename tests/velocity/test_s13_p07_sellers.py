@@ -26,13 +26,15 @@ from velocity.risk.sellers import exit_vetoes, stop_quantity, working_orders
 UTC = dt.timezone.utc
 AT = dt.datetime(2026, 9, 4, 13, 0, tzinfo=UTC)
 CON = 371886040
+# Each intent names its con_id: the one matcher gives an order only to an intent of the order's con_id and side, and
+# an intent that names none matches nothing (S14-P03 K2; Juno's round-2 P3-9, DATA_CONTRACTS §3)
 INTENTS = [
-    {"intent_id": "VEL-1", "decision_id": "d1", "security_id": SID, "purpose": "ENTRY", "side": "BUY", "type": "LMT",
-     "order_id": 100, "client_id": 21},
-    {"intent_id": "VEL-2", "decision_id": "d1", "security_id": SID, "purpose": "PROTECTIVE", "side": "SELL",
-     "type": "STP", "tif": "GTC", "order_id": 101, "client_id": 21},
-    {"intent_id": "VEL-5", "decision_id": "d5", "security_id": SID, "purpose": "EXIT", "side": "SELL", "type": "LMT",
-     "tif": "DAY", "order_id": 105, "client_id": 21},
+    {"intent_id": "VEL-1", "decision_id": "d1", "security_id": SID, "con_id": CON, "purpose": "ENTRY", "side": "BUY",
+     "type": "LMT", "order_id": 100, "client_id": 21},
+    {"intent_id": "VEL-2", "decision_id": "d1", "security_id": SID, "con_id": CON, "purpose": "PROTECTIVE",
+     "side": "SELL", "type": "STP", "tif": "GTC", "order_id": 101, "client_id": 21},
+    {"intent_id": "VEL-5", "decision_id": "d5", "security_id": SID, "con_id": CON, "purpose": "EXIT", "side": "SELL",
+     "type": "LMT", "tif": "DAY", "order_id": 105, "client_id": 21},
 ]
 
 
@@ -76,8 +78,9 @@ def test_only_one_unreplaced_stop_is_the_positions_and_a_second_seller_is_an_exi
     """A replaced stop that still works (an ABANDONED stop that surfaces, ARCHITECTURE §5.1) is a second seller, so
     an exit; two orders that both claim the stop (IBKR accepts two orders with one ``orderRef``) are both exits; and
     a stop intent of another security is not this position's."""
-    replaced = [*INTENTS, {"intent_id": "VEL-3", "decision_id": "d1", "security_id": SID, "purpose": "PROTECTIVE",
-                           "side": "SELL", "type": "STP", "replaces": "VEL-2", "order_id": 103, "client_id": 21}]
+    replaced = [*INTENTS, {"intent_id": "VEL-3", "decision_id": "d1", "security_id": SID, "con_id": CON,
+                           "purpose": "PROTECTIVE", "side": "SELL", "type": "STP", "replaces": "VEL-2",
+                           "order_id": 103, "client_id": 21}]
     assert legs([STOP, order("VEL-3", order_id=103)], replaced) == {"VEL-2": ("exit", 10), "VEL-3": ("protective", 10)}
     # each keeps IBKR's own keys as its id, so risk's view never holds two orders under one id
     assert legs([STOP, order("VEL-2", order_id=111)]) == {"21/101": ("exit", 10), "21/111": ("exit", 10)}

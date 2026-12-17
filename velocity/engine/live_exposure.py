@@ -42,25 +42,22 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol, TypeVar
-from zoneinfo import ZoneInfo
+from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 
 from velocity.broker.reader import BrokerReader
-from velocity.broker.types import (AccountSnapshot, BrokerDataError, BrokerOrder, BrokerPosition, Execution, exec_base,
-                                   exec_id_parts)
+from velocity.broker.types import (NEW_YORK, AccountSnapshot, BrokerOrder, BrokerPosition, Execution, exec_base,
+                                   newest_rows)
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.ledger.log import TERMINAL
 from velocity.orchestrator.types import WorkingOrder
 from velocity.risk.sellers import matched_intents, working_orders
 from velocity.risk.sources import Exposure, Sale
 
-NEW_YORK = ZoneInfo("America/New_York")  # an execution's session is its New York date (regular hours only, ADR-017)
 # How old a read may be when the exposure is built (PROPOSED, S13-P07): the ledger's READ_MAX_AGE for the open-orders
 # read and risk's SEND_READ_MAX_AGE for the account read. A safety bound, not a knob: shorter only refuses more.
 READ_MAX_AGE = dt.timedelta(minutes=2)
 CONNECTED = "CONNECTED"  # velocity.broker.link.LinkState.CONNECTED
 UNNAMED = "CONID:"  # the key of a position or order in a con_id Velocity cannot name
-R = TypeVar("R")
 KINDS = {"MOO": Kind.MARKET_ON_OPEN, "LMT": Kind.LIMIT, "STP": Kind.STOP, "TRAIL": Kind.TRAILING_STOP}
 SOLD, BOUGHT = ("SLD", "SELL"), ("BOT", "BUY")  # IBKR's execution sides (ib_async's ``Execution.side``), and ours
 
@@ -95,30 +92,12 @@ def _time(value: object, what: str) -> dt.datetime:
     return moment
 
 
-def _suffix(exec_id: str) -> int:
-    """The correction suffix of an IBKR execution id (``exec_id_parts``), -1 for an id without one."""
-    try:
-        return exec_id_parts(exec_id)[1]
-    except BrokerDataError:
-        return -1
-
-
-def _newest_rows(rows: Iterable[R], exec_id: Callable[[R], str], base: Callable[[R], str]) -> list[R]:
-    """One row per execution: the highest suffix of each base (a corrected execution counts once, at its newest row,
-    whatever order its rows came in; S13-P10, DATA_CONTRACTS §4)."""
-    newest: dict[str, R] = {}
-    for row in rows:
-        kept = newest.get(base(row))
-        if kept is None or _suffix(exec_id(row)) > _suffix(exec_id(kept)):
-            newest[base(row)] = row
-    return list(newest.values())
-
-
 def _counted_fills(fills: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The ledger's fills, one row per ``exec_id_base`` (`_newest_rows`). A fill without a base, or with an id that has
-    no suffix, is its own execution."""
-    return _newest_rows(fills, lambda f: str(f.get("exec_id")),
-                        lambda f: f.get("exec_id_base") or exec_base(str(f.get("exec_id"))))
+    """The ledger's fills, one row per ``exec_id_base`` (``velocity.broker.types.newest_rows``). A fill without a base,
+    or with an id that has no suffix, is its own execution. ``velocity.reconcile.expected.counted_fills`` is the same
+    rule, kept equal by a test (S14-P03, round-2 P3-1), so risk's exposure path never imports the reconciler."""
+    return newest_rows(fills, lambda f: str(f.get("exec_id")),
+                       lambda f: f.get("exec_id_base") or exec_base(str(f.get("exec_id"))))
 
 
 def _shares(value: object, what: str) -> int:
@@ -280,8 +259,8 @@ class LiveExposure:
                 raise ExposureUnreadable(f"execution {e.exec_id} has the side {e.side!r}: neither a buy nor a sale")
             if e.side in SOLD and e.currency != "USD":
                 raise ExposureUnreadable(f"execution {e.exec_id} is in {e.currency}: Velocity trades USD only (SC-6)")
-        newest = {exec_base(e.exec_id): e for e in _newest_rows(executions, lambda e: e.exec_id,
-                                                                  lambda e: exec_base(e.exec_id))}
+        newest = {exec_base(e.exec_id): e for e in newest_rows(executions, lambda e: e.exec_id,
+                                                                 lambda e: exec_base(e.exec_id))}
         for base, e in newest.items():
             if e.side in BOUGHT:
                 continue

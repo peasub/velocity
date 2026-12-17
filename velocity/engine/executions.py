@@ -14,8 +14,10 @@ each execution once:
   (``velocity.broker.types.exec_id_parts``: IBKR corrects an execution by changing only its final suffix) are one
   execution: the highest suffix counts, the earlier rows stay beside it (a superseding row, never an overwrite), so a
   correction is never counted twice. Rows of one base that differ in security, side or permanent order id (when both
-  have one) cannot be one execution, and are refused rather than one dropped (P3-7). The exact suffix format is
-  UNVERIFIED until S17's paper executions; an id without one is refused (fail closed).
+  have one) cannot be one execution, and are refused rather than one dropped (P3-7). Every contradiction of a read is
+  named in one ``RowsContradict`` (a `BrokerDataError`, in ``velocity.broker.types``), with the contradicting rows and
+  their ``exec_id_base``s, the reconciler's accounting-error key (S14-P03 design §6.8, Juno's P2-6). The exact suffix
+  format is UNVERIFIED until S17's paper executions; an id without one is refused (fail closed).
 - **Never booked at zero.** An execution whose commission is not known in USD is registered in the halt book as a
   pending result (``HaltBook.pending``), keyed by its ``exec_id_base``: worst case the planned commission and fees at
   the real price, at the $1 minimum (risk's schedule, ``costs.minimum_always``; Finch's S5 rule 4); ``counted`` 0, as
@@ -37,14 +39,16 @@ each execution once:
   key with other facts, or facts it does not take), the book trips ``STALE_INPUT`` with the key and the refusal, and
   raises `ExecutionsRefused`: the run stops, or the money is unknown (a daily halt), and entries stay stopped until
   the operator's recorded check. It is never logged and passed over, which would leave no UNKNOWN_RESULT fence.
-- **The ledger.** Each row of a Velocity execution (its ``orderRef`` names a ledger intent, or its order id and client
-  id do) is appended as a ``fill`` (``velocity.fill.v1``: ``exec_id_base``, ``supersedes`` the newest recorded row of
-  that execution, ``source`` API or FLEX) once; a commission that arrives after its fill was recorded is appended as a
-  ``commission`` (``velocity.commission.v1``), once, after the halt book has settled it: a record of the fact, which
-  books nothing by itself (a commission in another currency, of a row a correction superseded, or of a correction
-  whose execution's first commission came with it, resolves nothing). The recorded fill names its intent, so the
-  later row needs no order reference: after a restart, Flex's row alone still writes it (Juno's S13-P10 round 2,
-  R2-P3-1).
+- **The ledger.** Each row of a Velocity execution (the one matcher, ``velocity.broker.keys``, gives it to a ledger
+  intent: its ``orderRef``, else its order id and client id, every key agreeing, of the intent's ``con_id`` and side;
+  an amend's fills go to the stop it names, S14-P03 P3-9; an unknown ``orderRef`` never falls through to the ids, and a
+  ``permId`` never books one) is appended as a ``fill`` (``velocity.fill.v1``: ``exec_id_base``, ``supersedes`` the
+  newest recorded row of that execution, ``source`` API or FLEX) once; a commission that arrives after its fill was
+  recorded is appended as a ``commission`` (``velocity.commission.v1``), once, after the halt book has settled it: a
+  record of the fact, which books nothing by itself (a commission in another currency, of a row a correction
+  superseded, or of a correction whose execution's first commission came with it, resolves nothing). The recorded
+  fill names its intent, so the later row needs no order reference: after a restart, Flex's row alone still writes it
+  (Juno's S13-P10 round 2, R2-P3-1).
   A foreign execution (no Velocity intent) counts in the account's money and is left to reconciliation (S14), never
   written as a fill.
 
@@ -80,8 +84,9 @@ from decimal import Decimal
 from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 
 from velocity.broker.flex import FlexUnavailable, OutsideStatement
+from velocity.broker.keys import IntentKeys
 from velocity.broker.reader import BrokerReader
-from velocity.broker.types import BrokerDataError, Execution, exec_id_parts, utc
+from velocity.broker.types import BrokerDataError, Execution, RowsContradict, exec_id_parts, utc
 from velocity.engine import costs
 from velocity.engine.fills import Side
 from velocity.engine.live_exposure import NEW_YORK, UNNAMED  # one session rule and one unnamed key with risk's read
@@ -197,8 +202,10 @@ class ExecutionBook:
     def ingest(self, executions: Iterable[Execution]) -> None:
         """Take a read's executions in: new rows join their execution, a repeat may bring its commission, then every
         execution's result is settled in the halt book (registered, or resolved) and the ledger is brought up to date.
-        Every row is checked before anything changes; a row that cannot be counted raises. Last, a pending result whose
-        correction's worst case grew raises (P3-4): the rows are kept, the money is unknown until it resolves."""
+        Every row is checked before anything changes; a row that cannot be counted raises, and rows that contradict
+        each other raise one `RowsContradict` naming every contradiction of the read (S14-P03 P2-6). Last, a pending
+        result whose correction's worst case grew raises (P3-4): the rows are kept, the money is unknown until it
+        resolves."""
         given = list(executions)
         if not all(type(e) is Execution for e in given):
             raise ExecutionsRefused("the reader returned an execution of another type")
@@ -206,22 +213,28 @@ class ExecutionBook:
             if e.side not in (BOUGHT, SOLD):
                 raise BrokerDataError(f"execution {e.exec_id} has the side {e.side!r}: neither a buy nor a sale")
         staged = {b: dict(rows) for b, rows in self._bases.items()}
+        clashes: list[str] = []
+        clashing: list[Execution] = []
+        noted: list[str] = []
         # one order for every read: by execution and suffix, the API's row before Flex's
         for e in sorted(given, key=lambda x: (*exec_id_parts(x.exec_id), x.source != "API")):
             base, _ = exec_id_parts(e.exec_id)
             rows = staged.setdefault(base, {})
             other = next((r for r in rows.values() if not _one_order(r, e)), None)
             if other is not None:
-                raise BrokerDataError(f"executions {other.exec_id} and {e.exec_id} share a base but differ in "
-                                      "security, side or permanent order id: they cannot be one execution, and "
-                                      "neither is dropped (P3-7)")
+                clashes.append(f"executions {other.exec_id} and {e.exec_id} share a base but differ in security, side "
+                               "or permanent order id: they cannot be one execution, and neither is dropped (P3-7)")
+                clashing += [other, e]
+                continue
             old = rows.get(e.exec_id)
             if old is None:
                 rows[e.exec_id] = e
                 continue
             if _facts(old) != _facts(e):
-                raise BrokerDataError(f"execution {e.exec_id} came again with other facts ({_facts(old)} and "
-                                      f"{_facts(e)}): it cannot be counted once")
+                clashes.append(f"execution {e.exec_id} came again with other facts ({_facts(old)} and {_facts(e)}): "
+                               "it cannot be counted once")
+                clashing += [old, e]
+                continue
             notes = []
             if old.price != e.price:
                 notes.append(f"{e.exec_id}: price {old.price} first, then {e.price} from {e.source}; the first is kept")
@@ -233,7 +246,10 @@ class ExecutionBook:
                                                                                          e.commission_currency):
                 notes.append(f"{e.exec_id}: commission {old.commission} {old.commission_currency} first, then "
                              f"{e.commission} {e.commission_currency} from {e.source}; the first is kept")
-            self.disagreements.extend(n for n in notes if n not in self.disagreements)
+            noted += notes
+        if clashes:
+            raise RowsContradict("; ".join(clashes), dict.fromkeys(clashing))
+        self.disagreements.extend(n for n in dict.fromkeys(noted) if n not in self.disagreements)
         self._bases = staged
         results = self.halts.results()
         for base in sorted(self._bases):
@@ -362,10 +378,7 @@ class ExecutionBook:
         rows = {(e.exec_id, e.commission is not None) for base in self._bases for e in self._bases[base].values()}
         if rows <= self._synced:
             return  # nothing new since the last pass: no ledger read
-        intents = [r for r in self.ledger.records("order_intent") if isinstance(r.get("intent_id"), str)]
-        by_ref = {r["intent_id"]: r for r in intents}
-        by_ids = {(r.get("order_id"), r.get("client_id")): r for r in intents
-                  if type(r.get("order_id")) is int and type(r.get("client_id")) is int}
+        keys = IntentKeys(self.ledger.records("order_intent"))
         fills = {r["exec_id"]: r for r in self.ledger.records("fill")}
         commissioned = {r["exec_id"] for r in self.ledger.records("commission")}
         for base in sorted(self._bases):
@@ -380,10 +393,11 @@ class ExecutionBook:
                         self.ledger.append("commission", commission_record(e, recorded, mode=self.mode))
                         commissioned.add(e.exec_id)
                     continue
-                intent = by_ref.get(e.order_ref) or (
-                    by_ids.get((e.broker_ref.order_id, e.broker_ref.client_id)) if e.broker_ref.order_id else None)
+                intent = keys.match_record(e).intent  # the one matcher: an amend's fill goes to its stop (P3-9)
                 if intent is None:
-                    continue  # a foreign execution: counted in the money, left to reconciliation (S14)
+                    # a foreign execution, an unknown orderRef, a key conflict, or an intent of another con_id or side
+                    # (or none named): counted in the money, left to reconciliation (S14)
+                    continue
                 # it supersedes the newest recorded row of its execution when that row is older; a row older than one
                 # recorded already (read late) supersedes nothing: readers count the highest suffix
                 top = max((f for f in fills.values() if f.get("exec_id_base") == base),

@@ -14,13 +14,16 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Any
+from typing import Any, Callable, Iterable, TypeVar
+from zoneinfo import ZoneInfo
 
 from velocity.data.bars import as_utc
 from velocity.reporting.redact import mask_account
 
 US_ROUTES = frozenset({"SMART", "NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"})  # D1: never a Canadian venue
 ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # risk's and the loader's pattern (a test keeps the three equal); fullmatch
+NEW_YORK = ZoneInfo("America/New_York")  # an execution's session is its New York date (regular hours only, ADR-017)
+R = TypeVar("R")
 
 
 class Side(str, Enum):
@@ -434,6 +437,56 @@ def exec_base(exec_id: str) -> str:
     one execution is the safe side (an exposure's sales), never for the halts' money, which refuses such an id."""
     found = EXEC_ID.fullmatch(exec_id)
     return found["base"] if found else exec_id
+
+
+def _suffix_or_lowest(exec_id: str) -> int:
+    """The correction suffix of an IBKR execution id (``exec_id_parts``), -1 for an id without one."""
+    try:
+        return exec_id_parts(exec_id)[1]
+    except BrokerDataError:
+        return -1
+
+
+def newest_rows(rows: Iterable[R], exec_id: Callable[[R], str], base: Callable[[R], str]) -> list[R]:
+    """One row per execution: the highest suffix of each base (a corrected execution counts once, at its newest row,
+    whatever order its rows came in; S13-P10, DATA_CONTRACTS §4). Moved unchanged from
+    ``velocity.engine.live_exposure`` (S14-P03, Juno's round-2 P3-1), so risk's exposure read and the reconciler's
+    ``expected`` keep one rule without the reconciler importing the engine."""
+    newest: dict[str, R] = {}
+    for row in rows:
+        kept = newest.get(base(row))
+        if kept is None or _suffix_or_lowest(exec_id(row)) > _suffix_or_lowest(exec_id(kept)):
+            newest[base(row)] = row
+    return list(newest.values())
+
+
+class RowsContradict(BrokerDataError):
+    """IBKR's execution rows contradict each other, so the money cannot be counted once: one ``exec_id`` came again
+    with another security, side or quantity, or rows of one ``exec_id_base`` cannot be one execution (S13-P10, P3-7).
+    ``velocity.engine.executions.ExecutionBook.ingest`` raises it, and refuses every row of that read (S14-P03 design
+    §6.8, Juno's P2-6). ``rows`` are the contradicting rows; ``bases`` names their ``exec_id_base``s, the accounting
+    error's key, and ``sessions`` their New York dates. A `BrokerDataError`, so a caller that catches the parent is
+    unchanged; it lives here, beside it, so ``velocity.reconcile`` catches it without importing the engine (round-2
+    P3-1)."""
+
+    def __init__(self, text: str, rows: Iterable[Execution]) -> None:
+        super().__init__(text)
+        self.rows = tuple(rows)
+        if not self.rows or not all(type(r) is Execution for r in self.rows):
+            raise ValueError("a contradiction names the Execution rows that contradict each other")
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return type(self), (str(self), self.rows)
+
+    @property
+    def bases(self) -> tuple[str, ...]:
+        """The ``exec_id_base``s of the contradicting rows, sorted (design §6.8's key joins them)."""
+        return tuple(sorted({exec_base(r.exec_id) for r in self.rows}))
+
+    @property
+    def sessions(self) -> tuple[dt.date, ...]:
+        """The New York dates the contradicting rows were executed on, sorted."""
+        return tuple(sorted({r.executed_at.astimezone(NEW_YORK).date() for r in self.rows}))
 
 
 DELAYED_SOURCE = "IBKR:DELAYED"  # the one price source a reader gives (D5, D6: free delayed data only)
