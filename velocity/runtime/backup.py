@@ -987,12 +987,17 @@ def rehearse(set_dir: Path | str, *, scratch: Path | str | None = None, only: Co
 # --- status --------------------------------------------------------------------------------------------------------
 
 def status(destination: Path | str, now: dt.datetime) -> dict[str, Any]:
-    """The sets in ``destination``: each one's parts, the newest complete set and its age, and any unfinished set.
-    Read-only: an agent may run it (and S18-P06's health check reads the newest set's age)."""
+    """The sets in ``destination``: each one's parts, the newest complete set and its age, any unfinished set, and any
+    hidden scratch folder a rehearsal or a restore's check left by a crash, or is using now (it may hold a copy of the
+    ledger; Juno's R4 diff check, R4D-P3-3). Read-only: an agent may run it (and S18-P06's health check reads the newest
+    set's age)."""
     now = as_utc(now, "now")
     dest = Path(destination).expanduser()
+    found = dest.is_dir()
     out: dict[str, Any] = {"destination": str(dest), "sets": [], "newest_complete": None, "age_hours": None,
-                           "unfinished": sorted(p.name for p in dest.glob(f"*{PARTIAL}")) if dest.is_dir() else []}
+                           "unfinished": sorted(p.name for p in dest.glob(f"*{PARTIAL}")) if found else [],
+                           "scratch_left_by_a_crash": sorted(p.name for glob in (".rehearsal-*", ".restore-check-*")
+                                                             for p in dest.glob(glob)) if found else []}
     for set_dir in sets(dest):
         try:
             manifest = read_manifest(set_dir)
@@ -1158,6 +1163,25 @@ NEXT_STEPS = (
 )
 
 
+def _set_modes(set_dir: Path, name: str, log_bytes: bytes, head_bytes: bytes) -> set[str]:
+    """The modes the set's ledger records name (``restore_ledger``'s one file per mode, R2-5). Its log and ``.head``
+    are copied into a hidden folder beside the sets and opened there with no ``mode``, as ``_current_ledger`` opens its
+    copy, and the records' modes are read here: so "not a PAPER ledger" is said only for a real mismatch, never for
+    the reader's other refusals (Juno's R4 diff check, R4D-P3-2). That folder lies on the backup drive: any error in
+    it (a full drive, no file descriptor left, a lock that fails there) refuses with nothing changed, never "NOT
+    COMPLETE", and a cleanup that fails never hides the verdict (R4D-P3-1)."""
+    try:
+        with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent,
+                                         ignore_cleanup_errors=True) as tmp:
+            (Path(tmp) / name).write_bytes(log_bytes)
+            (Path(tmp) / f"{name}.head").write_bytes(head_bytes)
+            with AppendLog.open(Path(tmp) / name) as log:
+                return {rec["mode"] for rec in log.records() if isinstance(rec.get("mode"), str)}
+    except Exception as exc:  # before the runtime lock: nothing outside this folder was touched
+        raise RestoreRefused(f"the set's ledger could not be checked in the backup folder "
+                             f"({redact(f'{type(exc).__name__}: {exc}')}); nothing was changed") from None
+
+
 def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str, words: str, layout: RuntimeLayout,
                    data_dir: Path | str, now: dt.datetime, not_damaged: bool = False) -> RestoreResult:
     """The operator's restore of one mode's ledger, log and ``.head`` together, from a finished set (LEDGER_REPAIR.md
@@ -1216,14 +1240,11 @@ def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str,
     if (hashlib.sha256(log_bytes).hexdigest() != by_path.get(f"ledger/{target.name}")
             or hashlib.sha256(head_bytes).hexdigest() != by_path.get(f"ledger/{target.name}.head")):
         raise RestoreRefused("the set's ledger changed after its rehearsal; nothing was changed")
-    with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent) as tmp:
-        (Path(tmp) / target.name).write_bytes(log_bytes)
-        (Path(tmp) / f"{target.name}.head").write_bytes(head_bytes)
-        try:
-            AppendLog.open(Path(tmp) / target.name, mode=mode.value).close()  # one file per mode (R2-5)
-        except (LedgerCorrupt, LedgerRefused) as exc:
-            raise RestoreRefused(f"the set's ledger is not a {mode.value} ledger ({redact(exc)}); a ledger is never "
-                                 "copied to make it fit; nothing was changed") from None
+    other = _set_modes(set_dir, target.name, log_bytes, head_bytes) - {mode.value}
+    if other:  # one file per mode (R2-5)
+        raise RestoreRefused(f"the set's ledger is not a {mode.value} ledger (it holds {', '.join(sorted(other))} "
+                             "records: one file per mode); a ledger is never copied to make it fit; nothing was "
+                             "changed")
     try:
         runtime_lock = RuntimeLock.acquire(layout.lock_path, now=now)
     except AlreadyRunning:

@@ -1213,10 +1213,10 @@ def _in_check(path: object) -> bool:
     return any(p.name.startswith(".restore-check-") for p in Path(str(path)).parents)
 
 
-def _fail_in_check(monkeypatch, step: str, exc: BaseException) -> None:  # type: ignore[no-untyped-def]
-    """The restore's check of the current ledger meets ``exc``: reading the live files ("read"), creating ("create")
-    or writing ("write") its work copy beside the sets, or in the reader that opens the copy ("open"; it creates its
-    lock file there)."""
+def _fail_in_check(monkeypatch, step: str, exc: BaseException, live: Path) -> None:  # type: ignore[no-untyped-def]
+    """The restore's check of the current ledger ``live`` meets ``exc``: reading the live files ("read"), creating
+    ("create") or writing ("write") its work copy beside the sets, or in the reader that opens the copy ("open"; it
+    creates its lock file there)."""
 
     def fail(*args: object, **kw: object) -> None:
         raise exc
@@ -1242,10 +1242,10 @@ def _fail_in_check(monkeypatch, step: str, exc: BaseException) -> None:  # type:
 
         monkeypatch.setattr(backup, "_new_file", new_file)
         monkeypatch.setattr(backup, "_write_all", write_all)
-    else:
-        real_open = AppendLog.open
-        monkeypatch.setattr(AppendLog, "open", lambda path, **kw: fail() if _in_check(path) and not kw
-                            else real_open(path, **kw))  # the set's own check opens with mode=; this one without
+    else:  # both checks open their copy with no mode: the set's copy holds the set's log, this one the live log
+        real_open, live_log = AppendLog.open, live.read_bytes()
+        monkeypatch.setattr(AppendLog, "open", lambda path, **kw: fail() if _in_check(path)
+                            and Path(path).read_bytes() == live_log else real_open(path, **kw))
 
 
 @pytest.mark.parametrize("step, error", [("read", MemoryError), ("create", MemoryError), ("open", MemoryError),
@@ -1261,7 +1261,7 @@ def test_r2_p3_1_a_check_that_fails_for_no_sign_of_damage_never_replaces_a_ledge
     result = take_backup(home.plan(), AT, min_free=0)  # seq 6
     _ledger(home, 3)  # seq 9, sound
     before = _state(home.data, home.layout.allocator)
-    _fail_in_check(monkeypatch, step, error("the check failed"))
+    _fail_in_check(monkeypatch, step, error("the check failed"), home.ledger)
     name = error.__name__
     kw = dict(layout=home.layout, data_dir=home.data, now=AT)
     with pytest.raises(RestoreRefused, match=rf"is not shown to be damaged: it could not be checked \({name}"):
@@ -1628,7 +1628,7 @@ def test_r3_p3_1_a_disk_error_in_the_checks_own_copy_never_replaces_a_sound_ledg
     result = take_backup(home.plan(), AT, min_free=0)  # seq 6
     _ledger(home, 3)  # seq 9, sound
     before = _state(home.data, home.layout.allocator)
-    _fail_in_check(monkeypatch, step, OSError(code, os.strerror(code)))
+    _fail_in_check(monkeypatch, step, OSError(code, os.strerror(code)), home.ledger)
     text, record = _refused_unknown_then_restored_when_told(home, result.set_dir, result.parts[0].hash, before,
                                                             "OSError")
     assert os.strerror(code) in text and os.strerror(code) in record["before"]["found"]
@@ -1695,12 +1695,14 @@ def test_r3_p3_2_a_head_nested_too_deeply_is_damage_the_restore_repairs(home: Ho
 
 # --- Juno's review round 4 (same file, "Round 4"): R4-P3-1 and R4-P3-2 (R4-P3-3 is in the R3-P3-1 test above) -----
 
-def _fail_the_work_copys_lock(monkeypatch, home: Home, how: str, code: int) -> None:  # type: ignore[no-untyped-def]
-    """The ledger reader's lock on the check's work copy of the live ledger fails with ``code``: its ``flock``
-    ("flock"), or the stat of its lock file by which it checks that it still holds that file ("stat"). Keyed on the
-    real file behind the descriptor or path, with no Velocity function patched: never the restore's own lock on the
-    live ledger, never the set's own check (its work copy holds the set's log, not the live one)."""
-    live = home.ledger.read_bytes()
+def _fail_the_work_copys_lock(monkeypatch, home: Home, how: str, code: int,  # type: ignore[no-untyped-def]
+                              of: Path | None = None) -> None:
+    """The ledger reader's lock on a check's work copy of ``of`` (the live ledger by default; the set's log for the
+    set's own check) fails with ``code``: its ``flock`` ("flock"), or the stat of its lock file by which it checks
+    that it still holds that file ("stat"). Keyed on the real file behind the descriptor or path, with no Velocity
+    function patched: never the restore's own lock on the live ledger, never the other check's copy (it holds the
+    other log)."""
+    live = (of or home.ledger).read_bytes()
 
     def work_copys_lock(path: Path) -> bool:  # the name first: the checks after it stat again
         return (path.name == "paper.lock" and _in_check(path) and (path.parent / "paper").is_file()
@@ -1798,3 +1800,98 @@ def test_r4_p3_2_no_file_descriptor_left_shows_the_refusal_never_not_complete(ho
         assert "is not damaged" in text or "is not shown to be damaged" in text, text
     _unchanged_but_the_lock(home, before)
     assert not (home.dest / "before-restore").exists()
+
+
+# --- Juno's round-4 diff check (docs/reviews/S18-P05_R4_DIFFCHECK_2026-12-17.md): R4D-P3-1 to R4D-P3-3 ------------
+
+def _restore_cli(home: Home, set_dir: Path, *extra: str) -> tuple[int, str]:
+    out = io.StringIO()
+    code = cli.main(_restore_argv(home, set_dir.name, "to be safe") + list(extra), layout=home.layout,
+                    config_dir=home.config, now=lambda: AT, out=out, confirm=lambda prompt: set_dir.name)
+    return code, out.getvalue()
+
+
+@pytest.mark.parametrize("how, code", [("write", errno.ENOSPC), ("flock", errno.ENOLCK), ("stat", errno.EIO)])
+def test_r4d_p3_1_a_disk_error_in_the_sets_own_check_is_a_refusal_never_not_complete(home: Home, monkeypatch,
+                                                                                    how: str, code: int) -> None:
+    """The restore's first check copies the set's ledger into a hidden folder beside the sets, on the backup drive,
+    and opens it there for its mode. A full drive as it writes the copy (ENOSPC), or a lock that fails there (ENOLCK
+    on the ``flock``, EIO on the stat of the lock file), comes before the runtime lock and changes nothing: a refusal
+    that says so, exit 2, never "NOT COMPLETE" (R4D-P3-1, which printed it for ENOSPC), and never "not a PAPER
+    ledger" (R4D-P3-2, which said it for ENOLCK and sent the operator to stop a writer of the live ledger)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    if how == "write":
+        real_write = Path.write_bytes
+
+        def write_bytes(self: Path, data: bytes) -> int:
+            if _in_check(self):
+                raise OSError(code, os.strerror(code))
+            return real_write(self, data)
+
+        monkeypatch.setattr(Path, "write_bytes", write_bytes)
+        why = f"(OSError: [Errno {code}] {os.strerror(code)}); "
+    else:
+        _fail_the_work_copys_lock(monkeypatch, home, how, code, of=result.set_dir / "ledger" / "paper")
+        why = "(LedgerRefused: paper"
+    status, text = _restore_cli(home, result.set_dir)
+    assert status == cli.REFUSED, text
+    assert f"refused: the set's ledger could not be checked in the backup folder {why}" in text, text
+    assert text.rstrip().endswith("nothing was changed"), text
+    assert "NOT COMPLETE" not in text and "Traceback" not in text and "not a PAPER ledger" not in text
+    assert _state(home.data, home.layout.allocator) == before  # not even the ledger's lock: it comes later
+    assert not (home.dest / "before-restore").exists() and not list(home.dest.glob(".restore-check-*"))
+
+
+def test_r4d_p3_2_only_a_real_mode_mismatch_is_not_a_paper_ledger(home: Home) -> None:
+    """The set's copy is opened with no mode and its records' modes are compared by the restore itself: a set that
+    holds another mode's records is "not a LIVE ledger", naming the mode it holds, with nothing changed and no check
+    folder left (R4D-P3-2)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)
+    before = _state(home.data, home.layout.allocator)
+    with pytest.raises(RestoreRefused) as refused:
+        backup.restore_ledger(result.set_dir, home.ledger, mode="LIVE", words="w", layout=home.layout,
+                              data_dir=home.data, now=AT)
+    assert str(refused.value) == ("the set's ledger is not a LIVE ledger (it holds PAPER records: one file per mode); "
+                                  "a ledger is never copied to make it fit; nothing was changed")
+    assert _state(home.data, home.layout.allocator) == before
+    assert not list(home.dest.glob(".restore-check-*"))
+
+
+def _cleanup_fails(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Removing a ``.restore-check-*`` folder fails (EIO) and leaves it, as a crash or a full table of open files
+    would: the folder's own ``rmdir`` fails, and ``tempfile`` gets the error from ``shutil.rmtree`` as from a disk."""
+    real = os.rmdir
+
+    def rmdir(path: object, *args: object, **kw: object) -> None:
+        if os.path.basename(os.fspath(path)).startswith(".restore-check-"):  # type: ignore[arg-type]
+            raise OSError(errno.EIO, os.strerror(errno.EIO))
+        real(path, *args, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(os, "rmdir", rmdir)
+
+
+def test_r4d_p3_1_and_3_a_check_folder_left_behind_never_hides_the_verdict_and_status_lists_it(home: Home,
+                                                                                            monkeypatch) -> None:
+    """A check folder that cannot be removed never changes the verdict: a sound ledger is still "not damaged"
+    (R4D-P3-1: the set's own check ignores its cleanup's error, as the live ledger's does since R4-P3-2). ``status``
+    lists every hidden scratch folder, which may hold a copy of the ledger (R4D-P3-3)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    assert backup.status(home.dest, AT)["scratch_left_by_a_crash"] == []
+    before = _state(home.data, home.layout.allocator)
+    _cleanup_fails(monkeypatch)
+    status, text = _restore_cli(home, result.set_dir)
+    assert status == cli.REFUSED and "the PAPER ledger paper is not damaged: it opens cleanly at seq 9" in text, text
+    assert "could not be checked" not in text and "NOT COMPLETE" not in text and "Traceback" not in text
+    _unchanged_but_the_lock(home, before)
+    left = sorted(p.name for p in home.dest.glob(".restore-check-*"))
+    assert len(left) == 2  # the set's check and the live ledger's
+    (home.dest / ".rehearsal-x1").mkdir()
+    out = io.StringIO()
+    assert cli.main(["status", "--to", str(home.dest)], now=lambda: AT, out=out) == cli.DONE
+    assert json.loads(out.getvalue())["scratch_left_by_a_crash"] == [".rehearsal-x1", *left]

@@ -9865,7 +9865,7 @@
             },
             {
               "t": "Juno round-4 diff check (PASS WITH FIXES, P3 only; docs/reviews/S18-P05_R4_DIFFCHECK_2026-12-17.md), before S18-P08 installs the job: R4D-P3-1 (restore_ledger's first check, backup.py ~1219-1226: add ignore_cleanup_errors=True and turn disk errors such as ENOSPC into a RestoreRefused 'could not be checked; nothing was changed'; test ENOSPC and ENOLCK), R4D-P3-2 (the 'not a PAPER ledger' text also fires on lock errors: open the copy without mode and compare record modes); optional R4D-P3-3 (status lists leftover .restore-check-* folders)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -15908,6 +15908,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Health and alert package (S18-P06): the last small review fixes are done and the alert list was checked against the code by Rowan. Juno's quick diff check is next, then the package closes. No question for you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Backup package (S18-P05): Kai fixed Juno's last two small review items (a full disk or lock error during the restore's first check now gives a clear 'nothing was changed' refusal; the 'not a PAPER ledger' message only shows for a real mismatch) and added a leftover-folder line to status. Tests pass. Juno's final sign-off is next, then S18-P08 can install the job. No question for you."
     }
   ],
   "breakthroughs": [
@@ -22212,6 +22219,18 @@
         "by": "nova",
         "item": "S18-P05",
         "did": "Cycle: claimed as juno, diff check of round-4 fixes done; two P3 tasks on the card; released"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "kai",
+        "item": "S18-P05",
+        "did": "fixed R4D-P3-1/2/3 (restore's first check refuses cleanly on disk and lock errors; status lists scratch leftovers); 5 new tests, 6/6 mutants killed"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "nova",
+        "item": "S18-P05",
+        "did": "ran suites (402, 292, backup/health 152 pass), recorded Kai's fixes; Juno sign-off next"
       }
     ],
     "last_weekly": "2026-W51"
