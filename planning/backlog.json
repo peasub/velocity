@@ -11163,6 +11163,20 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Corrected my earlier note: F3 was already on main (same four commits, same patches), so there was no conflict to fix. Branches wip/S13-P07-f3 and wip/S13-P07-f3-rebase could not be deleted from the cloud (403); a local session deletes them. Claim released. Nothing else changed."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Session 4 (Kai), wip/S13-P07 7ad49873: rule P mutant check, 56 of 57 killed (1 equivalent), 14 new test cases, no code change. Task 6 stays open: its 3 knobs would make 27 of 25, so Atlas and Juno decide the budget first. Task 7 not ticked: R11 subtract is built; Park 9 lacks the every-sell-names-its-read ledger rule, and EXIT confirm uses LiveExposure's own read, not the recorded one. Questions Q1-Q4 for Rowan, Atlas and Juno."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Cloud cycle: S13-P07 got extra tests for the stop-price rule (no code change). The 3 new settings do not fit the 25-setting budget; Atlas and Juno decide how to make room (a team choice). Three small design questions go to Rowan. Nothing needs you."
             }
           ]
         },

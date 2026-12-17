@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai), S13-P07:** Kai (Opus xhigh) mutant-checked stop rule P (56 of 57 killed, 1 equivalent) and added 14 test cases (`tests/velocity/test_s13_p07_rule_p.py`); no code change. Open: the 3 knobs make 27 of 25, so Atlas and Juno decide the budget first; Park 9's every-sell-names-its-read rule is not built (questions Q1-Q4 for Rowan). Tests: 5,660 + 292 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S18-P06:** Kai fixed Juno's last two P3 (3 guard tests; unreadable-health-file wording); Nova checked (mutants killed; 5,652 + 292 pass). Package DONE. Claim released.
 
 - **2026-12-17 (cloud, Nova/Juno), S18-P06:** Juno (Opus xhigh) round 3: PASS WITH FIXES, no P1/P2, 5 P3 (`docs/reviews/S18-P06_R3_DIFFCHECK_2026-12-17.md`). Nova fixed P3-1 (doc) and P3-3 (docstring); P3-2 routed to S18-P09; Kai still has P3-4 (3 tests) and P3-5 (wording). Package stays REVIEW. Claim released.
