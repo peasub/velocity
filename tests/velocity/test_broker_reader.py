@@ -173,6 +173,30 @@ def test_the_fake_reports_ibkr_s_order_types_and_one_open_rule(book: FakeAccount
     assert isinstance(writer.cancel(placed.broker_ref), t.Acknowledged)
 
 
+def test_the_fake_shows_each_orders_oca_group(book: FakeAccount) -> None:
+    """S14-P03 K3 (P3-7): an order keeps its intent's ``oca_group``, and ``FakeReader`` shows it as IBKR's
+    ``ocaGroup`` (None for no group), open and completed alike."""
+    writer = FakeWriter(book, 21)
+    grouped = writer.place(stop(oca_group="velpaper-4242-1"))
+    loose = writer.place(stop(intent_id="velpaper-I005", leg="exit", purpose=t.Purpose.EXIT,
+                              order_type=t.OrderType.LIMIT, stop=None, limit=Decimal("120"), order_id=102))
+    assert isinstance(grouped, t.Acknowledged) and isinstance(loose, t.Acknowledged)
+    assert {o.order_ref: o.oca_group for o in FakeReader(book).open_orders()} == {
+        "velpaper-I001": "velpaper-4242-1", "velpaper-I005": None}
+    writer.cancel(grouped.broker_ref)
+    assert [(o.order_ref, o.oca_group) for o in FakeReader(book).completed_orders()] == [
+        ("velpaper-I001", "velpaper-4242-1")]
+
+
+def test_an_order_record_names_no_group_as_none_never_as_empty_text() -> None:
+    order = t.BrokerOrder("", t.BrokerRef("", 7, 0), 4242, "SELL", "LMT", 10, 0, 10, "Submitted", NOW,
+                          limit=Decimal("120"))
+    assert order.oca_group is None and replace(order, oca_group="G1").oca_group == "G1"
+    for bad in ("", 5, b"G1"):
+        with pytest.raises(ValueError, match="oca_group"):
+            replace(order, oca_group=bad)
+
+
 def test_commission_and_its_currency_come_together() -> None:
     assert execution(commission=Decimal("1"), commission_currency="CAD").commission_currency == "CAD"
     for bad in (dict(commission=Decimal("1")), dict(commission_currency="USD")):

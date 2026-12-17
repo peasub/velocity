@@ -81,6 +81,16 @@ def test_another_account_is_refused() -> None:
         parse_statement(FIXTURE.read_text(), known_at=NOW, account_id="DU0000002")
 
 
+@pytest.mark.parametrize("answer", [None, "", 7])
+def test_a_wired_account_that_names_no_account_refuses_the_statement(answer: object) -> None:
+    """S14-P03 K3 (P2-3): an ``account_id`` that answers no account would make ``parse_statement`` skip the comparison
+    and accept another account's statement; it fails closed instead. Unwired (None), no comparison is made, as before."""
+    with pytest.raises(BrokerDataError, match="account is unknown"):
+        history(Opener(SENT, FIXTURE.read_text()), account_id=lambda: answer).executions(
+            dt.date(2026, 10, 12), dt.date(2026, 10, 13))
+    assert len(history(Opener(SENT, FIXTURE.read_text())).executions(dt.date(2026, 10, 12), dt.date(2026, 10, 13))) == 2
+
+
 @pytest.mark.parametrize("change", [('buySell="SELL"', 'buySell="SELL (Ca.)"'), ('quantity="-20"', 'quantity="-20.5"'),
                                     ('dateTime="20261013;093000"', 'dateTime="2026-10-13 09:30"'),
                                     ('tradePrice="104.55"', 'tradePrice="x"')])

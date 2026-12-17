@@ -290,8 +290,9 @@ def _order(trade: Any, at: dt.datetime) -> BrokerOrder:
     kind = order.orderType
     limit = _order_price(order, "lmtPrice") if kind in LIMIT_PRICED else None
     stop = _order_price(order, STOP_FIELD[kind]) if kind in STOP_FIELD else None
+    group = getattr(order, "ocaGroup", "")  # ib_async's default is "": no group (S14-P03 P3-7)
     return BrokerOrder(order.orderRef or "", _ref(order), int(contract.conId), order.action, kind, quantity, filled,
-                       remaining, text, at, limit, stop)
+                       remaining, text, at, limit, stop, oca_group=group or None)
 
 
 def _route_rule(details: Any) -> int | None:

@@ -27,7 +27,9 @@ none until ``report_commission`` (never booked as zero). ``correct`` publishes a
 differs only in its final suffix, the original kept beside it (whether IBKR's API still lists the original is
 UNVERIFIED, so the fake keeps the harder case). Each id is ``<perm id>.<n>.01.<suffix>``, IBKR's shape (S13-P10).
 
-S13 extends it further with OCA groups.
+**OCA groups** (S14-P03 P3-7): an order keeps its intent's ``oca_group``, and the reader shows it, as IBKR's
+``ocaGroup``. The fake does not yet cancel the rest of a group when one order fills (whether IBKR does is UNVERIFIED
+until S17); S13 extends it further with OCA groups.
 """
 
 from __future__ import annotations
@@ -92,6 +94,7 @@ class FakeOrder:
     limit: Decimal | None
     status: str = "Submitted"  # IBKR status text: Submitted, Cancelled, Filled
     filled: int = 0  # shares filled so far (S13-P10)
+    oca_group: str | None = None  # the intent's OCA group, as IBKR's ``ocaGroup`` shows it (S14-P03 P3-7)
 
     @property
     def ref(self) -> BrokerRef:
@@ -260,7 +263,8 @@ class FakeAccount:
         self._last_order_id[intent.client_id] = intent.order_id
         self._next_perm += 1
         order = FakeOrder(intent.intent_id, intent.order_id, intent.client_id, self._next_perm, intent.con_id,
-                          intent.side, intent.order_type, intent.quantity, intent.stop, intent.limit)
+                          intent.side, intent.order_type, intent.quantity, intent.stop, intent.limit,
+                          oca_group=intent.oca_group)
         self.orders[order.perm_id] = order
         self.events.append(("place", order.perm_id))
         return order
@@ -391,7 +395,7 @@ class FakeReader:
         at = self._up()
         return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, IBKR_ORDER_TYPES[o.order_type], o.quantity,
                             o.filled, o.quantity - o.filled if o.status in OPEN_STATUSES else 0, o.status, at, o.limit,
-                            o.stop)
+                            o.stop, oca_group=o.oca_group)
                 for o in self.book.orders.values() if (o.status in OPEN_STATUSES) is open_]
 
     def open_orders(self) -> list[BrokerOrder]:

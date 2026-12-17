@@ -346,7 +346,10 @@ class BrokerPosition:
 class BrokerOrder:
     """An order IBKR shows, Velocity's or not. ``order_ref`` is empty for an order without one (a FOREIGN_ORDER,
     §5.3). ``side`` and ``order_type`` are IBKR's own text (``BUY``, ``SELL``, ``SSHORT``; ``STP``, ``LMT``,
-    ``STP LMT`` …), so an order outside Velocity's set is still seen as it is. ``status`` is IBKR's status text."""
+    ``STP LMT`` …), so an order outside Velocity's set is still seen as it is. ``status`` is IBKR's status text.
+    ``oca_group`` is IBKR's ``ocaGroup`` (None when IBKR shows none), so reconciliation can see whether an exit and its
+    stop are in one group on IBKR's word as well as the ledger's (S14-P03 design §6.4 (ii), P3-7; that IBKR then lets
+    only one of them fill is UNVERIFIED until S17)."""
 
     order_ref: str
     broker_ref: BrokerRef
@@ -360,6 +363,7 @@ class BrokerOrder:
     as_of: dt.datetime
     limit: Decimal | None = None
     stop: Decimal | None = None
+    oca_group: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.order_ref, "order_ref", empty=True)
@@ -371,6 +375,8 @@ class BrokerOrder:
         _text(self.status, "status")
         _money(self.limit, "limit", positive=True, optional=True)
         _money(self.stop, "stop", positive=True, optional=True)
+        if self.oca_group is not None:
+            _text(self.oca_group, "oca_group")  # no group is None, never the empty text
         object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
 
 

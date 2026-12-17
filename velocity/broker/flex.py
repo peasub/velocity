@@ -23,8 +23,10 @@ cloud session, had neither):
 the two-step SendRequest / GetStatement protocol (version 3) and its ``Status``, ``ReferenceCode`` and ``ErrorCode``
 elements; the ``Trade`` attributes read below; Flex times in New York time in the default ``yyyyMMdd;HHmmss``
 format; ``ibCommission`` negative for a cost; sells with a negative ``quantity``; ``levelOfDetail="EXECUTION"`` for
-one row per execution; and ``ibOrderID`` being IBKR's permanent order id (kept as ``perm_id``; Flex has no client id,
-so ``order_id`` and ``client_id`` are 0 and reconciliation matches a Flex row by ``orderRef`` or ``permId``).
+one row per execution; and ``ibOrderID`` being IBKR's permanent order id (kept as ``perm_id``). Flex has no client id,
+so ``order_id`` and ``client_id`` are 0, and the one matcher (``velocity.broker.keys``; S14-P03 design §6.1) matches a
+Flex row by its ``orderReference`` alone. Its ``perm_id`` only identifies the intent it probably is: it never matches
+and never explains a quantity.
 """
 
 from __future__ import annotations
@@ -173,6 +175,17 @@ class ExecutionHistory:
     wait: float = 10.0
     timeout: float = 30.0
 
+    def _account(self) -> str | None:
+        """The account to compare the statement with (None: none wired). A wired ``account_id`` that names no account
+        raises `BrokerDataError`: ``parse_statement`` would otherwise skip the comparison and accept another account's
+        statement (S14-P03 design P2-3; Kai's K3 self-review)."""
+        if self.account_id is None:
+            return None
+        found = self.account_id()
+        if not isinstance(found, str) or not found:
+            raise BrokerDataError("the connected account is unknown, so the Flex statement's account cannot be checked")
+        return found
+
     def statement(self) -> FlexStatement:
         token = self.secret(FLEX_TOKEN)
         if not token:
@@ -187,8 +200,7 @@ class ExecutionHistory:
             text = _get(self.urlopen, url, {"t": token, "q": reference, "v": FLEX_VERSION}, self.timeout)
             head = _xml(text, FlexUnavailable)
             if head.tag != "FlexStatementResponse":  # the statement itself
-                return parse_statement(text, known_at=self.now(),
-                                       account_id=self.account_id() if self.account_id else None)
+                return parse_statement(text, known_at=self.now(), account_id=self._account())
             if head.findtext("ErrorCode") not in ("1019",):  # 1019: generation in progress (UNVERIFIED)
                 raise FlexUnavailable(f"Flex error {head.findtext('ErrorCode') or '?'}: "
                                       f"{redact(head.findtext('ErrorMessage') or '')}")

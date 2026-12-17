@@ -12,7 +12,7 @@ library only (K8).
 ``orderRef`` and ids, so every key of an amend resolves to the stop it ``amends`` (never to an amend of an amend, and
 never to a stop the index lacks: those resolve to nothing).
 - **by ``intent_id``** (IBKR's ``orderRef``). An id two different records give names nothing (the ledger never reuses
-  one).
+  one), and neither do those records' ``order_id`` and ``client_id``.
 - **by the recorded ``order_id`` and ``client_id``**, both whole numbers, ``order_id`` > 0 and ``client_id`` ≠ 0, so a
   Flex row's 0, 0 and a TWS order's client 0 never match. A stop and its amends share their pair by design and map to
   the stop (P3-9: the book's last-wins index booked a stop's fills to its newest amend); a pair two different targets
@@ -110,6 +110,11 @@ class IntentKeys:
         # each intent's target: itself, or for an amend the stop it names (None: no such stop, or an amend's amend)
         self._target: dict[str, Intent | None] = {}
         pairs: dict[tuple[int, int], set[str | None]] = {}
+        for rec in (r for i, recs in given.items() if i not in own for r in recs):
+            # an id two different records give names nothing, and its records' ids name nothing either, so another
+            # intent recorded with the same pair never wins it (Juno's K2 review P3-5; fail closed)
+            if ids_key(rec.get("order_id"), rec.get("client_id")):
+                pairs.setdefault((rec["order_id"], rec["client_id"]), set()).add(None)
         for intent_id, rec in own.items():
             stop = own.get(rec["amends"]) if type(rec.get("amends")) is str else rec
             self._target[intent_id] = stop if stop is not None and type(stop.get("amends")) is not str else None

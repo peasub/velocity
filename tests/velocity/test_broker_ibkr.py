@@ -415,6 +415,21 @@ def test_open_and_completed_orders_of_every_client() -> None:
     assert [o.status for o in reader(ib).completed_orders()] == ["Cancelled"]
 
 
+def test_open_and_completed_orders_carry_ibkrs_oca_group() -> None:
+    """S14-P03 K3 (P3-7): the reader fills ``BrokerOrder.oca_group`` from IBKR's ``order.ocaGroup``; ib_async's empty
+    text (no group) reads as None, so reconciliation sees whether an exit and its stop are one group on IBKR's word."""
+    ib = FakeIB()
+    w = writer(ib)
+    w.place(intent())  # the stop, in the group velpaper-4242-1
+    w.place(entry())  # an entry with no group
+    manual(ib, 7, orderType="LMT", lmtPrice=120.0)  # the operator's order: ocaGroup ""
+    manual(ib, 8, orderType="LMT", lmtPrice=121.0, ocaGroup="mine")
+    got = {o.broker_ref.order_id: o.oca_group for o in reader(ib).open_orders()}
+    assert got == {101: "velpaper-4242-1", 100: None, 7: None, 8: "mine"}
+    w.cancel(t.BrokerRef("velpaper-I001", 101, 21))
+    assert [(o.broker_ref.order_id, o.oca_group) for o in reader(ib).completed_orders()] == [(101, "velpaper-4242-1")]
+
+
 def fill(exec_id: str, at: dt.datetime, *, commission_for: str | None = None, account: str = "DU0000001",
          shares: float = 50.0) -> SimpleNamespace:
     ex = SimpleNamespace(execId=exec_id, time=at, acctNumber=account, side="BOT", shares=shares, price=100.1,

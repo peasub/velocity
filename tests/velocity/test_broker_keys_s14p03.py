@@ -229,6 +229,64 @@ def test_the_index_refuses_what_it_cannot_read_and_an_intent_id_given_twice_name
     assert keys().match(order_ref=no_ref, order_id=101, client_id=21, con_id=CON, side="SELL") == UNMATCHED
 
 
+# --------------------------------------------------------------------------------------------------- K2 review P3-5
+
+
+def test_a_key_claimed_by_a_real_target_and_by_an_unresolvable_one_names_nothing() -> None:
+    """Juno's K2 review P3-5 (1), the mutant "``_unique`` tolerates a None claim": an amend of a stop the ledger lacks,
+    recorded with the stop's ids, makes those ids name nothing; a fill of an unknown intent sharing a ``permId`` with a
+    known intent's fill, or an event under no intent id, makes that ``permId`` identify nothing."""
+    lost = intent("VEL-A7", "SELL", 101, purpose="PROTECTIVE", type="STP", amends="VEL-GONE")
+    k = keys(lost)
+    assert k.match_record(order("", 101, 21)) == UNMATCHED
+    assert k.match_record(execution("", 101, 21)) == UNMATCHED
+    assert k.match_record(order("VEL-S1")).intent is STOP  # its orderRef still names the stop
+    assert keys().match_record(order("", 101, 21)).intent is STOP  # the control: without the lost amend
+    known = {"intent_id": "VEL-E1", "perm_id": 9002}
+    assert keys(fills=[known]).identify(9002) is ENTRY
+    assert keys(fills=[known, {"intent_id": "VEL-GONE", "perm_id": 9002}]).identify(9002) is None
+    assert keys(fills=[known], events=[{"intent_id": None, "broker_ref": {"perm_id": 9002}}]).identify(9002) is None
+
+
+@pytest.mark.parametrize("recorded, order_con_id", [(265598.0, CON), (D(265598), CON), (True, 1)])
+def test_an_intent_con_id_that_is_not_an_int_matches_nothing_even_when_it_compares_equal(
+        recorded: Any, order_con_id: int) -> None:
+    """Juno's K2 review P3-5 (2), the mutant "the intent's ``con_id`` type check dropped": a float, a Decimal or a
+    bool that compares equal to the order's ``con_id`` is still ``INTENT_MISMATCH``, by ``orderRef`` and by ids."""
+    k = keys(intent("VEL-T", "SELL", 120, con_id=recorded))
+    for record in (order("VEL-T", con_id=order_con_id), order("", 120, 21, con_id=order_con_id),
+                   execution("VEL-T", con_id=order_con_id)):
+        found = k.match_record(record)
+        assert (found.intent, found.problem, found.named) == (None, INTENT_MISMATCH, ("VEL-T",))
+    assert keys(intent("VEL-T", "SELL", 120, con_id=order_con_id)).match_record(
+        order("VEL-T", con_id=order_con_id)).intent_id == "VEL-T"  # the control: an int con_id matches
+
+
+def test_a_record_whose_amends_is_none_is_no_amend() -> None:
+    """Juno's K2 review P3-5 (3), the mutant "any record with an ``amends`` key read as an amend": an intent writer may
+    store ``"amends": None`` on a stop or an exit (the ledger tests ``plain.get(field) is not None``). Such a record is
+    its own target, by ``orderRef`` and by ids, and an amend of such a stop still resolves to it."""
+    stop = intent("VEL-S5", "SELL", 130, purpose="PROTECTIVE", type="STP", amends=None)
+    amend = intent("VEL-A5", "SELL", 130, purpose="PROTECTIVE", type="STP", amends="VEL-S5")
+    exit_ = intent("VEL-X5", "SELL", 131, amends=None)
+    k = keys(stop, amend, exit_)
+    for record, wanted in ((order("VEL-S5"), stop), (order("", 130, 21), stop), (order("VEL-A5"), stop),
+                           (order("VEL-X5"), exit_), (order("", 131, 21), exit_), (execution("VEL-X5"), exit_)):
+        assert k.match_record(record).intent is wanted
+
+
+def test_the_ids_of_an_intent_id_two_records_give_name_nothing_so_no_other_intent_wins_them() -> None:
+    """Juno's K2 review P3-5, "also": the records of an intent id given twice are dropped, and their ``order_id`` and
+    ``client_id`` are contested too, so a third intent recorded with the same pair matches nothing by ids (fail
+    closed; the ledger never reuses an id, so this is defence in depth). Its own ``orderRef`` still names it."""
+    twice = intent("VEL-X1", "SELL", 112)  # a second, different record under the exit's id (102 and 112)
+    other = intent("VEL-B", "SELL", 112)  # another intent recorded with one of the dropped records' pairs
+    k = keys(twice, other)
+    assert k.match_record(order("", 112, 21)) == UNMATCHED and k.match_record(order("", 102, 21)) == UNMATCHED
+    assert k.match_record(order("VEL-B")).intent is other
+    assert keys(other).match_record(order("", 112, 21)).intent is other  # the control: no contested id
+
+
 # --------------------------------------------------------------------------------------------------- read rows
 
 

@@ -1,5 +1,5 @@
 {
- "module_count": 116,
+ "module_count": 118,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -20,6 +20,7 @@
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
     "tests/velocity/test_contracts_s13p06.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_trader_review_s11p08.py"
@@ -52,6 +53,7 @@
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_executions_s13p10.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s13_p07_connection_lost.py",
     "tests/velocity/test_s13_p07_foreign_orders.py",
     "tests/velocity/test_s13_p07_live_exposure.py"
@@ -60,7 +62,8 @@
   "velocity.broker.flex": {
    "file": "velocity/broker/flex.py",
    "imported_by": [
-    "velocity.engine.executions"
+    "velocity.engine.executions",
+    "velocity.reconcile.reads"
    ],
    "imports": [
     "velocity.broker.types",
@@ -69,7 +72,8 @@
    ],
    "tests": [
     "tests/velocity/test_broker_flex.py",
-    "tests/velocity/test_executions_s13p10.py"
+    "tests/velocity/test_executions_s13p10.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py"
    ]
   },
   "velocity.broker.gateway": {
@@ -104,7 +108,8 @@
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_wiring.py",
-    "tests/velocity/test_contracts_s13p06.py"
+    "tests/velocity/test_contracts_s13p06.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py"
    ]
   },
   "velocity.broker.keys": {
@@ -118,7 +123,8 @@
    ],
    "tests": [
     "tests/velocity/test_broker_keys_s14p03.py",
-    "tests/velocity/test_reconcile_keys_s14p03.py"
+    "tests/velocity/test_reconcile_keys_s14p03.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py"
    ]
   },
   "velocity.broker.link": {
@@ -127,6 +133,7 @@
     "velocity.broker.fake",
     "velocity.broker.gateway",
     "velocity.engine.link_halt",
+    "velocity.reconcile.reads",
     "velocity.reporting.health",
     "velocity.reporting.login",
     "velocity.reporting.monitor"
@@ -138,6 +145,7 @@
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_monitor_s18p06.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s13_p07_account.py",
     "tests/velocity/test_s13_p07_connection_lost.py"
    ]
@@ -148,7 +156,8 @@
     "velocity.broker.wiring",
     "velocity.engine.executions",
     "velocity.engine.live_exposure",
-    "velocity.engine.wiring"
+    "velocity.engine.wiring",
+    "velocity.reconcile.reads"
    ],
    "imports": [
     "velocity.broker.types"
@@ -173,6 +182,7 @@
     "velocity.engine.executions",
     "velocity.engine.live_exposure",
     "velocity.reconcile.expected",
+    "velocity.reconcile.reads",
     "velocity.risk.account",
     "velocity.risk.sellers",
     "velocity.risk.sources",
@@ -194,6 +204,7 @@
     "tests/velocity/test_executions_s13p10.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_reconcile_keys_s14p03.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_s13_p07_account.py",
     "tests/velocity/test_s13_p07_confirm.py",
@@ -689,6 +700,7 @@
     "tests/velocity/test_outcome_review_s11_p07.py",
     "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p07_foreign_orders.py",
     "tests/velocity/test_s13_p14.py"
@@ -945,6 +957,7 @@
     "tests/velocity/test_broker_keys_s14p03.py",
     "tests/velocity/test_executions_s13p10.py",
     "tests/velocity/test_reconcile_keys_s14p03.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_s13_p07_foreign_orders.py",
     "tests/velocity/test_s13_p07_live_exposure.py"
    ]
@@ -1336,6 +1349,7 @@
     "tests/velocity/test_outcome_review_s11_p07.py",
     "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_s12p07.py",
@@ -1441,6 +1455,7 @@
    ],
    "imports": [],
    "tests": [
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p07_confirm.py",
     "tests/velocity/test_s13_p07_rule_p.py",
@@ -1573,7 +1588,9 @@
    "file": "velocity/reconcile/__init__.py",
    "imported_by": [],
    "imports": [],
-   "tests": []
+   "tests": [
+    "tests/velocity/test_reconcile_reads_s14p03.py"
+   ]
   },
   "velocity.reconcile.expected": {
    "file": "velocity/reconcile/expected.py",
@@ -1583,6 +1600,32 @@
    ],
    "tests": [
     "tests/velocity/test_reconcile_keys_s14p03.py"
+   ]
+  },
+  "velocity.reconcile.reads": {
+   "file": "velocity/reconcile/reads.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.flex",
+    "velocity.broker.link",
+    "velocity.broker.reader",
+    "velocity.broker.types",
+    "velocity.reconcile.types"
+   ],
+   "tests": [
+    "tests/velocity/test_reconcile_reads_s14p03.py"
+   ]
+  },
+  "velocity.reconcile.types": {
+   "file": "velocity/reconcile/types.py",
+   "imported_by": [
+    "velocity.reconcile.reads"
+   ],
+   "imports": [
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_reconcile_reads_s14p03.py"
    ]
   },
   "velocity.reporting": {
@@ -1729,6 +1772,7 @@
     "velocity.engine.runner",
     "velocity.ledger.log",
     "velocity.orchestrator.entry",
+    "velocity.reconcile.types",
     "velocity.reporting.alerts",
     "velocity.reporting.health",
     "velocity.reporting.monitor",
@@ -2011,6 +2055,7 @@
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_config_s12p02.py",
     "tests/velocity/test_ledger.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_s11_p11.py",
     "tests/velocity/test_s13_p07_confirm.py",
@@ -2032,6 +2077,7 @@
    "tests": [
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_reconcile_reads_s14p03.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_s13_p07_account.py"
    ]
