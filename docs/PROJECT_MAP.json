@@ -448,6 +448,7 @@
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_reconcile_expected_s14p03.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_research_history.py",
     "tests/velocity/test_risk_engine.py",
@@ -473,6 +474,7 @@
    ],
    "tests": [
     "tests/velocity/test_corporate.py",
+    "tests/velocity/test_reconcile_expected_s14p03.py",
     "tests/velocity/test_s05_p11.py",
     "tests/velocity/test_s05_p12.py"
    ]

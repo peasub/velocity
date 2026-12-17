@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai), S14-P03:** Kai (Opus xhigh) built K1, exact share arithmetic (`velocity/data/corporate.py`, 86 tests, 20 mutants killed; commit 7cd10cff). Doubts for Juno/Rowan: a split with known_at after as_of is neither applied nor pending; later moves are not filtered (K4/K7 must); same split under two names is refused. Next: Juno round-3 diff check, then K2, K3, K5, K6, K8. Tests: 5,086 + 401 + 297 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S18-P05:** Kai fixed Juno's round-4 P3s (R4-P3-1 to 3); no round 5 (cap passed). Leftovers: first TemporaryDirectory in restore_ledger lacks ignore_cleanup_errors; 'not a PAPER ledger' text misleading. Tests: 5,000 + 402 + 292 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Kai/Juno), S18-P05:** Kai fixed Juno's R3-P3-1 and R3-P3-2; Juno round 4 PASS WITH FIXES (P3 only), merged to main. Open before S18-P08: R4-P3-1 to 3 (task on the card). Package stays REVIEW. Tests: 4,987 + 402 + 292 pass. Claim released.

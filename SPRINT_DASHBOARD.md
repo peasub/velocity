@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-17:** Kai built the first piece of the reconciliation check (exact share counts through stock splits, 86 tests, all pass). The rest waits on Juno's round-3 design check. No decision needed from you.
 - **2026-12-17:** The backup code's last three small review findings are fixed (a lock error is no longer mistaken for a damaged ledger). Tests pass. No decision needed from you.
 - **2026-12-16:** The loss-streak study (VH-07) now has its refusal rules fixed and checked by Juno. Nothing has been run yet. Next is the design run on your Mac, then the verdict run. No decision needed from you.
-- **2026-12-16:** Health monitor and operator alerts (S18-P06) are built, reviewed twice and merged. Nothing runs them yet: the paper process (S17-P03) must switch them on. Two small checks remain before the package closes. No decision needed from you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 125 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 289 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 156 · Vera 28 · Juno 209 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 290 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 157 · Vera 28 · Juno 209 · Piper 15 · Finch 4 · Orion 5 · Iris 43 · Ari 49 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-17 · S18-P05: Cycle: claimed review as juno, Kai (Opus xhigh) fixed R3 P3s, Juno round 4, merged to main |
+| 🧭 Nova | Scrum master | 2026-12-17 · S14-P03: Cycle: claimed as kai, K1 built on Opus xhigh, suites pass, merged; next Juno round-3 design check, then K2+ |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-17 · S18-P05: fixed Juno's R3-P3-1 and R3-P3-2 (a05a6ff) |
+| 🔧 Kai | Senior developer | 2026-12-17 · S14-P03: K1 exact share arithmetic, 7cd10cff (86 tests, 20 mutants killed) |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-17 · S18-P05: Review round 4 (diff check of a05a6ff): PASS WITH FIXES (P3 only); R3 fixes rechecked with 280 injected faults; 3 new P3s |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
