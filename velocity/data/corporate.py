@@ -7,16 +7,27 @@ split or dividend before it was announced (no look-ahead).
 split-adjusted, so for them only dividends are applied here. Applying a split again would halve every pre-split
 price of a 2:1 split. Bars from different conventions are never mixed in one series, and a source in neither
 list is refused (S05-P09 review, N4). Dividends are put on the bars' split scale first (N3).
+
+**Shares through splits** (S14-P03 K1; EX-1, EX-3, SC-1; S14-P03 task 3; ARCHITECTURE §5.2, Remy's CHANGE B, Juno's
+S13-P02 R4-5): what a position's booked fills come to through the splits whose ex-date session has opened, in exact
+rationals, rounded down once per ex-date, never per fill; a ratio only as exact ``"p/q"`` terms (S14-P03 P3-1). Pure:
+no clock, no I/O; for the reconciler and the executor's read builder (S13-P08).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import math
+import re
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 from typing import Iterable
+from zoneinfo import ZoneInfo
 
 from velocity.data.bars import Bar, as_utc, to_decimal
+
+NEW_YORK = ZoneInfo("America/New_York")  # a fill's session is its New York date (S14-P03 design §6.2)
 
 # Every bar source must be named in exactly one set; an unknown label fails closed (Juno's S05-P09 review, N4), so a
 # label such as "IBKR:TRADES:broad" can never be treated as raw and split-adjusted a second time.
@@ -135,3 +146,154 @@ def adjusted_closes(bars: Iterable[Bar], actions: Iterable[CorporateAction], as_
     bars = list(bars)
     factors = adjustment_factors(bars, actions, as_of)
     return {b.session: b.close * factors[b.session] for b in bars}
+
+
+# --- Shares through splits (S14-P03 K1; design §4, §6.2) ------------------------------------------------------------
+
+
+class SharesUnreadable(ValueError):
+    """No share count can be given, so the reconciler records ``EXPECTED_UNREADABLE`` (S14-P03 design §6.2): two
+    splits with one ex-date, sells above buys (SC-1: long or flat), or an ex-date off the calendar. Never a guess."""
+
+
+class SplitRatioRefused(SharesUnreadable):
+    """A split ratio that is not exact ``"p/q"`` terms (S14-P03 design §6.2; Juno's round-1 P3-1, O-4)."""
+
+
+_TERMS = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")  # ASCII digits, no sign, no space, no zero term
+
+
+def split_ratio(terms: str | None) -> Fraction:
+    """New shares per old share, exactly, from the text ``"p/q"`` with ``p`` and ``q`` positive whole numbers
+    (``"1/2"`` for 1:2; DATA_CONTRACTS §4 writes rule P's ``f`` so, R4-7). Anything else raises ``SplitRatioRefused``:
+    None (a row with only a decimal value), a number of any type, a decimal text, a zero, a sign, a space, "". No
+    decimal is ever taken: ``0.333`` carries 30 shares through 1:3 to 9, not 10 (Quinn's case)."""
+    match = _TERMS.fullmatch(terms) if isinstance(terms, str) else None
+    if match is None:
+        shown = repr(terms[:40]) if isinstance(terms, str) else type(terms).__name__
+        raise SplitRatioRefused(f'a split ratio must be exact "p/q" terms, p and q positive whole numbers, not {shown}')
+    try:
+        return Fraction(int(match[1]), int(match[2]))
+    except ValueError as exc:  # more digits than int() will read
+        raise SplitRatioRefused("a split ratio's terms are too long to read") from exc
+
+
+def _check(ok: bool, message: str) -> None:
+    if not ok:
+        raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class SplitRow:
+    """A split as its source gives it (design §4): ``terms`` is ``"p/q"``, or None for a decimal-only row (refused)."""
+    security_id: str
+    ex_date: dt.date
+    terms: str | None
+    known_at: dt.datetime
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "known_at", as_utc(self.known_at, "known_at"))
+
+
+@dataclass(frozen=True)
+class Split:
+    """A split with its exact ratio (new shares per old share), as the reconciliation record lists it."""
+    security_id: str
+    ex_date: dt.date
+    ratio: Fraction
+    known_at: dt.datetime
+
+    def __post_init__(self) -> None:
+        _check(isinstance(self.security_id, str) and bool(self.security_id), "security_id must be a non-empty text")
+        _check(type(self.ex_date) is dt.date, f"ex_date must be a date, not {self.ex_date!r}")
+        if not isinstance(self.ratio, Fraction) or self.ratio <= 0:  # never a float or a Decimal (P3-1)
+            raise SplitRatioRefused(f"a split ratio must be a positive Fraction, not {self.ratio!r}")
+        object.__setattr__(self, "known_at", as_utc(self.known_at, "known_at"))
+
+    @classmethod
+    def from_row(cls, row: SplitRow) -> "Split":
+        """A source row that cannot be read (no exact terms, or a bad field) is ``SharesUnreadable``, never a crash."""
+        try:
+            return cls(row.security_id, row.ex_date, split_ratio(row.terms), row.known_at)
+        except SharesUnreadable:
+            raise
+        except (TypeError, ValueError) as exc:
+            raise SharesUnreadable(f"a split row cannot be read: {exc}") from exc
+
+
+@dataclass(frozen=True)
+class Move:
+    """One booked fill as shares (S14-P03 design §4): ``shares`` > 0 for a buy, < 0 for a sell. ``session`` must be
+    the New York date of ``executed_at`` (§6.2)."""
+    exec_id_base: str
+    executed_at: dt.datetime
+    session: dt.date
+    shares: int
+
+    def __post_init__(self) -> None:
+        _check(isinstance(self.exec_id_base, str) and bool(self.exec_id_base), "exec_id_base must be a non-empty text")
+        _check(type(self.shares) is int and self.shares != 0, f"shares must be a non-zero int, not {self.shares!r}")
+        executed_at = as_utc(self.executed_at, "executed_at")
+        object.__setattr__(self, "executed_at", executed_at)
+        _check(type(self.session) is dt.date and self.session == executed_at.astimezone(NEW_YORK).date(),
+               f"session {self.session!r} is not the New York date of executed_at {executed_at}")
+
+
+@dataclass(frozen=True)
+class ThroughSplits:
+    """``shares_through_splits``'s answer: known splits in ex-date order, ``pending`` = ex-date session not open."""
+    shares: int
+    applied: tuple[Split, ...]
+    pending: tuple[Split, ...]
+
+
+def _typed(items: Iterable[object], kind: type) -> list:
+    items = list(items)
+    if not all(isinstance(item, kind) for item in items):
+        raise TypeError(f"expected only {kind.__name__} records")
+    return items
+
+
+def _one_per_ex_date(splits: list[Split]) -> list[Split]:
+    if len({s.ex_date for s in splits}) != len(splits):
+        raise SharesUnreadable("two splits with one ex-date: the data is ambiguous (S14-P03 design §6.2)")
+    return sorted(splits, key=lambda s: s.ex_date)
+
+
+def carry_through(moves: Iterable[Move], splits: Iterable[Split]) -> int:
+    """§6.2's arithmetic, every split given applied: in ex-date order, the fills of earlier sessions not yet counted
+    are added, then the total is multiplied by the ratio as an exact ``Fraction`` and rounded down, once per ex-date,
+    never per fill; later fills add unscaled. ``explained_since`` (design §6.7) picks its own splits and uses this.
+    ``SharesUnreadable`` for two splits with one ex-date, or sells above buys before a split or at the end (SC-1)."""
+    rest = _typed(moves, Move)
+    running = 0
+    for split in _one_per_ex_date(_typed(splits, Split)):
+        running += sum(m.shares for m in rest if m.session < split.ex_date)
+        rest = [m for m in rest if m.session >= split.ex_date]
+        if running < 0:
+            raise SharesUnreadable(f"sells exceed buys by {-running} before the {split.ex_date} split (SC-1)")
+        running = math.floor(running * split.ratio)
+    running += sum(m.shares for m in rest)
+    if running < 0:
+        raise SharesUnreadable(f"sells exceed buys by {-running} (SC-1)")
+    return running
+
+
+def shares_through_splits(moves: Iterable[Move], splits: Iterable[Split], as_of: dt.datetime) -> ThroughSplits:
+    """What ``moves`` come to at ``as_of``: the reconciler's ``expected`` (§6.2). Which fills count is the caller's
+    choice (L1's for a run, §6.7's for ``explained_since``). A split counts once known (``known_at`` ≤ ``as_of``);
+    one not yet known is not listed. It applies once its ex-date session has opened (``pull_side(as_of, ex_date) ==
+    "after"``), never by comparing dates; until then it is pending, so in the evening before and the pre-open, when
+    IBKR may show either count (UNVERIFIED, S17), a difference is reported. ``SharesUnreadable`` as ``carry_through``
+    gives it, also for two known splits with one ex-date (pending included), or an ex-date off the XNYS calendar."""
+    as_of = as_utc(as_of, "as_of")
+    known = _one_per_ex_date([s for s in _typed(splits, Split) if s.known_at <= as_of])
+    applied: list[Split] = []
+    pending: list[Split] = []
+    for split in known:
+        try:
+            side = pull_side(as_of, split.ex_date)
+        except ValueError as exc:  # an ex-date off the calendar: its pull side cannot be read
+            raise SharesUnreadable(str(exc)) from exc
+        (applied if side == "after" else pending).append(split)
+    return ThroughSplits(carry_through(moves, applied), tuple(applied), tuple(pending))
