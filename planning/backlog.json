@@ -9899,6 +9899,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 2 (diff check of 611bc6c): PASS WITH FIXES, P3 only, so the branch may merge (docs/reviews/S18-P05_JUNO_REVIEW_2026-12-16.md). Rechecked with my own scripts. P1-1 is fixed in both cases: 'rehearse --scratch' into a lost runtime or data folder now refuses and writes nothing, and the copy always goes under rehearsal-<set>/, never a live path. P2-1 to P2-6 are fixed: set names show; a healthy ledger is refused unless --not-damaged, and 10 kinds of damage still restore; Finder files are ignored; a hard-linked log is refused; my six round 1 survivors are killed. Eight P3s are fixed. New, all P3, to do before S18-P08 installs the job: R2-P3-1, a ledger line that is valid JSON but not an object makes the restore and the daily backup end in a traceback (catch every error at those two edges; the reader bug in velocity/ledger/log.py:741 goes to the ledger's owner); R2-P3-2, a corner where the name-keeping printer shows a labelled value redact would hide (redact the whole line with placeholders); R2-P3-3, seven tests to add (7 of my 16 new mutants survive, rotation's exit 1 and the two-ledger restore first); R2-P3-4 (INFERRED), the folder guards are case-sensitive on the iMac's case-insensitive disk. P3-10 still needs routing as tasks before DONE. ADR-001's change of 2026-12-16 may be accepted. Suites: 4,906 / 402 / 292."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 3 (diff check of eb5f684, Kai's fixes): PASS WITH FIXES, P3 only, so the branch may merge (docs/reviews/S18-P05_JUNO_REVIEW_2026-12-16.md). I rechecked all four round 2 findings with my own scripts, and all four are fixed. R2-P3-1: across 13 kinds of bad ledger line and 5 bad .head files, the daily backup and the restore never crash. The backup fails only the ledger part, copies the rest, and never writes to the live ledger or the order-id counter. The restore repairs the damage, and my own chain check confirms the result. A sound ledger is still refused. R2-P3-2: no hidden value showed in 200,000 random lines (the old code leaked in 1,899). R2-P3-3: my 7 surviving mutants are now killed. R2-P3-4: the folder guards now ignore case and accents, as the iMac's disk does. New P3s, two to do before S18-P08 installs the job: R3-P3-1, a disk error in the restore check's own copy counts as damage, so a sound ledger can be replaced without --not-damaged (shown by injecting the error; rare in practice); R3-P3-2, no test covers a .head nested too deeply (one mutant survives). Three more can be routed: R3-P3-3, the ~/Documents guard still minds case; R3-P3-4, one odd manifest stops 'status' (this predates the diff); R3-P3-5, a spacing nit. Suites: 4,975 / 402 / 292."
             }
           ],
           "review_since": "2026-12-16"
@@ -21994,6 +22001,12 @@
         "by": "nova",
         "item": "S08-P12",
         "did": "Cycle: cherry-picked the c26 prereg change onto c27, Juno diff review PASS WITH FIXES, F1 and F2 fixed, merged; design run waits for the Mac"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "juno",
+        "item": "S18-P05",
+        "did": "Review round 3 (diff check of eb5f684): PASS WITH FIXES (P3 only); R2-P3-1..4 fixed, rechecked with own probes (ledger damage, leak fuzz, path guards); 36 of 38 own mutants killed (A15 equivalent, A12 survives); 5 new P3s"
       }
     ],
     "last_weekly": "2026-W51"
