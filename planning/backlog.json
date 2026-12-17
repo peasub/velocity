@@ -9818,7 +9818,7 @@
         {
           "id": "S18-P05",
           "title": "Backups and log rotation, without ever rolling the ledger or the order-id counter back silently",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Finch (code curator) + Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity's ledger, data and settings are backed up and its logs rotated, and a restore can never quietly roll the ledger or the order-id counter back.",
@@ -9875,7 +9875,6 @@
           "depends": [
             "S18-P02"
           ],
-          "wait_until": "2026-12-14",
           "notes": [
             {
               "date": "2026-12-04",
@@ -9953,9 +9952,15 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round-4 diff check of Kai's fixes: PASS WITH FIXES, no P1/P2. 97 backup tests pass, 5 of 5 mutants caught. Two P3 left (a disk error in the first restore check shows 'NOT COMPLETE'; a misleading 'not a PAPER ledger' text); task on the card, to fix before S18-P08."
+            },
+            {
+              "by": "juno",
+              "from": "Claude",
+              "needs_reply": false,
+              "date": "2026-12-17",
+              "text": "Final sign-off of the backup package: PASS, no findings. All three fixes are real and tested; 7 of 7 mutants caught; suites pass (108 backup tests, 402, 292). S18-P08 can install the job."
             }
-          ],
-          "review_since": "2026-12-16"
+          ]
         },
         {
           "id": "S18-P06",
@@ -15915,6 +15920,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Backup package (S18-P05): Kai fixed Juno's last two small review items (a full disk or lock error during the restore's first check now gives a clear 'nothing was changed' refusal; the 'not a PAPER ledger' message only shows for a real mismatch) and added a leftover-folder line to status. Tests pass. Juno's final sign-off is next, then S18-P08 can install the job. No question for you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Backup package (S18-P05) is DONE: Juno's final check passed with no findings. Next on the iMac side is S18-P08 (install the job), which waits on its other dependencies. No question for you."
     }
   ],
   "breakthroughs": [
@@ -22231,6 +22243,18 @@
         "by": "nova",
         "item": "S18-P05",
         "did": "ran suites (402, 292, backup/health 152 pass), recorded Kai's fixes; Juno sign-off next"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "juno",
+        "item": "S18-P05",
+        "did": "final sign-off (round 5): PASS, no findings; 7 of 7 mutants killed; report docs/reviews/S18-P05_R5_SIGNOFF_2026-12-17.md"
+      },
+      {
+        "date": "2026-12-17",
+        "by": "nova",
+        "item": "S18-P05",
+        "did": "closed the package DONE; S18-P08 can install the job"
       }
     ],
     "last_weekly": "2026-W51"

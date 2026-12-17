@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Juno), S18-P05:** Juno (Opus xhigh) final sign-off: PASS, no findings (`docs/reviews/S18-P05_R5_SIGNOFF_2026-12-17.md`). Package DONE; S18-P08 can install the job. Tests: 402 + 297 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S18-P05:** Kai (Opus xhigh) fixed R4D-P3-1, R4D-P3-2 and R4D-P3-3 (restore's first check: disk/lock errors refuse with 'nothing was changed'; mode compared by the restore; `status` lists leftover scratch folders). 6/6 mutants killed. Tests: 402 + 292 + backup/health suites pass. Next: Juno's final sign-off, then close and S18-P08. Claim released.
 
 - **2026-12-17 (cloud, Nova/Juno), S18-P05:** Juno diff-checked Kai's round-4 fixes: PASS WITH FIXES, no P1/P2 (report `docs/reviews/S18-P05_R4_DIFFCHECK_2026-12-17.md`). Two P3 left (R4D-P3-1, R4D-P3-2; task on the card) before S18-P08. Package stays REVIEW. Claim released.
