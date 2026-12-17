@@ -1026,15 +1026,16 @@ class RestoreResult:
     # operator said --not-damaged
 
 
-# What the ledger's reader raises, opening the check's work copy, for a ledger it cannot read: its own errors and,
+# What the ledger's reader raises, opening the check's work copy, for a ledger it cannot read: LedgerCorrupt and,
 # until that reader raises LedgerCorrupt for them (velocity/ledger/log.py, _verify; the ledger owner's), the plain
 # errors of a line that is JSON but not an object or is nested too deeply (R2-P3-1). Only these show damage: any other
 # error (memory, a defect) leaves it unknown, and an unknown ledger is never replaced without the operator's
 # --not-damaged (P2-2). A disk error is not among them: the reader then touches only the work copy, on the backup
-# drive (its lock file, a caught-up anchor), whose errors are not the ledger's (R3-P3-1). The live files' own read
-# errors are checked before, in ``_current_ledger``
-_DOES_NOT_OPEN = (LedgerCorrupt, LedgerRefused, ValueError, AttributeError, TypeError, KeyError, IndexError,
-                  RecursionError)
+# drive (its lock file, a caught-up anchor), whose errors are not the ledger's (R3-P3-1). Nor is LedgerRefused, though
+# it is a ValueError: opened with no ``mode`` or ``adopt``, the reader raises it only for its own lock in the work
+# folder (a failed flock, a lock file it cannot stat), so ``_current_ledger`` catches it first, as unknown (R4-P3-1).
+# The live files' own read errors are checked before, in ``_current_ledger``
+_DOES_NOT_OPEN = (LedgerCorrupt, ValueError, AttributeError, TypeError, KeyError, IndexError, RecursionError)
 # Errors of this process or this machine, never of a file: no file descriptor or memory left (R3-P3-1)
 _NOT_THE_FILES = frozenset({errno.EMFILE, errno.ENFILE, errno.ENOMEM})
 
@@ -1067,8 +1068,10 @@ def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work:
     (``_DOES_NOT_OPEN``; R2-P3-1). The live files are read first, alone: a read error there is damage, since a start
     cannot read them either, unless it is this process's own (no file descriptor or memory left). The work copy is
     written, and opened, in steps of their own: ``work`` lies on the backup drive, so a disk error there (a full
-    drive, no file descriptor left) is not the ledger's and shows nothing (R3-P3-1). Any other error is caught as
-    well, never a traceback, but shows nothing."""
+    drive, no file descriptor left, a lock that fails) is not the ledger's and shows nothing (R3-P3-1, R4-P3-1). Two
+    such errors still show as damage, as the reader turns them into LedgerCorrupt (velocity/ledger/log.py; the ledger
+    owner's): an unreadable ``.head`` of the work copy, and a short write of its caught-up anchor. Any other error is
+    caught as well, never a traceback, but shows nothing."""
     anchor = anchor_path(target)
     if not anchor.exists() and not anchor.is_symlink():
         return True, "its .head is missing (lost, alone or with the whole ledger)"
@@ -1088,6 +1091,8 @@ def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work:
     try:
         with AppendLog.open(work / target.name) as log:
             records = list(log.records())
+    except LedgerRefused as exc:  # its lock in work, on the backup drive (ENOLCK, EIO): not the ledger's (R4-P3-1)
+        return _unchecked(exc)
     except _DOES_NOT_OPEN as exc:
         return True, redact(f"it does not open: {_why(exc)}")
     except Exception as exc:  # a disk error in work (R3-P3-1), memory, a defect: no sign of damage (fail closed)
@@ -1242,7 +1247,10 @@ def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_byt
         except OSError:
             raise RestoreRefused(f"{target.name} is open for writing: stop its writer first "
                                  "(docs/runbooks/LEDGER_REPAIR.md step 5); nothing was changed") from None
-        with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent) as tmp:
+        # A cleanup that fails (no file descriptor left: the check's own error) never hides the check's verdict; the
+        # folder it leaves holds at most a copy of the ledger, and the runbook says to delete it (R4-P3-2)
+        with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent,
+                                         ignore_cleanup_errors=True) as tmp:
             damaged, found = _current_ledger(target, part, restored, Path(tmp))
         if not damaged and not not_damaged:  # sound (False) or unknown (None): never replaced without the word
             shown = "is not damaged" if damaged is False else "is not shown to be damaged"

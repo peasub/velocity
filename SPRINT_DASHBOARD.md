@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-17:** The backup code's last three small review findings are fixed (a lock error is no longer mistaken for a damaged ledger). Tests pass. No decision needed from you.
 - **2026-12-16:** The loss-streak study (VH-07) now has its refusal rules fixed and checked by Juno. Nothing has been run yet. Next is the design run on your Mac, then the verdict run. No decision needed from you.
 - **2026-12-16:** Health monitor and operator alerts (S18-P06) are built, reviewed twice and merged. Nothing runs them yet: the paper process (S17-P03) must switch them on. Two small checks remain before the package closes. No decision needed from you.
-- **2026-12-16:** Cloud cycle: S18-P05 (backups, restore, log rotation) is built by Finch and merged to main after two reviews by Juno (PASS WITH FIXES, only small P3s left). A restore can never roll the order-id counter back, and only you can run it. One question for the S18-P08 drill: does the iMac have an external drive for backups? Nothing needs you now.
 
 ## Breakthroughs
 

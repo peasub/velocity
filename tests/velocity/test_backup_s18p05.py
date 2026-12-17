@@ -14,12 +14,14 @@ from __future__ import annotations
 import ast
 import datetime as dt
 import errno
+import fcntl
 import io
 import json
 import os
 import plistlib
 import random
 import re
+import resource
 import subprocess
 import sys
 from pathlib import Path
@@ -1581,37 +1583,55 @@ def _restore_argv(home: Home, set_name: str, words: str) -> list[str]:
     return ["restore-ledger", "--mode", "PAPER", "--set", set_name, "--words", words, "--to", str(home.dest)]
 
 
-@pytest.mark.parametrize("step, code", [("read", errno.EMFILE), ("create", errno.EMFILE), ("write", errno.ENOSPC),
-                                        ("open", errno.ENOSPC), ("open", errno.EMFILE)])
-def test_r3_p3_1_a_disk_error_in_the_checks_own_copy_never_replaces_a_sound_ledger(home: Home, monkeypatch, step: str,
-                                                                                code: int) -> None:
-    """The check writes its work copy beside the sets, on the backup drive, and opens it there. A full drive (ENOSPC)
-    or no file descriptor left (EMFILE, this process's own, so also when it reads the live files) is not the
-    ledger's error: its state is unknown, so a sound ledger is refused with nothing changed, and replaced only with
-    --not-damaged, which is recorded (R3-P3-1)."""
-    _full_home(home)
-    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
-    _ledger(home, 3)  # seq 9, sound
-    before = _state(home.data, home.layout.allocator)
-    _fail_in_check(monkeypatch, step, OSError(code, os.strerror(code)))
-    argv = _restore_argv(home, result.set_dir.name, "to be safe")
-    common = dict(layout=home.layout, config_dir=home.config, confirm=lambda prompt: result.set_dir.name)
-    out = io.StringIO()
-    assert cli.main(argv, out=out, now=lambda: AT, **common) == cli.REFUSED  # type: ignore[arg-type]
-    text = out.getvalue()
-    assert "is not shown to be damaged: it could not be checked (OSError: " in text and os.strerror(code) in text, text
-    assert "--not-damaged" in text and "Traceback" not in text
+def _unchanged_but_the_lock(home: Home, before: dict[str, tuple[int, int, int, bytes]]) -> None:
+    """Nothing in the data folder or the allocator changed, except the ledger's lock file the restore takes."""
     lock = str(home.data / "ledger" / "paper.lock")
     assert {k: v for k, v in _state(home.data, home.layout.allocator).items() if k != lock} == {
         k: v for k, v in before.items() if k != lock}
+
+
+def _refused_unknown_then_restored_when_told(home: Home, set_dir: Path, seq_hash: str,
+                                             before: dict[str, tuple[int, int, int, bytes]],
+                                             error: str) -> tuple[str, dict]:
+    """A sound ledger whose check failed with ``error`` (no sign of damage): refused with nothing changed and no check
+    folder left, then replaced with --not-damaged, which is recorded. The refusal's text and RESTORE.json."""
+    argv = _restore_argv(home, set_dir.name, "to be safe")
+    common = dict(layout=home.layout, config_dir=home.config, confirm=lambda prompt: set_dir.name)
+    out = io.StringIO()
+    assert cli.main(argv, out=out, now=lambda: AT, **common) == cli.REFUSED  # type: ignore[arg-type]
+    text = out.getvalue()
+    assert f"is not shown to be damaged: it could not be checked ({error}: " in text, text
+    assert "--not-damaged" in text and "Traceback" not in text
+    _unchanged_but_the_lock(home, before)
     assert not (home.dest / "before-restore").exists() and not list(home.dest.glob(".restore-check-*"))
     out = io.StringIO()
     assert cli.main(argv + ["--not-damaged"], out=out, now=lambda: AT, **common) == cli.DONE  # type: ignore[arg-type]
     record = json.loads(next((home.dest / "before-restore").glob("*/RESTORE.json")).read_text())
     assert record["state"] == "done" and record["before"]["damaged"] is None
-    assert record["before"]["operator_said"] == "--not-damaged" and os.strerror(code) in record["before"]["found"]
+    assert record["before"]["operator_said"] == "--not-damaged" and f"({error}: " in record["before"]["found"]
     with AppendLog.open(home.ledger, mode="PAPER") as log:
-        assert log.head == result.parts[0].hash
+        assert log.head == seq_hash
+    return text, record
+
+
+@pytest.mark.parametrize("step, code", [("read", errno.EMFILE), ("read", errno.ENFILE), ("read", errno.ENOMEM),
+                                        ("create", errno.EMFILE), ("write", errno.ENOSPC), ("open", errno.ENOSPC),
+                                        ("open", errno.EMFILE)])
+def test_r3_p3_1_a_disk_error_in_the_checks_own_copy_never_replaces_a_sound_ledger(home: Home, monkeypatch, step: str,
+                                                                                code: int) -> None:
+    """The check writes its work copy beside the sets, on the backup drive, and opens it there. A full drive (ENOSPC)
+    or no file descriptor or memory left (EMFILE for this process, ENFILE for the machine, ENOMEM: this process's
+    own, so also when it reads the live files) is not the ledger's error: its state is unknown, so a sound ledger is
+    refused with nothing changed, and replaced only with --not-damaged, which is recorded (R3-P3-1; ENFILE and ENOMEM
+    at the live read, Juno's round 4, R4-P3-3)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    _fail_in_check(monkeypatch, step, OSError(code, os.strerror(code)))
+    text, record = _refused_unknown_then_restored_when_told(home, result.set_dir, result.parts[0].hash, before,
+                                                            "OSError")
+    assert os.strerror(code) in text and os.strerror(code) in record["before"]["found"]
 
 
 @pytest.mark.parametrize("name", ["paper", "paper.head"])
@@ -1671,3 +1691,110 @@ def test_r3_p3_2_a_head_nested_too_deeply_is_damage_the_restore_repairs(home: Ho
     with AppendLog.open(home.ledger, mode="PAPER") as log:
         assert log.head == result.parts[0].hash
     assert _state(home.layout.allocator) == allocator
+
+
+# --- Juno's review round 4 (same file, "Round 4"): R4-P3-1 and R4-P3-2 (R4-P3-3 is in the R3-P3-1 test above) -----
+
+def _fail_the_work_copys_lock(monkeypatch, home: Home, how: str, code: int) -> None:  # type: ignore[no-untyped-def]
+    """The ledger reader's lock on the check's work copy of the live ledger fails with ``code``: its ``flock``
+    ("flock"), or the stat of its lock file by which it checks that it still holds that file ("stat"). Keyed on the
+    real file behind the descriptor or path, with no Velocity function patched: never the restore's own lock on the
+    live ledger, never the set's own check (its work copy holds the set's log, not the live one)."""
+    live = home.ledger.read_bytes()
+
+    def work_copys_lock(path: Path) -> bool:  # the name first: the checks after it stat again
+        return (path.name == "paper.lock" and _in_check(path) and (path.parent / "paper").is_file()
+                and (path.parent / "paper").read_bytes() == live)
+
+    def fail() -> None:
+        raise OSError(code, os.strerror(code))
+
+    if how == "flock":
+        real_flock = fcntl.flock
+
+        def flock(fd: object, operation: int) -> None:
+            st = os.fstat(fd if isinstance(fd, int) else fd.fileno())  # type: ignore[attr-defined]
+            if any(os.path.samestat(st, p.stat()) and work_copys_lock(p)
+                   for p in home.dest.glob(".restore-check-*/paper.lock")):
+                fail()
+            real_flock(fd, operation)
+
+        monkeypatch.setattr(fcntl, "flock", flock)
+    else:
+        real_stat = os.stat
+
+        def stat(path: object, *args: object, **kw: object) -> os.stat_result:
+            if isinstance(path, (str, os.PathLike)) and isinstance(os.fspath(path), str) \
+                    and work_copys_lock(Path(os.fspath(path))):
+                fail()
+            return real_stat(path, *args, **kw)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(os, "stat", stat)
+
+
+@pytest.mark.parametrize("how, code", [("flock", errno.ENOLCK), ("flock", errno.EIO), ("stat", errno.EIO)])
+def test_r4_p3_1_a_lock_error_in_the_checks_work_folder_never_replaces_a_sound_ledger(home: Home, monkeypatch, how: str,
+                                                                                    code: int) -> None:
+    """The reader opens the work copy with no ``mode`` or ``adopt``, so its LedgerRefused is only ever its own lock's,
+    in the work folder on the backup drive: a lock that fails there (ENOLCK, EIO), or a lock file it cannot stat, is
+    not the ledger's error. The state is unknown: a sound ledger is refused with nothing changed, and replaced only with
+    --not-damaged, which is recorded. LedgerRefused is a ValueError: before the fix it was damage, and a sound ledger
+    was replaced unasked (Juno's round 4, R4-P3-1)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    _fail_the_work_copys_lock(monkeypatch, home, how, code)
+    _refused_unknown_then_restored_when_told(home, result.set_dir, result.parts[0].hash, before, "LedgerRefused")
+
+
+def _limit_leaving_free(free: int) -> int:
+    """The limit on file descriptors that leaves exactly ``free`` numbers open to a new one (a new descriptor takes
+    the lowest free number; those already open at or above the limit stay usable)."""
+    seen, n = 0, 0
+    while True:
+        try:
+            os.fstat(n)
+        except OSError:
+            if seen == free:
+                return n
+            seen += 1
+        n += 1
+
+
+@pytest.mark.parametrize("free", range(8))
+def test_r4_p3_2_no_file_descriptor_left_shows_the_refusal_never_not_complete(home: Home, monkeypatch,
+                                                                              free: int) -> None:
+    """A real "too many open files" (EMFILE), nothing injected: the limit is lowered as the restore takes the
+    ledger's lock, leaving ``free`` descriptors. The check then fails, and so does its work folder's cleanup, which
+    needs descriptors too. That cleanup error never hides the verdict: a sound ledger is refused with nothing changed,
+    never "NOT COMPLETE" (Juno's round 4, R4-P3-2: with 0 or 1 free, the cleanup's OSError reached the CLI)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    live_lock, real_flock, lowered = home.data / "ledger" / "paper.lock", fcntl.flock, []
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+
+    def flock(fd: object, operation: int) -> None:
+        real_flock(fd, operation)
+        if not lowered and isinstance(fd, int) and os.path.samestat(os.fstat(fd), live_lock.stat()):
+            lowered.append(_limit_leaving_free(free))
+            resource.setrlimit(resource.RLIMIT_NOFILE, (lowered[0], hard))
+
+    monkeypatch.setattr(fcntl, "flock", flock)
+    out = io.StringIO()
+    try:
+        code = cli.main(_restore_argv(home, result.set_dir.name, "to be safe"), layout=home.layout,
+                        config_dir=home.config, now=lambda: AT, out=out, confirm=lambda prompt: result.set_dir.name)
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+    text = out.getvalue()
+    assert lowered and code == cli.REFUSED, text
+    assert "NOT COMPLETE" not in text and "Traceback" not in text
+    if free < 2:  # the live files cannot be read, or the reader cannot read its copy: unknown
+        assert f"is not shown to be damaged: it could not be checked (OSError: [Errno {errno.EMFILE}] " in text, text
+    else:
+        assert "is not damaged" in text or "is not shown to be damaged" in text, text
+    _unchanged_but_the_lock(home, before)
+    assert not (home.dest / "before-restore").exists()

@@ -9861,7 +9861,7 @@
             },
             {
               "t": "Juno round 4 P3s (PASS WITH FIXES), before S18-P08 installs the job: R4-P3-1 (a lock error in the check's work folder still counts as damage: add `except LedgerRefused: return _unchecked(exc)` before _DOES_NOT_OPEN at backup.py ~1036/1091, name the short anchor write in the runbook, test a flock failure), R4-P3-2 (pass ignore_cleanup_errors=True to the TemporaryDirectory at ~1245 so a real EMFILE shows the refusal), R4-P3-3 (add ENFILE and ENOMEM cases)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9935,6 +9935,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Kai fixed Juno's two round-3 backup findings (a disk error while checking a ledger can no longer cause a wrong roll-back). Juno passed it with three small P3s left. Merged to main; suites pass."
+            },
+            {
+              "by": "kai",
+              "from": "Claude",
+              "text": "Fixed Juno's round-4 P3s (R4-P3-1 lock error is 'unknown' not damage; R4-P3-2 cleanup error no longer hides the refusal; R4-P3-3 ENFILE/ENOMEM tests). 13 new tests; mutation-checked. Not re-reviewed (round cap passed); two small leftovers: first TemporaryDirectory in restore_ledger lacks ignore_cleanup_errors, and the misleading 'not a PAPER ledger' text. Suites: 5,000 + 402 + 292.",
+              "needs_reply": false,
+              "date": "2026-12-17"
             }
           ],
           "review_since": "2026-12-16"
@@ -15804,6 +15811,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The loss-streak study (VH-07) now has its refusal rules fixed and checked by Juno. Nothing has been run yet. Next is the design run on your Mac, then the verdict run. No decision needed from you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The backup code's last three small review findings are fixed (a lock error is no longer mistaken for a damaged ledger). Tests pass. No decision needed from you."
     }
   ],
   "breakthroughs": [

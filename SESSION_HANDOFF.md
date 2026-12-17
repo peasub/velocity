@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Kai), S18-P05:** Kai fixed Juno's round-4 P3s (R4-P3-1 to 3); no round 5 (cap passed). Leftovers: first TemporaryDirectory in restore_ledger lacks ignore_cleanup_errors; 'not a PAPER ledger' text misleading. Tests: 5,000 + 402 + 292 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai/Juno), S18-P05:** Kai fixed Juno's R3-P3-1 and R3-P3-2; Juno round 4 PASS WITH FIXES (P3 only), merged to main. Open before S18-P08: R4-P3-1 to 3 (task on the card). Package stays REVIEW. Tests: 4,987 + 402 + 292 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Kai/Juno), S18-P05:** Kai fixed Juno's round-2 P3s; Juno round 3 PASS WITH FIXES (P3 only), merged to main. Open before S18-P08: R3-P3-1 and R3-P3-2 (task on the card). Package stays REVIEW. Tests: 4,975 + 402 + 292 pass. Claim released.

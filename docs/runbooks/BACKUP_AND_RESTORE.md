@@ -1,6 +1,6 @@
 # Runbook: backups, the rehearsal restore, log rotation, and restoring (S18-P05)
 
-**Status:** PROPOSED until Juno's check; Juno's round 1 fixes added 2026-12-16, round 2 P3 fixes and round 3's R3-P3-1 and R3-P3-2 2026-12-17 (below, "Fixes after review"). Code: `velocity/runtime/backup.py`, `velocity/runtime/logrotate.py`, `scripts/velocity_backup.py`. Job: `ops/imac/com.velocity.housekeeping.plist` (installed by S18-P08). Decision record: ADR-001's change of 2026-12-16.
+**Status:** PROPOSED until Juno's check; Juno's round 1 fixes added 2026-12-16, round 2 P3 fixes, round 3's R3-P3-1 and R3-P3-2, and round 4's R4-P3-1 to R4-P3-3 2026-12-17 (below, "Fixes after review"). Code: `velocity/runtime/backup.py`, `velocity/runtime/logrotate.py`, `scripts/velocity_backup.py`. Job: `ops/imac/com.velocity.housekeeping.plist` (installed by S18-P08). Decision record: ADR-001's change of 2026-12-16.
 
 **Who:** the job runs by itself every day. `status`, `rehearse`, `backup` and `rotate` may be run by anyone, Claude included. **A restore is the operator's own step, on a terminal, never automatic**: nothing in Velocity calls it, and the command refuses when stdin is not a terminal.
 
@@ -38,7 +38,7 @@ Each part's status:
 - `SKIPPED`: a store inside the decision window;
 - `FAILED`: read the detail. **A ledger part that FAILED means the ledger itself is damaged**: follow `LEDGER_REPAIR.md`.
 
-A set is "complete" when every part is OK or ABSENT. Exit codes: 0 done, 1 a part failed or a rehearsal found a problem, 2 refused, 3 incomplete. A `<time>.partial` folder is a set that never finished, and a hidden `.rehearsal-…` or `.restore-check-…` folder is a rehearsal's scratch left by a crash: look at them, then delete them by hand. Nothing else in the backup folder is ever deleted except sets the pruning rule above lets go.
+A set is "complete" when every part is OK or ABSENT. Exit codes: 0 done, 1 a part failed or a rehearsal found a problem, 2 refused, 3 incomplete. A `<time>.partial` folder is a set that never finished, and a hidden `.rehearsal-…` or `.restore-check-…` folder is a rehearsal's scratch left by a crash, or by a restore's check that ran out of file descriptors (it may hold a copy of the ledger; `status` does not list it): look at them, then delete them by hand. Nothing else in the backup folder is ever deleted except sets the pruning rule above lets go.
 
 **The rehearsal** copies each part into a scratch folder and reads it with Velocity's own readers: every file against its SHA-256, the ledger with `AppendLog.open` (the whole hash chain and the anchor) at the backed-up `seq`, each store with DuckDB read-only, the archive as the research provider reads it, the settings as TOML. Every backup is rehearsed before it counts. Run one by hand at least each month, and before any restore.
 
@@ -104,3 +104,10 @@ Kai, on `wip/S18-P05`:
 Kai, on `wip/S18-P05`:
 - R3-P3-1: the restore's check reads the current ledger first; a read error there is still damage, unless it is the restore's own (no file descriptor or memory left). A disk error while it writes and opens its work copy next to the backups (a full drive, no file descriptor left) says nothing about the ledger. In those cases the state is unknown, and the restore refuses unless you add `--not-damaged`. Free space on the backup drive, or close other programs, and run it again. One case remains: if the work copy's `.head` cannot be read, the ledger's own reader reports it as an unreadable anchor, which counts as damage (`velocity/ledger/log.py`, the ledger owner's).
 - R3-P3-2: a test pins a `.head` nested too deeply to read: the restore completes, writes `RESTORE.json` and repairs the ledger.
+
+## Fixes after review (2026-12-17, Juno's round 4)
+
+Kai, on `main`:
+- R4-P3-1: a lock that fails in the check's work folder on the backup drive (a passing `ENOLCK` or `EIO`, or a lock file that cannot be read) says nothing about the ledger: its state is unknown, and the restore refuses unless you add `--not-damaged`. Before, it counted as damage and replaced a sound ledger. Two cases still count as damage, both inside the ledger's own reader as it opens the work copy (`velocity/ledger/log.py`, the ledger owner's): the copy's `.head` cannot be read, or the caught-up anchor it writes for the copy is cut short. Both are disk errors on the backup drive, not the ledger's. If you suspect one (the backup drive reports errors), check the drive before you restore.
+- R4-P3-2: when no file descriptor is left, the restore now shows its refusal ("it could not be checked (OSError: [Errno 24] …)"), not "NOT COMPLETE". Its check may then leave a `.restore-check-…` folder beside the sets, holding a copy of the ledger: delete it by hand. Close other programs and run the restore again.
+- R4-P3-3: tests for `ENFILE` and `ENOMEM` while the live files are read.
