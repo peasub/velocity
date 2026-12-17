@@ -17,6 +17,7 @@ import io
 import json
 import os
 import plistlib
+import random
 import re
 import subprocess
 import sys
@@ -28,11 +29,11 @@ import pytest
 
 from test_ledger import DECISION, INTENT, NOW, approve
 from velocity.ledger import AppendLog, LedgerCorrupt
-from velocity.reporting.redact import account_numbers, redact
+from velocity.reporting.redact import account_numbers, clear_secrets, redact, register_secret
 from velocity.runtime import backup, logrotate, research_job
 from velocity.runtime.backup import (ABSENT, BUSY, FAILED, OK, SKIPPED, BackupError, BackupPlan, RestoreRefused,
                                      take_backup)
-from velocity.runtime.layout import RuntimeLayout, protected_folder
+from velocity.runtime.layout import RuntimeLayout, protected_folder, same_or_inside
 from velocity.runtime.lock import RuntimeLock
 from velocity.runtime.logrotate import RotationError, RotationPlan, default_rotation, rotate
 
@@ -1161,3 +1162,374 @@ def test_p3_12_restore_json_records_where_the_damaged_log_has_another_history(ho
     record = json.loads(restored.record.read_text())
     assert record["damaged"]["first_seq_unlike_restored"] == 1  # a fork, not only a lost tail
     assert record["damaged"]["order_intents_after_restored_seq"] == ["VEL-9"]
+
+
+# --- Juno's review round 2 (same file, "Round 2"): R2-P3-1 to R2-P3-4 -------------------------------------------
+
+# Valid JSON that is not an object, and a value nested too deeply for Python's reader. AppendLog.open raises
+# AttributeError and RecursionError for them, not LedgerCorrupt: that reader is the ledger owner's to fix
+# (velocity/ledger/log.py, _verify); here the backup and the restore must survive it.
+NOT_AN_OBJECT = {"array": b"[1,2,3]", "text": b'"text"', "nested": b"[" * 100_000 + b"]" * 100_000}
+
+
+def _spoil(ledger: Path, number: int, line: bytes) -> None:
+    """Line ``number`` (from 1) of the ledger's log becomes ``line``; the anchor is left as it is."""
+    lines = ledger.read_bytes().split(b"\n")
+    lines[number - 1] = line
+    ledger.write_bytes(b"\n".join(lines))
+
+
+@pytest.mark.parametrize("shape", sorted(NOT_AN_OBJECT))
+def test_r2_p3_1_a_ledger_line_that_is_not_an_object_is_damage_the_restore_repairs(home: Home, shape: str) -> None:
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9; VEL-3's intent is line 9
+    _spoil(home.ledger, 8, NOT_AN_OBJECT[shape])
+    with pytest.raises(Exception):  # the engine cannot open it either, whatever its reader raises
+        AppendLog.open(home.ledger)
+    allocator = _state(home.layout.allocator)
+    out = io.StringIO()
+    code = cli.main(["restore-ledger", "--mode", "PAPER", "--set", result.set_dir.name, "--words", "a line is garbage",
+                     "--to", str(home.dest)], layout=home.layout, config_dir=home.config, now=lambda: AT, out=out,
+                    confirm=lambda prompt: result.set_dir.name)
+    assert code == cli.DONE, out.getvalue()  # damage: no --not-damaged needed, and no traceback
+    assert "restored:" in out.getvalue() and "Traceback" not in out.getvalue()
+    record = json.loads(next((home.dest / "before-restore").glob("*/RESTORE.json")).read_text())
+    assert record["state"] == "done" and record["before"]["damaged"] is True
+    assert record["before"]["operator_said"] is None
+    assert record["before"]["found"].startswith("it does not open: ")
+    assert record["damaged"]["readable_lines_after_restored_seq"] == 2  # lines 7 and 9; the spoilt one is skipped
+    assert record["damaged"]["order_intents_after_restored_seq"] == ["VEL-3"]
+    with AppendLog.open(home.ledger, mode="PAPER") as log:
+        assert log.head == result.parts[0].hash
+    assert _state(home.layout.allocator) == allocator
+
+
+def test_r2_p3_1_a_check_that_fails_for_no_sign_of_damage_never_replaces_a_ledger_unasked(home: Home,
+                                                                                       monkeypatch) -> None:
+    """Only the reader's failures show damage. Any other error in the check (memory, a defect) leaves the ledger's
+    state unknown: refused, nothing changed, unless the operator says --not-damaged, which is recorded (P2-2)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    real = backup._copy_path
+
+    def out_of_memory_in_the_check(src, root, rel, **kw):  # type: ignore[no-untyped-def]
+        if rel == "paper" and kw.get("read_only") is False:  # the check's own copy of the live log, only
+            raise MemoryError("the check ran out of memory")
+        return real(src, root, rel, **kw)
+
+    monkeypatch.setattr(backup, "_copy_path", out_of_memory_in_the_check)
+    kw = dict(layout=home.layout, data_dir=home.data, now=AT)
+    with pytest.raises(RestoreRefused, match=r"is not shown to be damaged: it could not be checked \(MemoryError"):
+        backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="w", **kw)  # type: ignore[arg-type]
+    lock = str(home.data / "ledger" / "paper.lock")
+    assert {k: v for k, v in _state(home.data, home.layout.allocator).items() if k != lock} == {
+        k: v for k, v in before.items() if k != lock}
+    assert not (home.dest / "before-restore").exists()
+    restored = backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="it cannot be opened",
+                                     not_damaged=True, **kw)  # type: ignore[arg-type]
+    record = json.loads(restored.record.read_text())
+    assert restored.not_damaged and record["before"]["damaged"] is None
+    assert record["before"]["operator_said"] == "--not-damaged" and "MemoryError" in record["before"]["found"]
+
+
+@pytest.mark.parametrize("shape, line", [("array", 2), ("nested", 2), ("nested", 6)])
+def test_r2_p3_1_a_ledger_line_that_is_not_an_object_fails_its_part_never_the_daily_backup(home: Home, shape: str,
+                                                                                         line: int) -> None:
+    _full_home(home)  # seq 6: line 6 is the one the anchor names, which the snapshot reads itself
+    _spoil(home.ledger, line, NOT_AN_OBJECT[shape])
+    source = home.ledger.read_bytes()
+    home.layout.logs.mkdir(parents=True)
+    (home.layout.logs / "paper.log").write_text("hello\n")
+    rotation = default_rotation(home.layout, gateway_log=home.root / "none.log", ledgers=(home.ledger,),
+                                data_dir=home.data)
+    out = io.StringIO()
+    code = cli.main(["daily", "--to", str(home.dest)], layout=home.layout, plan=home.plan(), rotation=rotation,
+                    config_dir=home.config, now=lambda: AT, out=out, min_free=0)
+    text = out.getvalue()
+    assert code == cli.FAILED and "Traceback" not in text and "ERROR" not in text, text
+    assert "ledger:paper: FAILED" in text and "paper.log: ROTATED" in text  # the rotation still ran
+    why = "is not the line its anchor names" if line == 6 else "the restored copy does not open"
+    assert why in text
+    assert not list(home.dest.glob("*.partial"))
+    manifest = backup.read_manifest(home.dest / "20261216T021500Z")
+    statuses = {f"{p['part']}:{p['name']}": p["status"] for p in manifest["parts"]}
+    assert statuses.pop("ledger:paper") == FAILED and set(statuses.values()) == {OK}  # every other part backed up
+    copies = home.dest / "20261216T021500Z" / "ledger"
+    assert not copies.exists() or not any(copies.iterdir())  # a set holds only copies that passed
+    assert home.ledger.read_bytes() == source  # only read
+
+
+def test_r2_p3_1_any_error_in_one_parts_copy_is_that_parts_failed_and_the_rest_still_counts(home: Home,
+                                                                                         monkeypatch) -> None:
+    _full_home(home)
+
+    def unexpected(*args, **kw):  # type: ignore[no-untyped-def]
+        raise RecursionError("maximum recursion depth exceeded while decoding a JSON array")
+
+    monkeypatch.setattr(backup, "_backup_archive", unexpected)
+    result = take_backup(home.plan(), AT, min_free=0)
+    parts = {p.key: p for p in result.parts}
+    assert parts["archive:archive"].status == FAILED and "RecursionError" in parts["archive:archive"].detail
+    assert {k: p.status for k, p in parts.items() if k != "archive:archive"} == {
+        "ledger:paper": OK, "store:bars.duckdb": OK, "settings:settings.toml": OK, "halts:halts": OK,
+        "allocator:allocator": OK}
+    assert result.set_dir.name == "20261216T021500Z" and not list(home.dest.glob("*.partial"))
+
+
+def test_r2_p3_1_any_error_in_one_parts_rehearsal_is_that_parts_problem_and_the_rest_still_counts(home: Home) -> None:
+    _full_home(home)
+    halt = home.data / "halts" / "paper.json"
+    halt.write_bytes(b'{"x": ' + NOT_AN_OBJECT["nested"] + b"}")  # its JSON reader raises RecursionError
+    result = take_backup(home.plan(), AT, min_free=0)
+    parts = {p.key: p for p in result.parts}
+    assert parts["halts:halts"].status == FAILED and "failed the rehearsal" in parts["halts:halts"].detail
+    assert "RecursionError" in parts["halts:halts"].detail and not (result.set_dir / "halts" / "paper.json").exists()
+    assert {k: p.status for k, p in parts.items() if k != "halts:halts"} == {
+        "ledger:paper": OK, "store:bars.duckdb": OK, "archive:archive": OK, "settings:settings.toml": OK,
+        "allocator:allocator": OK}
+    report = backup.rehearse(result.set_dir)
+    assert report.ok and "halts:halts" not in report.checked  # the set holds only copies that passed
+
+
+def test_r2_p3_1_a_restored_ledger_the_reader_chokes_on_is_recorded_incomplete(home: Home, monkeypatch) -> None:
+    _ledger(home, 1, 2)
+    result = take_backup(home.plan(stores=(), archive=None, settings=None, halts=None, allocator=None), AT, min_free=0)
+    (home.data / "ledger" / "paper.head").unlink()
+    real = backup.write_bytes
+
+    def spoilt_log(path, data):  # type: ignore[no-untyped-def]
+        if Path(path).name == "paper":  # the disk keeps another line 2 than the one written
+            lines = data.split(b"\n")
+            data = b"\n".join([lines[0], b"[1,2,3]", *lines[2:]])
+        return real(path, data)
+
+    monkeypatch.setattr(backup, "write_bytes", spoilt_log)
+    with pytest.raises(RestoreRefused, match="RESTORED, BUT the ledger does not open"):
+        backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="anchor lost", layout=home.layout,
+                              data_dir=home.data, now=AT)
+    record = json.loads(next((home.dest / "before-restore").glob("*/RESTORE.json")).read_text())
+    assert record["state"] == "incomplete" and "AttributeError" in record["problem"]  # never left "started"
+
+
+def test_r2_p3_1_a_manifest_nested_too_deeply_is_an_unreadable_set_never_a_crash(home: Home) -> None:
+    _full_home(home)
+    bad = home.dest / "20200101T000000Z"
+    bad.mkdir(parents=True)
+    (bad / "MANIFEST.json").write_bytes(b'{"x": ' + NOT_AN_OBJECT["nested"] + b"}")
+    with pytest.raises(ValueError, match="nested too deeply"):
+        backup.read_manifest(bad)
+    result = take_backup(home.plan(keep=1), AT, min_free=0)  # the link search and prune skip it
+    assert result.complete and bad.exists()  # an unreadable set is kept as evidence
+    assert backup.status(home.dest, AT)["sets"][0]["readable"] is False
+    assert not backup.rehearse(bad).ok
+
+
+def test_r2_p3_1_any_other_error_is_printed_through_redact_never_as_a_traceback(home: Home, monkeypatch) -> None:
+    _full_home(home)
+
+    def unexpected(*args, **kw):  # type: ignore[no-untyped-def]
+        raise AttributeError("'list' object has no attribute 'get' near DU1234567")
+
+    monkeypatch.setattr(backup, "take_backup", unexpected)
+    out = io.StringIO()
+    assert cli.main(["backup", "--to", str(home.dest)], layout=home.layout, plan=home.plan(), config_dir=home.config,
+                    now=lambda: AT, out=out, min_free=0) == cli.FAILED
+    assert "ERROR: AttributeError" in out.getvalue() and account_numbers(out.getvalue()) == []
+    monkeypatch.setattr(backup, "restore_ledger", unexpected)
+    out = io.StringIO()
+    assert cli.main(["restore-ledger", "--mode", "PAPER", "--set", "20261216T021500Z", "--words", "w", "--to",
+                     str(home.dest)], layout=home.layout, config_dir=home.config, now=lambda: AT, out=out,
+                    confirm=lambda prompt: "20261216T021500Z") == cli.FAILED
+    assert "NOT COMPLETE: AttributeError" in out.getvalue() and "before-restore" in out.getvalue()
+    assert account_numbers(out.getvalue()) == []
+
+
+def test_r2_p3_2_a_set_name_inside_a_labelled_value_never_shows_the_value() -> None:
+    name = "20261216T021500Z"
+    for text in (f"token=ab_{name}_Abc123def456XyZ", f"secret: {name}-Zx9Qw8Er7Ty6", f"password={name}",
+                 f"https://x.example/?t=ab-{name}-Q1w2E3r4T5 done", f"123456789:{'a' * 12}_{name}_{'B' * 12}",
+                 f"{'Ab1' * 7}_{name}"):
+        assert cli._shown(text, [name]) == redact(text), text  # Juno's leak: the label hides its whole value
+    assert cli._shown("token=ab_20261216T021500Z_Abc123def456XyZ", [name]) == "token=[token]"
+    assert cli._shown(f"token=abcdef123456 set {name} done", [name]) == f"token=[token] set {name} done"
+    assert cli._shown(f"{cli._stand_in(0)} {name}", [name]) == redact(f"{cli._stand_in(0)} {name}")  # no mix-up
+    try:
+        register_secret(f"pw_{name}_x1")  # a registered secret around a name: hidden whole, the name with it
+        assert cli._shown(f"login pw_{name}_x1 ok", [name]) == "login [secret] ok"
+    finally:
+        clear_secrets()
+    # Any text: what is shown is redact(text), except a name standing alone where redact shows [token]
+    alone = re.compile(rf"(?<![A-Za-z0-9]){name}(?![A-Za-z0-9])")
+    pieces = [name, name, "token=", "secret:", "?t=", "api_key=", "_", "-", " ", "/", "=", ":", "x", "DU1234567",
+              "Abc123def456XyZ", "ABCD1234EFGH5678", "123456789:", "a" * 25, "Q1w2E3r4T5y6U7i8O9p0"]
+    rng, names_shown = random.Random(20261216), 0
+    for _ in range(20_000):
+        text = "".join(rng.choice(pieces) for _ in range(rng.randint(1, 8)))
+        shown = cli._shown(text, [name])
+        assert alone.sub("[token]", shown) == redact(text), text
+        names_shown += name in shown
+    assert names_shown > 2_000  # and the names do show
+
+
+# --- R2-P3-3: the claims Juno's surviving mutants showed untested (N6b, N12, N13, N14, N15, N16b, N22) ----------
+
+def test_r2_p3_3_a_log_that_fails_to_rotate_makes_rotate_and_daily_exit_1(home: Home) -> None:
+    """N13, N14: the runbook's exit 1 when a log is FAILED, for ``rotate`` and for ``daily``."""
+    _full_home(home)
+    logs = home.layout.logs
+    logs.mkdir(parents=True)
+    (logs / "paper.log").write_text("engine line\n")
+    (logs / "paper.log.2026-12-16").mkdir()  # today's copy cannot be written: a real failure, not a fake
+    gateway = home.root / "velocity-ibc" / "logs" / "paper-gateway.log"
+    gateway.parent.mkdir(parents=True)
+    gateway.write_text("window opened\n")
+    rotation = default_rotation(home.layout, gateway_log=gateway, ledgers=(home.ledger,), data_dir=home.data)
+    common = dict(layout=home.layout, rotation=rotation, config_dir=home.config, now=lambda: AT)
+    out = io.StringIO()
+    assert cli.main(["rotate"], out=out, **common) == cli.FAILED  # type: ignore[arg-type]
+    assert "paper.log: FAILED" in out.getvalue() and "paper-gateway.log: ROTATED" in out.getvalue()
+    assert (logs / "paper.log").read_text() == "engine line\n"  # never cut without its copy
+    out = io.StringIO()
+    assert cli.main(["daily", "--to", str(home.dest)], out=out, plan=home.plan(), min_free=0,
+                    **common) == cli.FAILED  # type: ignore[arg-type]
+    assert "set 20261216T021500Z" in out.getvalue() and ": complete" in out.getvalue()
+    assert "paper.log: FAILED" in out.getvalue()
+    assert backup.read_manifest(home.dest / "20261216T021500Z")["complete"] is True  # the backup itself counted
+
+
+def test_r2_p3_3_a_log_whose_old_copies_cannot_be_deleted_is_failed(home: Home, monkeypatch) -> None:
+    """N12: a prune failure marks the log FAILED (the day's copy is made and the log cut; the old copy stays)."""
+    logs = home.layout.logs
+    logs.mkdir(parents=True)
+    log, old = logs / "paper.log", logs / "paper.log.2026-01-01"
+    log.write_text("line\n")
+    old.write_text("old")
+    real = Path.unlink
+
+    def refuse_the_old_copy(self, *args, **kw):  # type: ignore[no-untyped-def]
+        if self == old:
+            raise PermissionError(13, "Operation not permitted", str(self))
+        return real(self, *args, **kw)
+
+    monkeypatch.setattr(Path, "unlink", refuse_the_old_copy)
+    plan = RotationPlan((log,), keep_days=3)
+    result = rotate(plan, AT)[0]
+    assert result.status == logrotate.FAILED and "old copies not pruned" in result.detail
+    assert result.copy == logs / "paper.log.2026-12-16" and log.read_text() == "" and old.exists()
+    log.write_text("next\n")
+    out = io.StringIO()
+    assert cli.main(["rotate"], layout=home.layout, rotation=plan, config_dir=home.config, now=lambda: AT,
+                    out=out) == cli.FAILED
+    assert "paper.log: FAILED" in out.getvalue() and "not pruned" in out.getvalue()
+
+
+def test_r2_p3_3_a_paper_restore_from_a_set_holding_paper_and_live_ledgers(home: Home) -> None:
+    """N15: the iMac's normal set after S16 holds both ledgers in ``ledger/``. The LIVE ledger's files never block the
+    PAPER restore, and the LIVE ledger is never touched."""
+    _full_home(home)
+    live = home.data / "ledger" / "live"
+    with AppendLog.open(live, mode="LIVE") as log:
+        log.append("decision", {**DECISION, "decision_id": "L1", "mode": "LIVE"}, now=NOW)
+    result = take_backup(home.plan(ledgers=(home.ledger, live)), AT, min_free=0)
+    assert {p.key: p.status for p in result.parts if p.part == "ledger"} == {"ledger:paper": OK, "ledger:live": OK}
+    assert sorted(p.name for p in (result.set_dir / "ledger").iterdir()) == ["live", "live.head", "paper",
+                                                                               "paper.head"]
+    report = backup.rehearse(result.set_dir, only={"ledger:paper"})
+    assert report.ok and report.checked == ["ledger:paper"], report.problems
+    (home.data / "ledger" / "paper.head").unlink()
+    live_files = {k: v for k, v in _state(home.data / "ledger").items() if Path(k).name.startswith("live")}
+    restored = backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="anchor lost",
+                                     layout=home.layout, data_dir=home.data, now=AT)
+    assert restored.seq == 6
+    assert {k: v for k, v in _state(home.data / "ledger").items() if Path(k).name.startswith("live")} == live_files
+    with AppendLog.open(home.ledger, mode="PAPER") as paper, AppendLog.open(live, mode="LIVE") as live_log:
+        assert paper.head == result.parts[0].hash and len(list(live_log.records())) == 1
+
+
+def test_r2_p3_3_an_unknown_dotfile_in_a_set_is_still_a_problem(home: Home) -> None:
+    """N16b: only Finder's ``.DS_Store`` and ``._*`` are notes; any other file the manifest does not list blocks."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)
+    for rel in (".hidden", "ledger/.paper.swp", "stores/.DS_Store.bak"):
+        (result.set_dir / rel).write_text("x")
+    report = backup.rehearse(result.set_dir)
+    assert sorted(p.split(":")[0] for p in report.problems) == [".hidden", "ledger/.paper.swp", "stores/.DS_Store.bak"]
+    assert not any("a Finder file" in n for n in report.notes)
+    (home.data / "ledger" / "paper.head").unlink()
+    with pytest.raises(RestoreRefused, match=r"ledger/\.paper\.swp: in the set but not in its manifest"):
+        backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="anchor lost", layout=home.layout,
+                              data_dir=home.data, now=AT)
+
+
+def test_r2_p3_3_a_destination_stays_apart_from_this_machines_folders_a_plan_does_not_name(home: Home, tmp_path: Path,
+                                                                                         monkeypatch) -> None:
+    """N22: whatever a plan names, never this machine's own runtime folder, data folder, halts or settings folder."""
+    monkeypatch.setattr(backup, "RUNTIME_ROOT", home.layout.root)  # the iMac's own folders, here in tmp
+    monkeypatch.setattr(backup, "DATA_ROOT", home.data)
+    monkeypatch.setattr(backup, "HALT_FOLDER", home.data / "halts")
+    monkeypatch.setattr(backup, "LOCAL_SETTINGS", home.data / "settings.toml")
+    for dest in (home.layout.root / "b", home.layout.allocator, home.data / "b", home.data / "halts" / "b", home.root):
+        with pytest.raises(BackupError, match="must be apart"):
+            take_backup(BackupPlan(dest), AT, min_free=0)  # a plan that names nothing of this machine's
+        assert not dest.exists(), dest
+    assert take_backup(BackupPlan(tmp_path / "elsewhere"), AT, min_free=0).complete  # the control
+
+
+def test_r2_p3_3_a_kept_scratch_folder_must_be_new_or_empty(home: Home, tmp_path: Path) -> None:
+    """N6b: a rehearsal never writes beside the operator's own files."""
+    _ledger(home, 1)
+    result = take_backup(home.plan(stores=(), archive=None, settings=None, halts=None, allocator=None), AT, min_free=0)
+    used, a_file = tmp_path / "used", tmp_path / "a-file"
+    used.mkdir()
+    (used / "mine.txt").write_text("the operator's")
+    a_file.write_text("x")
+    for scratch in (used, a_file):
+        with pytest.raises(BackupError, match="must be new or empty"):
+            backup.rehearse(result.set_dir, scratch=scratch)
+    assert sorted(p.name for p in used.iterdir()) == ["mine.txt"] and a_file.read_text() == "x"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert backup.rehearse(result.set_dir, scratch=empty).ok
+
+
+# --- R2-P3-4: the folder guards compare names as the iMac's APFS disk does --------------------------------------
+
+def _other_case(path: Path) -> Path:
+    """The same folder on the iMac's case-insensitive disk; another folder on this one."""
+    return Path(str(path).replace("velocity-runtime", "Velocity-Runtime").replace("velocity-data", "VELOCITY-DATA"))
+
+
+def test_r2_p3_4_the_folder_guards_ignore_case_as_the_imacs_disk_does(home: Home) -> None:
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)
+    _gone(home)
+    common = dict(layout=home.layout, config_dir=home.config)
+    for live in (home.layout.root, home.layout.allocator, home.data, home.data / "ledger"):
+        scratch = _other_case(live)
+        assert scratch != live
+        out = io.StringIO()
+        code = cli.main(["rehearse", "--to", str(home.dest), "--scratch", str(scratch)], out=out, **common)
+        assert code == cli.REFUSED and "must be apart" in out.getvalue(), (scratch, out.getvalue())
+        assert not scratch.exists()
+    for plan in (BackupPlan(_other_case(home.data / "b"), **_fields(home)),
+                 BackupPlan(_other_case(home.layout.logs / "b"), runtime=home.layout.root)):
+        with pytest.raises(BackupError, match="must be apart"):
+            backup.check_destination(plan)
+    with pytest.raises(RestoreRefused, match="high-water mark must be apart"):
+        backup.restore_ledger(result.set_dir, _other_case(home.layout.allocator) / "paper", mode="PAPER", words="w",
+                              layout=home.layout, data_dir=home.data, now=AT)
+    assert not _other_case(home.layout.root).exists()
+    with pytest.raises(BackupError, match="not a mounted drive"):  # /volumes is /Volumes on the iMac
+        backup.check_destination(BackupPlan(Path("/volumes/NoSuchDrive-S18P05/velocity-backups")))
+    never = default_rotation(home.layout, ledgers=(home.ledger,), data_dir=home.data).never_touch
+    with pytest.raises(RotationError, match="lies in"):
+        rotate(RotationPlan((_other_case(home.data / "ledger" / "engine.log"),), never_touch=never), AT)
+    # and Unicode normalization: an accented letter, composed or not, is one name on APFS
+    assert same_or_inside(Path("/Users/x/Cafe\u0301/b"), Path("/Users/x/caf\u00e9"))
+    assert same_or_inside(Path("/Users/x/CAF\u00c9"), Path("/Users/x/cafe\u0301"))
+    assert not same_or_inside(Path("/Users/x/cafe/b"), Path("/Users/x/caf\u00e9"))
+    assert not same_or_inside(Path("/Users/x/velocity-data2"), Path("/Users/x/velocity-data"))
+    assert same_or_inside(Path("/Users/x"), Path("/"))

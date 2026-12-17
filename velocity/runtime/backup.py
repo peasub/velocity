@@ -46,7 +46,10 @@ file against its SHA-256, each ledger opened by ``AppendLog.open`` (the whole ch
 TOML, the halt and allocator files as JSON. Every backup is rehearsed before it counts. A scratch folder the operator
 names (``--scratch``) is refused when it is, lies in or holds a live folder (the data folder, the runtime folder, a
 ledger's folder, the halts folder) or the backups, and the copy goes under ``<scratch>/rehearsal-<set>/``: a rehearsal
-never puts a ledger, a halt file or a high-water mark back at its live path (Juno's S18-P05 review, P1-1).
+never puts a ledger, a halt file or a high-water mark back at its live path (Juno's S18-P05 review, P1-1). These
+folder guards compare names without case or Unicode normalization, as the iMac's APFS disk does
+(``layout.same_or_inside``; R2-P3-4). One part's copy or rehearsal that meets any error, such as a ledger line that is
+JSON but not an object, is that part's FAILED or problem, never the end of the run (R2-P3-1).
 
 **A restore is the operator's procedure, never automatic** (``docs/runbooks/BACKUP_AND_RESTORE.md``;
 ``docs/runbooks/LEDGER_REPAIR.md`` step 3). ``restore_ledger`` puts a rehearsed set's ledger back, log and ``.head``
@@ -85,7 +88,8 @@ from velocity.reporting.redact import account_numbers, redact
 from velocity.research.archive import MANIFEST as ARCHIVE_MANIFEST
 from velocity.research.archive import first_seen
 from velocity.research.jsonl import iso_z, read_lines
-from velocity.runtime.layout import DATA_ROOT, RUNTIME_ROOT, LayoutError, RuntimeLayout, check_layout, protected_folder
+from velocity.runtime.layout import (DATA_ROOT, RUNTIME_ROOT, LayoutError, RuntimeLayout, check_layout,
+                                     protected_folder, same_or_inside)
 from velocity.runtime.lock import AlreadyRunning, RuntimeLock
 from velocity_resources.persistence import full_fsync, read_json_strict, write_bytes, write_json
 
@@ -149,8 +153,19 @@ def _real(path: Path | str) -> Path:
     return Path(path).expanduser().resolve()  # links resolved, as AppendLog.open resolves the ledger's path
 
 
-def _inside(path: Path, folder: Path) -> bool:
-    return path == folder or folder in path.parents
+# What a JSON reader raises for bytes that are not readable JSON. RecursionError is not a ValueError: Python's reader
+# raises it for a value nested too deeply, and one such line must never end a backup or a restore in a traceback
+# (Juno's S18-P05 review round 2, R2-P3-1)
+_UNREADABLE = (UnicodeDecodeError, ValueError, RecursionError)
+
+
+def _why(exc: BaseException) -> str:
+    """An error as the operator reads it. A ledger, backup or disk error says what broke; any other is named by its
+    type: a reader met something it was not written for (``AppendLog.open`` raises AttributeError for a ledger line
+    that is JSON but not an object, R2-P3-1; its reader is the ledger owner's to fix)."""
+    if isinstance(exc, (LedgerCorrupt, LedgerRefused, BackupError, OSError)):
+        return str(exc)
+    return f"{type(exc).__name__}: {exc}"
 
 
 @dataclass(frozen=True)
@@ -255,12 +270,12 @@ def check_destination(plan: BackupPlan, *, home: Path | None = None) -> None:
     if tree is not None:
         raise BackupError(f"the backup destination {dest} is inside the git work tree {tree}: backups never go "
                           "into git (AGENTS.md)")
-    if len(dest.parts) > 2 and dest.parts[1] == "Volumes" and not os.path.ismount(Path(*dest.parts[:3])):
+    if len(dest.parts) > 2 and dest.parts[1].casefold() == "volumes" and not os.path.ismount(Path(*dest.parts[:3])):
         raise BackupError(f"{Path(*dest.parts[:3])} is not a mounted drive: the backup would be written to the iMac's "
                           "own disk under that name; mount the drive first (Juno's review, P3-3)")
     for source in live_folders(plan):
         src = _real(source)
-        if _inside(dest, src) or _inside(src, dest):
+        if same_or_inside(dest, src) or same_or_inside(src, dest):  # without case, as APFS compares (R2-P3-4)
             raise BackupError(f"the backup destination {dest} and {src} must be apart: a backup inside what it "
                               "copies copies itself, and is restored or lost with it")
 
@@ -273,7 +288,7 @@ def check_scratch(scratch: Path | str, apart_from: Iterable[Path | str]) -> None
     root = _real(scratch)
     for folder in apart_from:
         live = _real(folder)
-        if _inside(root, live) or _inside(live, root):
+        if same_or_inside(root, live) or same_or_inside(live, root):  # without case: ~/Velocity-Runtime too (R2-P3-4)
             raise BackupError(f"the scratch folder {root} and {live} must be apart: a rehearsal never writes into a "
                               "live folder or the backups (a restore is the operator's restore-ledger, never this); "
                               "nothing was written")
@@ -428,7 +443,7 @@ def _anchor(data: bytes, name: str) -> tuple[int, str]:
         if type(seq) is not int or seq < 0 or type(digest) is not str or not HEX64.fullmatch(digest) or (
                 (seq == 0) != (digest == GENESIS)):
             raise ValueError("not an anchor")
-    except (UnicodeDecodeError, ValueError, KeyError, TypeError):
+    except (*_UNREADABLE, KeyError, TypeError):
         raise BackupError(f"{name}.head is unreadable: the ledger is damaged and is not backed up; repair it first "
                           "(docs/runbooks/LEDGER_REPAIR.md step 3)") from None
     return seq, digest
@@ -462,7 +477,7 @@ def ledger_snapshot(path: Path | str) -> LedgerSnapshot | None:
     if seq:
         try:
             last = json.loads(kept[-1].decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except _UNREADABLE:
             last = None
         if not isinstance(last, dict) or last.get("seq") != seq or last.get("hash") != digest:
             raise BackupError(f"{path.name}: line {seq} is not the line its anchor names: the ledger is damaged and is "
@@ -584,8 +599,12 @@ def sets(destination: Path | str) -> list[Path]:
 
 
 def read_manifest(set_dir: Path | str) -> dict[str, Any]:
-    """A set's ``MANIFEST.json``, read strictly; ValueError when it is not a ``velocity.backup.v1`` manifest."""
-    data = read_json_strict(Path(set_dir) / MANIFEST)
+    """A set's ``MANIFEST.json``, read strictly; ValueError when it is not a ``velocity.backup.v1`` manifest (one nested
+    too deeply to read included: every caller then skips, keeps or refuses that set, never crashes; R2-P3-1)."""
+    try:
+        data = read_json_strict(Path(set_dir) / MANIFEST)
+    except RecursionError:
+        raise ValueError(f"{MANIFEST} is nested too deeply to read") from None
     parts = data.get("parts")
     if data.get("schema") != SCHEMA or not isinstance(parts, list) or not all(
             isinstance(p, dict) and isinstance(p.get("files"), list)
@@ -721,10 +740,11 @@ def take_backup(plan: BackupPlan, now: dt.datetime, *, copy_stores: bool = True,
 
 
 def _guarded(part: str, path: Path, make: Callable[..., Part], *args: Any) -> Part:
-    """One part's copy; any failure makes that part FAILED and leaves the others to go on."""
+    """One part's copy; any failure makes that part FAILED and leaves the others to go on: whatever one part's source
+    holds never ends the day's backup of the rest (R2-P3-1)."""
     try:
         return make(*args)
-    except (BackupError, OSError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
+    except Exception as exc:  # every error, by design: the set records it as that part's FAILED
         return _failed(part, path, exc)
 
 
@@ -804,8 +824,8 @@ def _check_ledger(part: Part, scratch: Path) -> tuple[list[str], list[str]]:
     try:
         with AppendLog.open(path) as log:  # the whole chain and the anchor, as every start checks them
             head, mode = log.head, log.mode
-    except (LedgerCorrupt, LedgerRefused, OSError) as exc:
-        return [f"ledger {part.name}: the restored copy does not open: {redact(exc)}"], []
+    except Exception as exc:  # whatever the reader raises, the copy does not open (R2-P3-1)
+        return [f"ledger {part.name}: the restored copy does not open: {redact(_why(exc))}"], []
     try:
         anchor = json.loads(anchor_path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -878,8 +898,9 @@ _CHECKS = {"ledger": _check_ledger, "store": _check_store, "archive": _check_arc
 
 
 def _rehearse_part(set_dir: Path, part: Part, scratch: Path, *, keep: bool) -> tuple[list[str], list[str]]:
-    """Restore one part into ``scratch`` and check it; (problems, notes). A file that cannot be read or written is a
-    problem, never an exception, so one bad part never hides the others."""
+    """Restore one part into ``scratch`` and check it; (problems, notes). Any error, a file that cannot be read or
+    written or a copy a reader chokes on, is a problem, never an exception, so one bad part never hides the others
+    (Juno's S18-P05 review round 2, R2-P3-1)."""
     notes: list[str] = []
     if part.part not in PART_FOLDERS or not _plain_name(part.name):
         return [f"{part.key}: not a part a set holds, or not a plain file name: refused (a tampered manifest)"], notes
@@ -887,7 +908,7 @@ def _rehearse_part(set_dir: Path, part: Part, scratch: Path, *, keep: bool) -> t
         problems = _restore_files(set_dir, part, scratch)
         if not problems:
             problems, notes = _CHECKS[part.part](part, scratch)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except Exception as exc:  # every error, by design: it is this part's problem, the others go on
         problems = [f"{part.key}: {redact(f'{type(exc).__name__}: {exc}')}"]
     finally:
         if not keep:  # one part's scratch at a time, so a rehearsal needs room for its largest part only
@@ -995,7 +1016,16 @@ class RestoreResult:
     damaged_head: Mapping[str, Any] | None
     lost_intents: tuple[str, ...]
     record: Path
-    not_damaged: bool = False  # the ledger opened cleanly, and the operator said --not-damaged
+    not_damaged: bool = False  # the ledger was not shown damaged (it opened cleanly, or its check failed), and the
+    # operator said --not-damaged
+
+
+# What the ledger's reader raises for a ledger it cannot read: its own errors, a disk error, and, until that reader
+# raises LedgerCorrupt for them (velocity/ledger/log.py, _verify; the ledger owner's), the plain errors of a line that
+# is JSON but not an object or is nested too deeply (R2-P3-1). Only these show damage: any other error (memory, a
+# defect) leaves it unknown, and an unknown ledger is never replaced without the operator's --not-damaged (P2-2)
+_DOES_NOT_OPEN = (LedgerCorrupt, LedgerRefused, OSError, ValueError, AttributeError, TypeError, KeyError, IndexError,
+                  RecursionError)
 
 
 def _hashes(raw: bytes) -> dict[int, str]:
@@ -1004,18 +1034,21 @@ def _hashes(raw: bytes) -> dict[int, str]:
     for line in raw.split(b"\n"):
         try:
             rec = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except _UNREADABLE:
             continue
         if isinstance(rec, dict) and type(rec.get("seq")) is int and isinstance(rec.get("hash"), str):
             out.setdefault(rec["seq"], rec["hash"])
     return out
 
 
-def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work: Path) -> tuple[bool, str]:
-    """Whether the live ledger is damaged, as a start would find it: (damaged, what was found; free text). Its files
-    are copied into ``work`` and opened there with ``AppendLog.open``, the reader every start uses; the live files are
-    only read (an open in place could write a new anchor). No ``.head`` is damage: a ledger is anchored before its
-    first line, so a missing one was lost, alone or with the whole ledger (Juno's S18-P05 review, P2-2)."""
+def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work: Path) -> tuple[bool | None, str]:
+    """Whether the live ledger is damaged, as a start would find it: (damaged, what was found; free text); damaged is
+    None when the check itself failed for a reason that shows no damage. Its files are copied into ``work`` and opened
+    there with ``AppendLog.open``, the reader every start uses; the live files are only read (an open in place could
+    write a new anchor). No ``.head`` is damage: a ledger is anchored before its first line, so a missing one was
+    lost, alone or with the whole ledger (Juno's S18-P05 review, P2-2). A line that is JSON but not an object, or
+    nested too deeply, is damage too: it stops every start just the same, and this is the step that repairs it
+    (``_DOES_NOT_OPEN``; R2-P3-1). Any other error is caught as well, never a traceback, but shows nothing."""
     anchor = anchor_path(target)
     if not anchor.exists() and not anchor.is_symlink():
         return True, "its .head is missing (lost, alone or with the whole ledger)"
@@ -1025,8 +1058,11 @@ def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work:
                 _copy_path(src, work, src.name, read_only=False)
         with AppendLog.open(work / target.name) as log:
             records = list(log.records())
-    except (LedgerCorrupt, LedgerRefused, OSError) as exc:
-        return True, redact(f"it does not open: {exc}")
+    except _DOES_NOT_OPEN as exc:
+        return True, redact(f"it does not open: {_why(exc)}")
+    except Exception as exc:  # memory, a defect: no sign of damage, so never taken as damage (fail closed)
+        return None, redact(f"it could not be checked ({type(exc).__name__}: {exc}), so whether it is damaged is "
+                            "unknown")
     n = len(records)
     if n >= part.seq and (part.seq == 0 or records[part.seq - 1].get("hash") == part.hash):
         how = f"at or beyond the set's seq {part.seq} with the same history, so a restore would only lose records"
@@ -1060,7 +1096,7 @@ def _damaged_view(target: Path, restored: Mapping[int, str], restored_seq: int) 
     for line in raw.split(b"\n"):
         try:
             rec = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except _UNREADABLE:  # a line nested too deeply is skipped like any unreadable one (R2-P3-1)
             continue
         if not isinstance(rec, dict) or type(rec.get("seq")) is not int or rec["seq"] < 1:
             continue
@@ -1097,7 +1133,8 @@ def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str,
     operator's words; a connected mode; the layout (``check_layout``: the ledger apart from the runtime folder and the
     allocator); a finished set whose ledger part is good and rehearses (chain and anchor), and holds this mode's
     records; the runtime lock (the service is stopped) and the ledger's own lock (no writer); and a live ledger that is
-    damaged: one that opens cleanly is refused unless ``not_damaged`` (the operator's ``--not-damaged``, recorded).
+    damaged: one that opens cleanly, or whose check fails for a reason that shows no damage (``_current_ledger``), is
+    refused unless ``not_damaged`` (the operator's ``--not-damaged``, recorded).
     Then the damaged log and ``.head`` are copied aside (``before-restore/<stamp>-<name>`` in the destination; never
     deleted), ``RESTORE.json`` is written beside them (state ``started``), the set's log and then its ``.head`` replace
     them (a crash between the two leaves a log behind its anchor, which refuses to open), and the restored ledger is
@@ -1121,7 +1158,7 @@ def restore_ledger(set_dir: Path | str, ledger: Path | str, *, mode: Mode | str,
     except LayoutError as exc:
         raise RestoreRefused(f"{exc}; nothing was changed") from None
     allocator = _real(layout.allocator)
-    if _inside(target, allocator) or _inside(allocator, target.parent):
+    if same_or_inside(target, allocator) or same_or_inside(allocator, target.parent):
         raise RestoreRefused("the ledger and the allocator's high-water mark must be apart; nothing was changed")
     set_dir = _real(set_dir)
     if not SET_NAME.fullmatch(set_dir.name):
@@ -1178,8 +1215,9 @@ def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_byt
                                  "(docs/runbooks/LEDGER_REPAIR.md step 5); nothing was changed") from None
         with tempfile.TemporaryDirectory(prefix=".restore-check-", dir=set_dir.parent) as tmp:
             damaged, found = _current_ledger(target, part, restored, Path(tmp))
-        if not damaged and not not_damaged:
-            raise RestoreRefused(f"the {mode.value} ledger {target.name} is not damaged: {found}. A restore is only "
+        if not damaged and not not_damaged:  # sound (False) or unknown (None): never replaced without the word
+            shown = "is not damaged" if damaged is False else "is not shown to be damaged"
+            raise RestoreRefused(f"the {mode.value} ledger {target.name} {shown}: {found}. A restore is only "
                                  "for a damaged ledger (docs/runbooks/LEDGER_REPAIR.md step 3); to replace a sound "
                                  "one anyway, say so with --not-damaged (it is recorded); nothing was changed")
         aside = set_dir.parent / BEFORE_RESTORE / f"{stamp(now)}-{target.name}"
@@ -1211,8 +1249,8 @@ def _replace(set_dir: Path, part: Part, target: Path, log_bytes: bytes, head_byt
         with AppendLog.open(target, mode=mode.value) as log:
             if log.head != part.hash:
                 problem = "the ledger opens at another hash"
-    except (LedgerCorrupt, LedgerRefused) as exc:
-        problem = redact(f"the ledger does not open ({exc})")
+    except Exception as exc:  # whatever the reader raises: the record says "incomplete", never stays "started"
+        problem = redact(f"the ledger does not open ({_why(exc)})")
     record.update(state="incomplete" if problem else "done", problem=problem or None)
     write_json(record_path, record)
     if problem:

@@ -27,6 +27,7 @@ Nothing here holds a secret: secrets stay in the login Keychain (ADR-002 rule 7)
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,6 +133,19 @@ def _real(path: Path) -> Path:
 
 def _inside(path: Path, folder: Path) -> bool:
     return path == folder or folder in path.parents
+
+
+def _folded(path: Path) -> tuple[str, ...]:
+    return tuple(unicodedata.normalize("NFD", unicodedata.normalize("NFD", part).casefold()) for part in path.parts)
+
+
+def same_or_inside(path: Path | str, folder: Path | str) -> bool:
+    """Whether ``path`` is ``folder`` or lies in it, compared as the iMac's disk compares names: APFS (as macOS
+    formats it) ignores case and Unicode normalization, so ``~/Velocity-Runtime`` is ``~/velocity-runtime``. On a
+    case-sensitive disk this finds a few more paths inside, never fewer: a guard built on it refuses more, never less
+    (Juno's S18-P05 review round 2, R2-P3-4; the backup's and the rotation's folder guards use it)."""
+    inner, outer = _folded(Path(path)), _folded(Path(folder))
+    return inner[:len(outer)] == outer
 
 
 def protected_folder(path: Path, home: Path | None = None) -> str | None:

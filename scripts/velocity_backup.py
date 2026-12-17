@@ -29,11 +29,12 @@ reconciliation before any order. It asks for the set's name typed again, and is 
 stdin is not a terminal or the name typed does not match, or when the ledger is not damaged (it opens cleanly) unless
 the operator adds ``--not-damaged``, which is recorded. It never touches the intent allocator's high-water mark.
 
-Exit codes: 0 done; 1 a part failed, a rehearsal found a problem, the restore did not complete, or a disk or
-permission error (printed, never a traceback); 2 refused, nothing changed (or a wrong command line); 3 the set is
-written but incomplete (a store busy, or skipped in the window). Every line printed passes
-``velocity.reporting.redact``, except a set's name (a UTC time, ``backup.SET_NAME``: digits, never a secret), which
-redact's key rule would hide as ``[token]``. Nothing here connects to IBKR or sends an order.
+Exit codes: 0 done; 1 a part or a log failed, a rehearsal found a problem, the restore did not complete, or any
+other error (a disk or permission error included: printed through redact, never a traceback); 2 refused, nothing
+changed (or a wrong command line); 3 the set is written but incomplete (a store busy, or skipped in the window). Every
+line printed passes ``velocity.reporting.redact``, except a set's name standing alone (a UTC time,
+``backup.SET_NAME``: digits, never a secret), which redact's key rule would hide as ``[token]``; a name inside a
+labelled value stays hidden with the value (``_shown``). Nothing here connects to IBKR or sends an order.
 """
 
 from __future__ import annotations
@@ -63,16 +64,34 @@ DONE, FAILED, REFUSED, INCOMPLETE = 0, 1, 2, 3
 HOUSEKEEPING_LOCK = "housekeeping.lock"
 
 
+# A stand-in's letters: no digit, no hex letter, no U, F or D (an account's prefix), no label word (token, secret,
+# password, api_key): ``redact`` leaves 16 of them standing alone as they are, and treats them in a run or after a
+# label exactly as it treats a set's name, which is 16 characters of the same classes
+_STAND_IN = "GHJKLMNPQRSVWXYZ"
+
+
+def _stand_in(i: int) -> str:
+    return "QZXWQZXWQZXW" + "".join(_STAND_IN[(i >> shift) & 15] for shift in (12, 8, 4, 0))
+
+
 def _shown(text: str, names: Iterable[str] = ()) -> str:
     """``text`` through ``redact``, each set name in ``names`` left as it is. A name has the shape of an Alpha Vantage
     key (16 upper-case letters and digits) and would read ``[token]`` (Juno's S18-P05 review, P2-1); it is shown only
-    when it is a set's UTC time (``SET_NAME``) standing alone, and the text around it is redacted as always."""
-    keep = sorted({n for n in names if n and backup.SET_NAME.fullmatch(n)}, key=len, reverse=True)
+    when it is a set's UTC time (``SET_NAME``) standing alone. The whole text is redacted at once, each name replaced by
+    a stand-in first and put back after, so a label still hides its whole value, a name in it included (R2-P3-2). The
+    result is then checked: with each name shown read as ``[token]``, it must be exactly ``redact(text)``, or
+    ``redact(text)`` itself is shown (fail closed: a name may be hidden, a secret never shown). The check also covers a
+    text that holds a stand-in itself, and a registered secret that holds a name."""
+    keep =sorted({n for n in names if n and backup.SET_NAME.fullmatch(n)}, key=len, reverse=True)
+    hidden = redact(text)
     if not keep:
-        return redact(text)
+        return hidden
     found = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(map(re.escape, keep)) + r")(?![A-Za-z0-9])")
-    pieces = found.split(text)  # text, name, text, name, ..., text
-    return "".join(piece if i % 2 else redact(piece) for i, piece in enumerate(pieces))
+    stand_ins = {name: _stand_in(i) for i, name in enumerate(keep)}
+    shown = redact(found.sub(lambda m: stand_ins[m.group(1)], text))
+    for name, stand_in in stand_ins.items():
+        shown = shown.replace(stand_in, name)
+    return shown if found.sub("[token]", shown) == hidden else hidden
 
 
 def _say(out: TextIO, text: str, names: Iterable[str] = ()) -> None:
@@ -196,7 +215,7 @@ def _restore(args: argparse.Namespace, layout: RuntimeLayout, config_dir: Path, 
         text = str(exc)
         _say(out, ("NOT COMPLETE: " if text.startswith("RESTORED, BUT") else "refused: ") + text, names)
         return FAILED if text.startswith("RESTORED, BUT") else REFUSED
-    except OSError as exc:  # a disk, permission or drive error, possibly after the files were replaced (P3-2)
+    except Exception as exc:  # any error, possibly after the files were replaced: printed, never a traceback (R2-P3-1)
         _say(out, f"NOT COMPLETE: {type(exc).__name__}: {exc}. The restore may have stopped part way: look in "
                   f"{set_dir.parent / backup.BEFORE_RESTORE} for the files that were there and RESTORE.json; no "
                   "orders; ask Claude and Juno", names)
@@ -204,7 +223,8 @@ def _restore(args: argparse.Namespace, layout: RuntimeLayout, config_dir: Path, 
     _say(out, f"restored: {result.ledger} from {result.set_name}, at seq {result.seq}. The files that were there and "
               f"the record of this restore are in {result.kept_aside}", names)
     if result.not_damaged:
-        _say(out, "the ledger it replaced opened cleanly: replaced on the operator's --not-damaged (recorded)")
+        _say(out, "the ledger it replaced was not shown to be damaged (it opened cleanly, or its check failed): "
+                  "replaced on the operator's --not-damaged (recorded)")
     if result.damaged_head:
         _say(out, f"the damaged anchor named seq {result.damaged_head.get('seq')}: lines after {result.seq} are the "
                   "lost range")
@@ -228,7 +248,7 @@ def main(argv: list[str] | None = None, *, layout: RuntimeLayout | None = None,
     at = now()
     try:
         return _run(args, layout, plan, rotation, config_dir, at, out, confirm, min_free)
-    except OSError as exc:  # a disk, permission or drive error: printed through redact, never a traceback (P3-2)
+    except Exception as exc:  # any error, a disk one included: printed through redact, never a traceback (R2-P3-1)
         _say(out, f"ERROR: {type(exc).__name__}: {exc}")
         return FAILED
 

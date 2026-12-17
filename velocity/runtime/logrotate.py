@@ -12,7 +12,8 @@
 - **Never the ledger:** a plan is refused before anything is read (``check_rotation``) when a log is not an absolute
   path to a ``.log`` file, is a link, has a second name (a hard link: ``ln <ledger> logs/paper.log`` passes every
   name and folder rule; Juno's S18-P05 review, P2-4), is named twice, or is, or lies in, a folder it must never touch:
-  each ledger's folder (log, ``.head``, ``.lock``) and the data folder (``default_rotation``). The file opened is
+  each ledger's folder (log, ``.head``, ``.lock``) and the data folder (``default_rotation``), its name compared
+  without case, as the iMac's APFS disk compares it (``layout.same_or_inside``; R2-P3-4). The file opened is
   checked again (a regular file with one name) before it is read or cut. Deletion matches only
   ``<log name>.<YYYY-MM-DD>`` beside a listed log. The ledger is append-only and hash-chained (DATA_CONTRACTS §3).
 - **One log at a time:** a log that cannot be rotated (a disk error, a second name that appeared since the check) is
@@ -36,7 +37,7 @@ from pathlib import Path
 
 from velocity.data.bars import as_utc
 from velocity.reporting.redact import redact
-from velocity.runtime.layout import RuntimeLayout
+from velocity.runtime.layout import RuntimeLayout, same_or_inside
 from velocity_resources.persistence import full_fsync
 
 GATEWAY_LOG = Path.home() / "velocity-ibc" / "logs" / "paper-gateway.log"  # S18-P10's job (com.velocity.paper-gateway)
@@ -77,10 +78,6 @@ def default_rotation(layout: RuntimeLayout | None = None, *, gateway_log: Path |
     return RotationPlan(tuple(layout.log_path(job) for job in JOB_LOGS) + (Path(gateway_log),), keep_days, never)
 
 
-def _inside(path: Path, folder: Path) -> bool:
-    return path == folder or folder in path.parents
-
-
 def _second_name(log: Path, names: int) -> str:
     return (f"{log} has {names} names (a hard link): it could be the ledger under another name, so rotation never "
             "cuts it")
@@ -107,8 +104,8 @@ def check_rotation(plan: RotationPlan) -> None:
         if real in seen:
             raise RotationError(f"{log} is named twice")
         seen.add(real)
-        for folder in never:
-            if _inside(real, folder) or _inside(real.parent, folder):
+        for folder in never:  # compared without case, as the iMac's APFS disk compares names (R2-P3-4)
+            if same_or_inside(real, folder) or same_or_inside(real.parent, folder):
                 raise RotationError(f"{log} lies in {folder}, which rotation never touches (the ledger and the data "
                                     "folder: append-only, hash-chained, DATA_CONTRACTS §3)")
 

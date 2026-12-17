@@ -1,6 +1,6 @@
 # Runbook: backups, the rehearsal restore, log rotation, and restoring (S18-P05)
 
-**Status:** PROPOSED until Juno's check; Juno's round 1 fixes added 2026-12-16 (below, "Fixes after review"). Code: `velocity/runtime/backup.py`, `velocity/runtime/logrotate.py`, `scripts/velocity_backup.py`. Job: `ops/imac/com.velocity.housekeeping.plist` (installed by S18-P08). Decision record: ADR-001's change of 2026-12-16.
+**Status:** PROPOSED until Juno's check; Juno's round 1 fixes added 2026-12-16 and round 2 P3 fixes 2026-12-17 (below, "Fixes after review"). Code: `velocity/runtime/backup.py`, `velocity/runtime/logrotate.py`, `scripts/velocity_backup.py`. Job: `ops/imac/com.velocity.housekeeping.plist` (installed by S18-P08). Decision record: ADR-001's change of 2026-12-16.
 
 **Who:** the job runs by itself every day. `status`, `rehearse`, `backup` and `rotate` may be run by anyone, Claude included. **A restore is the operator's own step, on a terminal, never automatic**: nothing in Velocity calls it, and the command refuses when stdin is not a terminal.
 
@@ -90,3 +90,11 @@ Finch, on `wip/S18-P05` (`docs/reviews/S18-P05_JUNO_REVIEW_2026-12-16.md`):
 - P2-3: Finder files are ignored; a ledger's restore lists only the ledger's folder.
 - P2-4: rotation refuses a log with a second name.
 - P3s: `RESTORE.json` is written before the ledger is touched (`started`, then `done` or `incomplete`); disk errors print through `redact` with exit 1; the destination stays out of the runtime folder and off an unmounted drive; a manifest path outside its part's folder is refused; `RESTORE.json` records a damaged log's other history; one log's failure stops no other.
+
+## Fixes after review (2026-12-17, Juno's round 2)
+
+Kai, on `wip/S18-P05`:
+- R2-P3-1: a ledger line that is JSON but not an object, or nested too deeply, is damage: `restore-ledger` repairs it without `--not-damaged`, and the daily backup marks only the ledger `FAILED` and still copies the rest. If the restore's check of the current ledger fails for a reason that shows no damage (out of memory, a defect), the ledger's state is unknown: refused unless you add `--not-damaged`, which is recorded. Any other error prints through `redact` with exit 1, never a traceback. The ledger's own reader still raises a plain Python error for such a line, not `LedgerCorrupt` (`velocity/ledger/log.py`, `_verify`): that fix is the ledger owner's.
+- R2-P3-2: a set's name inside a labelled value (`token=…`) stays hidden with the value.
+- R2-P3-3: tests for rotation's exit 1 (`rotate` and `daily`), a PAPER restore from a set holding both ledgers, an unknown dotfile, an old copy that cannot be deleted, a non-empty scratch folder, and this machine's own folders as a destination.
+- R2-P3-4: the folder guards (scratch, destination, the restore's allocator check, rotation) compare names without case, as the iMac's disk does: `~/Velocity-Runtime` is `~/velocity-runtime`.
