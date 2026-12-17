@@ -363,6 +363,12 @@ def _copy_path(src: Path, root: Path, rel: str, *, read_only: bool = True) -> di
         os.close(fd)
 
 
+def _read_whole(src: Path) -> bytes:
+    """A file's bytes, read through one descriptor that never follows a link (as ``_copy_path`` opens it)."""
+    with open(os.open(src, os.O_RDONLY | _NOFOLLOW), "rb") as fh:
+        return fh.read()
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -1020,12 +1026,17 @@ class RestoreResult:
     # operator said --not-damaged
 
 
-# What the ledger's reader raises for a ledger it cannot read: its own errors, a disk error, and, until that reader
-# raises LedgerCorrupt for them (velocity/ledger/log.py, _verify; the ledger owner's), the plain errors of a line that
-# is JSON but not an object or is nested too deeply (R2-P3-1). Only these show damage: any other error (memory, a
-# defect) leaves it unknown, and an unknown ledger is never replaced without the operator's --not-damaged (P2-2)
-_DOES_NOT_OPEN = (LedgerCorrupt, LedgerRefused, OSError, ValueError, AttributeError, TypeError, KeyError, IndexError,
+# What the ledger's reader raises, opening the check's work copy, for a ledger it cannot read: its own errors and,
+# until that reader raises LedgerCorrupt for them (velocity/ledger/log.py, _verify; the ledger owner's), the plain
+# errors of a line that is JSON but not an object or is nested too deeply (R2-P3-1). Only these show damage: any other
+# error (memory, a defect) leaves it unknown, and an unknown ledger is never replaced without the operator's
+# --not-damaged (P2-2). A disk error is not among them: the reader then touches only the work copy, on the backup
+# drive (its lock file, a caught-up anchor), whose errors are not the ledger's (R3-P3-1). The live files' own read
+# errors are checked before, in ``_current_ledger``
+_DOES_NOT_OPEN = (LedgerCorrupt, LedgerRefused, ValueError, AttributeError, TypeError, KeyError, IndexError,
                   RecursionError)
+# Errors of this process or this machine, never of a file: no file descriptor or memory left (R3-P3-1)
+_NOT_THE_FILES = frozenset({errno.EMFILE, errno.ENFILE, errno.ENOMEM})
 
 
 def _hashes(raw: bytes) -> dict[int, str]:
@@ -1041,6 +1052,11 @@ def _hashes(raw: bytes) -> dict[int, str]:
     return out
 
 
+def _unchecked(exc: BaseException) -> tuple[None, str]:
+    """The check failed for a reason that shows no damage (``_current_ledger``): unknown, so never taken as damage."""
+    return None, redact(f"it could not be checked ({type(exc).__name__}: {exc}), so whether it is damaged is unknown")
+
+
 def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work: Path) -> tuple[bool | None, str]:
     """Whether the live ledger is damaged, as a start would find it: (damaged, what was found; free text); damaged is
     None when the check itself failed for a reason that shows no damage. Its files are copied into ``work`` and opened
@@ -1048,21 +1064,34 @@ def _current_ledger(target: Path, part: Part, restored: Mapping[int, str], work:
     write a new anchor). No ``.head`` is damage: a ledger is anchored before its first line, so a missing one was
     lost, alone or with the whole ledger (Juno's S18-P05 review, P2-2). A line that is JSON but not an object, or
     nested too deeply, is damage too: it stops every start just the same, and this is the step that repairs it
-    (``_DOES_NOT_OPEN``; R2-P3-1). Any other error is caught as well, never a traceback, but shows nothing."""
+    (``_DOES_NOT_OPEN``; R2-P3-1). The live files are read first, alone: a read error there is damage, since a start
+    cannot read them either, unless it is this process's own (no file descriptor or memory left). The work copy is
+    written, and opened, in steps of their own: ``work`` lies on the backup drive, so a disk error there (a full
+    drive, no file descriptor left) is not the ledger's and shows nothing (R3-P3-1). Any other error is caught as
+    well, never a traceback, but shows nothing."""
     anchor = anchor_path(target)
     if not anchor.exists() and not anchor.is_symlink():
         return True, "its .head is missing (lost, alone or with the whole ledger)"
     try:
-        for src in (target, anchor):
-            if src.exists() or src.is_symlink():
-                _copy_path(src, work, src.name, read_only=False)
+        live = {src.name: _read_whole(src) for src in (target, anchor) if src.exists() or src.is_symlink()}
+    except OSError as exc:
+        if exc.errno in _NOT_THE_FILES:
+            return _unchecked(exc)
+        return True, redact(f"it does not open: {_why(exc)}")
+    except Exception as exc:  # memory, a defect: no sign of damage, so never taken as damage (fail closed)
+        return _unchecked(exc)
+    try:
+        for name, data in live.items():
+            _write_new(work, name, data, read_only=False)
+    except Exception as exc:  # the backup drive's error (ENOSPC, EMFILE), not the ledger's: unknown (R3-P3-1)
+        return _unchecked(exc)
+    try:
         with AppendLog.open(work / target.name) as log:
             records = list(log.records())
     except _DOES_NOT_OPEN as exc:
         return True, redact(f"it does not open: {_why(exc)}")
-    except Exception as exc:  # memory, a defect: no sign of damage, so never taken as damage (fail closed)
-        return None, redact(f"it could not be checked ({type(exc).__name__}: {exc}), so whether it is damaged is "
-                            "unknown")
+    except Exception as exc:  # a disk error in work (R3-P3-1), memory, a defect: no sign of damage (fail closed)
+        return _unchecked(exc)
     n = len(records)
     if n >= part.seq and (part.seq == 0 or records[part.seq - 1].get("hash") == part.hash):
         how = f"at or beyond the set's seq {part.seq} with the same history, so a restore would only lose records"

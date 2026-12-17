@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import errno
 import io
 import json
 import os
@@ -1205,24 +1206,63 @@ def test_r2_p3_1_a_ledger_line_that_is_not_an_object_is_damage_the_restore_repai
     assert _state(home.layout.allocator) == allocator
 
 
-def test_r2_p3_1_a_check_that_fails_for_no_sign_of_damage_never_replaces_a_ledger_unasked(home: Home,
-                                                                                       monkeypatch) -> None:
+def _in_check(path: object) -> bool:
+    """Whether ``path`` lies in a restore check's work folder (``.restore-check-*``, beside the sets)."""
+    return any(p.name.startswith(".restore-check-") for p in Path(str(path)).parents)
+
+
+def _fail_in_check(monkeypatch, step: str, exc: BaseException) -> None:  # type: ignore[no-untyped-def]
+    """The restore's check of the current ledger meets ``exc``: reading the live files ("read"), creating ("create")
+    or writing ("write") its work copy beside the sets, or in the reader that opens the copy ("open"; it creates its
+    lock file there)."""
+
+    def fail(*args: object, **kw: object) -> None:
+        raise exc
+
+    if step == "read":
+        monkeypatch.setattr(backup, "_read_whole", fail)  # only that check reads with it
+    elif step in ("create", "write"):
+        real_new, real_write_all, fds = backup._new_file, backup._write_all, set()
+
+        def new_file(path: Path) -> int:
+            if step == "create" and _in_check(path):
+                fail()
+            fd = real_new(path)
+            if _in_check(path):
+                fds.add(fd)
+            return fd
+
+        def write_all(fd: int, data: bytes) -> None:
+            if fd in fds:
+                fds.discard(fd)  # its number is reused once it is closed
+                fail()
+            real_write_all(fd, data)
+
+        monkeypatch.setattr(backup, "_new_file", new_file)
+        monkeypatch.setattr(backup, "_write_all", write_all)
+    else:
+        real_open = AppendLog.open
+        monkeypatch.setattr(AppendLog, "open", lambda path, **kw: fail() if _in_check(path) and not kw
+                            else real_open(path, **kw))  # the set's own check opens with mode=; this one without
+
+
+@pytest.mark.parametrize("step, error", [("read", MemoryError), ("create", MemoryError), ("open", MemoryError),
+                                         ("create", TypeError)])
+def test_r2_p3_1_a_check_that_fails_for_no_sign_of_damage_never_replaces_a_ledger_unasked(home: Home, monkeypatch,
+                                                                                       step: str, error) -> None:
     """Only the reader's failures show damage. Any other error in the check (memory, a defect) leaves the ledger's
-    state unknown: refused, nothing changed, unless the operator says --not-damaged, which is recorded (P2-2)."""
+    state unknown: refused, nothing changed, unless the operator says --not-damaged, which is recorded (P2-2). Each
+    step of the check is pinned: the read of the live files, the work copy (R3-P3-1) and the reader on that copy. The
+    copy has a step of its own, so even an error the reader's step counts as damage (a TypeError) shows nothing
+    there."""
     _full_home(home)
     result = take_backup(home.plan(), AT, min_free=0)  # seq 6
     _ledger(home, 3)  # seq 9, sound
     before = _state(home.data, home.layout.allocator)
-    real = backup._copy_path
-
-    def out_of_memory_in_the_check(src, root, rel, **kw):  # type: ignore[no-untyped-def]
-        if rel == "paper" and kw.get("read_only") is False:  # the check's own copy of the live log, only
-            raise MemoryError("the check ran out of memory")
-        return real(src, root, rel, **kw)
-
-    monkeypatch.setattr(backup, "_copy_path", out_of_memory_in_the_check)
+    _fail_in_check(monkeypatch, step, error("the check failed"))
+    name = error.__name__
     kw = dict(layout=home.layout, data_dir=home.data, now=AT)
-    with pytest.raises(RestoreRefused, match=r"is not shown to be damaged: it could not be checked \(MemoryError"):
+    with pytest.raises(RestoreRefused, match=rf"is not shown to be damaged: it could not be checked \({name}"):
         backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="w", **kw)  # type: ignore[arg-type]
     lock = str(home.data / "ledger" / "paper.lock")
     assert {k: v for k, v in _state(home.data, home.layout.allocator).items() if k != lock} == {
@@ -1232,7 +1272,7 @@ def test_r2_p3_1_a_check_that_fails_for_no_sign_of_damage_never_replaces_a_ledge
                                      not_damaged=True, **kw)  # type: ignore[arg-type]
     record = json.loads(restored.record.read_text())
     assert restored.not_damaged and record["before"]["damaged"] is None
-    assert record["before"]["operator_said"] == "--not-damaged" and "MemoryError" in record["before"]["found"]
+    assert record["before"]["operator_said"] == "--not-damaged" and name in record["before"]["found"]
 
 
 @pytest.mark.parametrize("shape, line", [("array", 2), ("nested", 2), ("nested", 6)])
@@ -1533,3 +1573,101 @@ def test_r2_p3_4_the_folder_guards_ignore_case_as_the_imacs_disk_does(home: Home
     assert not same_or_inside(Path("/Users/x/cafe/b"), Path("/Users/x/caf\u00e9"))
     assert not same_or_inside(Path("/Users/x/velocity-data2"), Path("/Users/x/velocity-data"))
     assert same_or_inside(Path("/Users/x"), Path("/"))
+
+
+# --- Juno's review round 3 (same file, "Round 3"): R3-P3-1 and R3-P3-2 ------------------------------------------
+
+def _restore_argv(home: Home, set_name: str, words: str) -> list[str]:
+    return ["restore-ledger", "--mode", "PAPER", "--set", set_name, "--words", words, "--to", str(home.dest)]
+
+
+@pytest.mark.parametrize("step, code", [("read", errno.EMFILE), ("create", errno.EMFILE), ("write", errno.ENOSPC),
+                                        ("open", errno.ENOSPC), ("open", errno.EMFILE)])
+def test_r3_p3_1_a_disk_error_in_the_checks_own_copy_never_replaces_a_sound_ledger(home: Home, monkeypatch, step: str,
+                                                                                code: int) -> None:
+    """The check writes its work copy beside the sets, on the backup drive, and opens it there. A full drive (ENOSPC)
+    or no file descriptor left (EMFILE, this process's own, so also when it reads the live files) is not the
+    ledger's error: its state is unknown, so a sound ledger is refused with nothing changed, and replaced only with
+    --not-damaged, which is recorded (R3-P3-1)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9, sound
+    before = _state(home.data, home.layout.allocator)
+    _fail_in_check(monkeypatch, step, OSError(code, os.strerror(code)))
+    argv = _restore_argv(home, result.set_dir.name, "to be safe")
+    common = dict(layout=home.layout, config_dir=home.config, confirm=lambda prompt: result.set_dir.name)
+    out = io.StringIO()
+    assert cli.main(argv, out=out, now=lambda: AT, **common) == cli.REFUSED  # type: ignore[arg-type]
+    text = out.getvalue()
+    assert "is not shown to be damaged: it could not be checked (OSError: " in text and os.strerror(code) in text, text
+    assert "--not-damaged" in text and "Traceback" not in text
+    lock = str(home.data / "ledger" / "paper.lock")
+    assert {k: v for k, v in _state(home.data, home.layout.allocator).items() if k != lock} == {
+        k: v for k, v in before.items() if k != lock}
+    assert not (home.dest / "before-restore").exists() and not list(home.dest.glob(".restore-check-*"))
+    out = io.StringIO()
+    assert cli.main(argv + ["--not-damaged"], out=out, now=lambda: AT, **common) == cli.DONE  # type: ignore[arg-type]
+    record = json.loads(next((home.dest / "before-restore").glob("*/RESTORE.json")).read_text())
+    assert record["state"] == "done" and record["before"]["damaged"] is None
+    assert record["before"]["operator_said"] == "--not-damaged" and os.strerror(code) in record["before"]["found"]
+    with AppendLog.open(home.ledger, mode="PAPER") as log:
+        assert log.head == result.parts[0].hash
+
+
+@pytest.mark.parametrize("name", ["paper", "paper.head"])
+def test_r3_p3_1_a_read_error_on_the_live_ledger_is_still_damage(home: Home, monkeypatch, name: str) -> None:
+    """The check reads the live files first, alone. A start cannot read them either, so an error there is damage: the
+    restore repairs it with no --not-damaged (R3-P3-1)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9
+    real = backup._read_whole
+
+    def read_whole(src: Path) -> bytes:
+        if src.name == name:
+            raise OSError(errno.EIO, os.strerror(errno.EIO))
+        return real(src)
+
+    monkeypatch.setattr(backup, "_read_whole", read_whole)
+    restored = backup.restore_ledger(result.set_dir, home.ledger, mode="PAPER", words="the disk cannot read it",
+                                     layout=home.layout, data_dir=home.data, now=AT)
+    record = json.loads(restored.record.read_text())
+    assert not restored.not_damaged and record["state"] == "done"
+    assert record["before"] == {"damaged": True, "found": f"it does not open: [Errno {errno.EIO}] "
+                                                          f"{os.strerror(errno.EIO)}", "operator_said": None}
+    with AppendLog.open(home.ledger, mode="PAPER") as log:
+        assert log.head == result.parts[0].hash
+
+
+# A .head nested too deeply for Python's JSON reader, as an array and as an object: the reader raises RecursionError
+DEEP_HEAD = {"array": NOT_AN_OBJECT["nested"], "object": b'{"seq": ' * 100_000 + b"0" + b"}" * 100_000}
+
+
+@pytest.mark.parametrize("shape", sorted(DEEP_HEAD))
+def test_r3_p3_2_a_head_nested_too_deeply_is_damage_the_restore_repairs(home: Home, shape: str) -> None:
+    """``_anchor`` takes a RecursionError as an unreadable .head (its ``except`` holds ``_UNREADABLE``): the restore
+    completes, RESTORE.json is written and says the damaged .head was unreadable, and the ledger is repaired. Without
+    it the restore stopped part way, with no RESTORE.json (Juno's round 3, R3-P3-2, mutant A12)."""
+    _full_home(home)
+    result = take_backup(home.plan(), AT, min_free=0)  # seq 6
+    _ledger(home, 3)  # seq 9; VEL-3's intent is line 9
+    (home.data / "ledger" / "paper.head").write_bytes(DEEP_HEAD[shape])
+    with pytest.raises(RecursionError):
+        json.loads(DEEP_HEAD[shape])
+    allocator = _state(home.layout.allocator)
+    out = io.StringIO()
+    code = cli.main(_restore_argv(home, result.set_dir.name, "the head is garbage"), layout=home.layout,
+                    config_dir=home.config, now=lambda: AT, out=out, confirm=lambda prompt: result.set_dir.name)
+    text = out.getvalue()
+    assert code == cli.DONE and "restored:" in text, text  # damage: no --not-damaged needed
+    assert "Traceback" not in text and "NOT COMPLETE" not in text
+    record = json.loads(next((home.dest / "before-restore").glob("*/RESTORE.json")).read_text())
+    assert record["state"] == "done" and record["problem"] is None
+    assert record["before"]["damaged"] is True and record["before"]["operator_said"] is None
+    assert record["before"]["found"].startswith("it does not open: ")
+    assert record["damaged"]["head"] is None and record["damaged"]["head_was"] == "unreadable"
+    assert record["damaged"]["readable_lines_after_restored_seq"] == 3  # lines 7 to 9
+    assert record["damaged"]["order_intents_after_restored_seq"] == ["VEL-3"]
+    with AppendLog.open(home.ledger, mode="PAPER") as log:
+        assert log.head == result.parts[0].hash
+    assert _state(home.layout.allocator) == allocator
