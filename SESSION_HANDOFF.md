@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-17 (cloud, Nova/Juno), S18-P05:** Juno diff-checked Kai's round-4 fixes: PASS WITH FIXES, no P1/P2 (report `docs/reviews/S18-P05_R4_DIFFCHECK_2026-12-17.md`). Two P3 left (R4D-P3-1, R4D-P3-2; task on the card) before S18-P08. Package stays REVIEW. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai/Rowan), S18-P06:** Kai fixed Juno's round-2 P3-9, R2-P3-1, R2-P3-2; Rowan checked the alert inventory and §6.4 (P3-8; one doc fix: non-urgent alerts go at the next delivery). Left: Juno's diff check, then close; she should confirm non-urgent alerts are sent at once. Tests: 5,643 + 297 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Juno), S14-P03:** Juno (Opus xhigh) checked K3: PASS WITH FIXES, no P1/P2, six P3 (report `docs/reviews/S14-P03_K3_REVIEW_2026-12-17.md`). Fixes: Kai (IbkrReader request error to READ_FAILED; equal-timestamp test; 2 surviving mutants), Rowan round 3 (equal-stamp rule, freshness, run.py item). Next: K5, K6, K8. Claim released.
