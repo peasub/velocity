@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-17:** Health and alert package (S18-P06): the last small review fixes are done and the alert list was checked against the code by Rowan. Juno's quick diff check is next, then the package closes. No question for you.
 - **2026-12-17:** Juno checked Kai's ordered broker read (K3): PASS WITH FIXES, no serious problems, six small ones (an IBKR request error should be recorded, not crash the run; one rule for equal timestamps). K5, K6, K8 can go ahead. No question for you.
 - **2026-12-17:** Reconciliation build moved on: Kai built K3 (the ordered read of the broker's account, orders, positions and fills, which stops on a wrong account and never places an order). Suites pass. Next: Juno checks it, then K5, K6, K8. No question for you.
-- **2026-12-17:** Reconciliation build moved on: Kai built K2 (one rule for matching broker orders and fills to Velocity's own), Juno passed it with 7 small P3s, merged to main. Next: K3 (the ordered read), then K5, K6, K8. Suites pass. No question for you.
 
 ## Breakthroughs
 

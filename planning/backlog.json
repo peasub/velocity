@@ -10001,15 +10001,15 @@
             },
             {
               "t": "Juno's S18-P06 review P3-8 (Rowan), before the close: check the alert inventory (docs/runbooks/OPERATOR_ALERTS.md, task 3) and ARCHITECTURE §6.4 against the code, and sign them",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S18-P06 review P3-9 (Kai), before the close: four tests in tests/velocity/test_monitor_s18p06.py (the full-disk paper close, a failed send, the P2-3 halt, the overdue alert) give the monitor risk's own halt book, through which a read can write back risk's unsaved records; give them a separate reader, as for_service does, or say in Monitor's docstring that halts must be a reader only",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's round 2 R2-P3-1 (Kai): on a full disk the watchdog sends more often than OPERATOR_ALERTS.md:63 and ARCHITECTURE §6.4 say (two runs every 6 h; up to 3 sends in the first 10 minutes; every run with no or future-dated health file): correct the wording or add a wall-clock window. R2-P3-2: read_health raises RecursionError on a deeply nested file; catch it with a test. R2-P3-3 (older defect, jsonl.py:132): a real disk-full write leaves a torn outbox line and the reader warns twice per tick; S18-P09's drill confirms on the iMac",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -10051,6 +10051,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 2 (docs/reviews/S18-P06_JUNO_REVIEW_R2_2026-12-16.md): PASS, mergeable. P2-1 and P2-2 fixed (a real 64 KB full disk: each alert goes once; 40 random runs, none lost or doubled); nothing in the diff can change a decision. Package stays in REVIEW until P3-8 and P3-9 close. Three new P3s routed below."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round-2 items: P3-9 (the four tests now give the monitor its own halt reader, not risk's book), R2-P3-1 (runbook and ARCHITECTURE §6.4 say how often the watchdog sends on a full disk), R2-P3-2 (read_health reads a 100,000-deep file as unreadable, no traceback). PROPOSED until Juno's diff check. Tests: 5,643 + 297 pass."
+            },
+            {
+              "date": "2026-12-17",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "P3-8 done: I checked the alert inventory (OPERATOR_ALERTS.md) and §6.4 against the code. Ids, schedules and thresholds match. Fixed the docs on one point: non-urgent alerts go out at the next delivery, not only in the daily digest. Signed, PROPOSED until Juno's diff check. Juno to confirm that sending non-urgent alerts at once is what she wants. No new gap."
             }
           ]
         },
@@ -15876,6 +15890,13 @@
       "by": "juno",
       "needs_reply": false,
       "text": "Juno checked Kai's ordered broker read (K3): PASS WITH FIXES, no serious problems, six small ones (an IBKR request error should be recorded, not crash the run; one rule for equal timestamps). K5, K6, K8 can go ahead. No question for you."
+    },
+    {
+      "date": "2026-12-17",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Health and alert package (S18-P06): the last small review fixes are done and the alert list was checked against the code by Rowan. Juno's quick diff check is next, then the package closes. No question for you."
     }
   ],
   "breakthroughs": [
