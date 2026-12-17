@@ -13,6 +13,7 @@ import datetime as dt
 import tomllib
 from decimal import Decimal as D
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -40,9 +41,10 @@ def trade(price: str, traded: dt.datetime | None, known: dt.datetime, con_id: in
     return DelayedPrice(con_id, D(price), traded, known)
 
 
-def bar(session: dt.date, close: str, quality: str = "OK") -> Any:
+def bar(session: dt.date, close: str, quality: str = "OK", known: dt.datetime | None = None) -> Any:
+    """AAA's bar of ``session``, known 20 minutes after its close unless ``known`` says otherwise."""
     return make_bar("NASDAQ:AAA", "AAA", session, close, close, close, close, 10**6, "IBKR:TRADES",
-                    CAL.close_utc(session) + 20 * MIN).with_quality(quality)
+                    known or CAL.close_utc(session) + 20 * MIN).with_quality(quality)
 
 
 # --------------------------------------------------------------------------------------------------- the pure rules
@@ -84,15 +86,28 @@ def test_rule_ps_verdicts_on_known_prices() -> None:
     assert (missing.result, missing.why, missing.sends) == (P.NO_REFERENCE, "no trade", False)
 
 
+@pytest.mark.parametrize("reference", ["0.0002", "0.0001"])
+def test_rule_p_allows_no_stop_where_its_bound_is_not_above_zero_on_the_tick_grid(reference: str) -> None:
+    """Fail closed at the bottom of the grid (S13-P07 session 4, mutants P05 and P38): 0.0002 × 0.995 − 0.0001 is
+    0.000099, which rounds down to 0 on the $0.0001 grid, and 0.0001's bound is below 0. No ceiling, so no stop goes
+    and none is clamped to 0: the stop waits as with no reference."""
+    assert P.ceiling(D(reference)) is None
+    verdict = P.check(D("0.00005"), P.Reference(D(reference), P.TRADE, "IBKR:DELAYED", DAY, OPEN, OPEN))
+    assert (verdict.result, verdict.price, verdict.ceiling, verdict.sends) == (P.NO_REFERENCE, None, None, False)
+
+
 def test_an_amend_may_only_tighten_and_a_quantity_only_amend_needs_no_price() -> None:
     """Risk may only tighten (§3.2); an amend that keeps the working price (a TRIM's amend down and back) sets no new
     price, so it never waits for a reference; a raise P would clamp to the old stop or below leaves the old stop."""
     ref = P.Reference(D("20"), P.TRADE, "IBKR:DELAYED", DAY, OPEN, OPEN)
-    assert P.check(D("19"), None, amend_from=D("19")).result == P.UNCHANGED
-    assert P.check(D("18.50"), ref, amend_from=D("19")).result == P.WOULD_LOOSEN
+    unchanged = P.check(D("19"), None, amend_from=D("19"))
+    assert (unchanged.result, unchanged.price, unchanged.sends) == (P.UNCHANGED, D("19"), True)  # it goes (mutant P33)
+    loosen = P.check(D("18.50"), ref, amend_from=D("19"))
+    assert (loosen.result, loosen.sends) == (P.WOULD_LOOSEN, False)
     raised = P.check(D("19.95"), ref, amend_from=D("19.50"))
     assert (raised.result, raised.price) == (P.CLAMPED, D("19.89"))  # clamped, still above the old stop
-    assert P.check(D("19.95"), ref, amend_from=D("19.89")).result == P.NOT_RAISED
+    not_raised = P.check(D("19.95"), ref, amend_from=D("19.89"))
+    assert (not_raised.result, not_raised.sends) == (P.NOT_RAISED, False)
     assert P.check(D("19.70"), ref, amend_from=D("19.50")).result == P.PASS
 
 
@@ -107,6 +122,7 @@ def test_the_fallback_is_the_reference_less_eight_percent_rounded_up_to_the_tick
     ("one second older", OPEN + 45 * MIN, OPEN + 75 * MIN + dt.timedelta(seconds=1), False),
     ("no trade time: no age (N5)", None, OPEN + 61 * MIN, False),
     ("a pre-market trade read after the open", OPEN - 10 * MIN, OPEN + 5 * MIN, False),
+    ("the opening trade, checked at the open itself (mutant P12)", OPEN, OPEN, True),
     ("yesterday's last trade", CAL.close_utc(DAY) - MIN, OPEN + 5 * MIN, False),
     ("stamped after the check", OPEN + 70 * MIN, OPEN + 61 * MIN, False),
 ])
@@ -136,24 +152,65 @@ def test_after_the_close_the_sessions_own_close_is_the_reference_and_before_the_
     assert isinstance(P.fresh_reference(noon, CAL, trade=late, close=bar(NEXT, "21")), str)
 
 
+def test_the_close_counts_from_the_close_itself_and_never_a_bar_of_the_session_still_trading() -> None:
+    """Mutants P14 and P17: at the close instant the session's own close is the reference; before it, a bar of the
+    session in progress (a partial bar, had one reached the store) is none, and only a regular-hours trade counts."""
+    found = P.fresh_reference(SHUT, CAL, trade=None, close=bar(NEXT, "21", known=SHUT))
+    assert isinstance(found, P.Reference) and (found.kind, found.price) == (P.CLOSE, D("21"))
+    partial = bar(NEXT, "21", known=SHUT - 2 * MIN)
+    assert isinstance(P.fresh_reference(SHUT - MIN, CAL, trade=None, close=partial), str)
+
+
+def test_a_trade_outside_regular_hours_or_known_before_it_traded_is_no_reference() -> None:
+    """Mutants P18 and P21: a post-market trade after the close is no regular-hours trade (fresh means one in
+    today's session, §5.2 rule P), and a price whose arrival is stamped before its own trade time is refused."""
+    after_hours = trade("19.50", SHUT + 5 * MIN, SHUT + 6 * MIN)
+    why = P.fresh_reference(SHUT + 10 * MIN, CAL, trade=after_hours, close=None)
+    assert isinstance(why, str) and "not a regular-hours trade" in why
+    early = trade("20", OPEN + 45 * MIN, OPEN + 44 * MIN)
+    why = P.fresh_reference(OPEN + 61 * MIN, CAL, trade=early, close=None)
+    assert isinstance(why, str) and "stamped after the check or its own arrival" in why
+
+
+def test_the_price_is_read_only_for_a_named_con_id_and_only_as_ibkrs_delayed_trade() -> None:
+    """Mutants P08 and P10: no con_id, no read at all; a reader that returns anything but ``DelayedPrice`` (a
+    look-alike with the same fields included) gives no price, fail closed."""
+    source = Prices({AAA_CON: SimpleNamespace(con_id=AAA_CON, price=D("20"), trade_time=OPEN, known_at=OPEN)})
+    assert P.read_trade(source, None) == (None, "the send names no con_id to read a price for")
+    assert source.asked == []
+    found, why = P.read_trade(source, AAA_CON)
+    assert found is None and "not IBKR's delayed last trade" in why
+
+
+def test_the_rule_p_record_names_the_references_own_tick() -> None:
+    """Mutant P35: under $1 the tick is $0.0001 (Rule 612), and the record says so (DATA_CONTRACTS §3)."""
+    ref = P.Reference(D("0.50"), P.TRADE, "IBKR:DELAYED", NEXT, OPEN, OPEN + 16 * MIN)
+    verdict = P.check(D("0.40"), ref)
+    record = P.as_check(verdict, ref, asked=D("0.40"), at=OPEN + 20 * MIN, amend_from=None)
+    assert record["reference"]["min_tick"] == D("0.0001") and record["reference"]["age_seconds"] == 20 * 60
+    assert (record["result"], record["allows"], record["ceiling"]) == (P.PASS, D("0.40"), D("0.4974"))
+
+
 def test_the_escalation_repeats_every_unprotected_alert_window() -> None:
     at = dt.datetime(2026, 9, 8, 14, 31, 20, tzinfo=UTC)
     assert P.alert_slot(at) == dt.datetime(2026, 9, 8, 14, 30, tzinfo=UTC)
     assert P.alert_slot(at + 13 * MIN) == P.alert_slot(at) != P.alert_slot(at + 14 * MIN)
+    # mutant P37: the slot, which alert ids carry as text, is UTC whatever zone the time came in
+    assert P.alert_slot(at.astimezone(P.NEW_YORK)).isoformat() == "2026-09-08T14:30:00+00:00"
 
 
 # --------------------------------------------------------------------------------------------------- through confirm
 
 
 def position(tmp_path: Path, prices: dict[int, Any] | None = None, *, stop: str | None = None,
-             opened: bool = True) -> tuple[Any, Approval, Any, Prices]:
-    """A PAPER engine whose BUY of 10 AAA was approved at DAY's close; then, with ``stop``, risk's exposure shows the
-    10 held and their protective stop working at IBKR at that price (the amend's target); with ``opened``, its clock
-    at NEXT's open (the OPEN event, valid all session). IBKR's delayed prices as given."""
+             opened: bool = True, con_id: int | None = AAA_CON) -> tuple[Any, Approval, Any, Prices]:
+    """A PAPER engine whose BUY of 10 AAA (naming ``con_id``) was approved at DAY's close; then, with ``stop``, risk's
+    exposure shows the 10 held and their protective stop working at IBKR at that price (the amend's target); with
+    ``opened``, its clock at NEXT's open (the OPEN event, valid all session). IBKR's delayed prices as given."""
     clock = clock_at(DAY)
     source = Prices(prices)
     r, exposure, log = paper(tmp_path, flat("300000"), clock=clock, references=References(source, CAL))
-    approval = r.review(buy(AAA, qty=10, limit="20", stop="19", decision="d-buy", con_id=AAA_CON))
+    approval = r.review(buy(AAA, qty=10, limit="20", stop="19", decision="d-buy", con_id=con_id))
     assert type(approval) is Approval
     if stop is not None:
         exposure.value = flat("300000", holdings={AAA: 10}, working={AAA: (stop_leg(10, stop),)})
@@ -192,7 +249,8 @@ def test_a_stop_inside_the_margin_is_clamped_down_to_the_ceiling_and_the_operato
     assert "STOP_CLAMPED" in codes(clamped)
     (leg,) = last_review(r)["legs"]
     assert (leg["stop"], leg["approved_stop"], leg["approved"]) == ("19.95", "19.89", 10)
-    assert [a for a in alerts(r) if a.startswith("stop-clamped:d-buy:")]
+    (told,) = [a for a in r.alerts.all() if a.alert_id.startswith("stop-clamped:d-buy:")]
+    assert told.urgent is False  # the stop goes: told, not urgent (OPERATOR_ALERTS.md; mutant E14)
     assert not [a for a in alerts(r) if a.startswith("stop-confirm-vetoed")]
     again = send(r, log, clamped, "19.89", at=OPEN + 62 * MIN, read_id="R2")  # type: ignore[arg-type]
     assert type(again) is Approval and [g.stop for g in again.legs] == [D("19.89")]
@@ -219,6 +277,15 @@ def test_no_fresh_reference_sends_nothing_on_a_guessed_price(tmp_path: Path, pri
     vetoed = send(r, log, approval, "19", at=OPEN + 60 * MIN)
     assert type(vetoed) is Vetoed and codes(vetoed) == {"STOP_NO_REFERENCE"} and why in vetoed.reasons[0].text
     assert checks(r)["rule_p"]["reference"] is None
+
+
+def test_the_price_is_read_for_the_sends_read_when_the_buy_named_no_con_id(tmp_path: Path) -> None:
+    """Mutant E05: a BUY approved with no con_id still gets its stop priced, for the con_id of the read the stop was
+    sized from (the read is of the security; ``_stop_size`` refuses one of another con_id when the approval names
+    one), never for none."""
+    r, approval, log, source = position(tmp_path, fresh(), con_id=None)
+    confirmed = send(r, log, approval, "19.50", at=OPEN + 60 * MIN)
+    assert type(confirmed) is Approval and source.asked == [AAA_CON]
 
 
 def test_without_reference_sources_wired_every_stop_waits(tmp_path: Path) -> None:
