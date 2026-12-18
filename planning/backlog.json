@@ -12203,7 +12203,7 @@
         {
           "id": "S14-P03",
           "title": "Reconciliation core: both views read and matched; KNOWN, KNOWN_QTY_DIFF and UNEXPLAINED_QTY; CLEAN or MISMATCH",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Velocity compares IBKR's positions, orders and executions with its own ledger, split-adjusted and to the exact share, and says CLEAN or MISMATCH with the reason for every difference.",
@@ -12262,6 +12262,10 @@
             },
             {
               "t": "Juno: diff check of K3 (reads.py, types.py, ibkr/fake oca_group) and of Kai's K2 P3 fixes",
+              "done": true
+            },
+            {
+              "t": "K3 review P3s still open: Rowan round 3 (P3-1 text, P3-2 equal-stamp rule and attempts 0 in §7, P3-3, P3-4 who builds run.py: it must pass the wall clock, not RealClock.now, with a test); reads.py:3-4 stale 'PROPOSED' text (Kai)",
               "done": false
             }
           ],
@@ -12317,6 +12321,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Checked Kai's fixes for my K3 review (b17bc03): PASS, no serious problems. An IBKR error on any of the five account reads is now recorded as READ_FAILED instead of crashing the run; equal read times are refused as the design says; both surviving mutants are now caught. 15 of my own mutants killed, suites pass (one known root-only failure). Merged to main. Report: docs/reviews/S14-P03_K3_FIXES_CHECK_2026-12-18.md. Still open: Rowan's round 3 and Nova's card items. Nothing needs you."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Kai fixed Juno's K3 review items (IBKR request error gives READ_FAILED; equal read times are READ_STALE; 2 mutants killed) and Juno checked them: PASS, merged to main. Next: Rowan round 3, then K5, K6, K8. Nothing needs you."
             }
           ]
         },
