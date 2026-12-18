@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S13-P03 DONE (Juno round 2 PASS, 2026-12-01); S14-P09 kill command: Juno round 4 P2 fixes built (Kai, 2026-12-05), Juno diff check PASS 2026-12-05, P3s open; S08-P12 VH-07 pre-registered, Juno round 3 PASS (2026-11-18); S12-P05 DONE (Juno round 3 PASS, 2026-11-16); S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in REVIEW (Kai's fixes, 2026-10-29), P07 DONE (Juno round 2, 2026-10-29), P11 in REVIEW (Rowan fixes, 2026-10-29), P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "S06-P14 tasks 1-2 built (db2a3b0), Juno reviewing; S06-P13 DONE (2026-12-18)",
+  "current_package": "S13-P12 account-id mask fix (Kai, Opus xhigh); S06-P14 tasks 1-2 closed, 3-4 wait for the operator (2026-12-18)",
   "next_package": "Kai: S11-P03 follow-ups, S11-P07, S12-P04 gap fix; Quinn: S11-P04 DONE (Juno round 2 PASS, 2026-11-05), S12-P03, S08-P06/P07; local: S06-P08 SEC run, S06-P09",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
@@ -11,6 +11,7 @@
   "tests_status": "tests/ 5,882 pass, 1 xfailed (S06-P13 fixes, 2026-12-18); tests/velocity 4,850, tests 402, resources 292 pass (S14-P02 close, 2026-12-10)",
   "known_blockers": [
     "Research format moved: SI2601 publishes S2603 typed reports (all NO_TRADE) in 'Research — Company reports (S-series)'; Velocity reads only BOT DATA, so 0 fresh runs until S06-P14; operator asked whether paper may use NO_TRADE levels as hints (S06-P14)",
+    "Account-id masks miss the real paper id's shape (S13-P12, fix in progress): logs, alerts, ledger guard and board would show it in clear",
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",
     "GitHub Actions starts no job since 2026-10-27 (billing or spending limit); local sessions run CI's checks",
