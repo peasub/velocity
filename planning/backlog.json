@@ -16344,7 +16344,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-17",
+    "last_daily": "2026-12-18",
     "log": [
       {
         "date": "2026-10-12",
@@ -22325,6 +22325,30 @@
         "by": "kai",
         "item": "S18-P06",
         "did": "fixed R3-P3-4 (3 tests, K6/K7/K12 each killed) and R3-P3-5 (unreadable health file named, runbook and 6.4 updated); 4 new tests"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "yesterday: S18-P06/S18-P05 closed, S13-P07 mutant check; today: daily loop, then next ready package; blockers: S06-P12 (needs Mac prices/Drive checksums), S06-P10 waits on operator until 2027-01-04"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "S06-P12: owner Kai+Quinn, next step Mac session with prices; S06-P13 and S18-P11 stale local claims (Juno): free to take over, local cycle to resume; WIP over limit for Kai (6) and Quinn (4): no new builds for them beyond one per cycle"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "8 idle: Atlas, Piper, Orion, Ellis, Remy get training/review tasks tied to W51 priorities when budget allows; Sage S13-P06 (local Mac check), Quinn S08-P06, Vera S13-P12 (local) are their ready jobs"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "decisions: none for the operator; actions: Quinn S08-P06 next, Kai K1/K3 after, Juno local reviews wait for a Mac session; no skills changes today (budget)"
       }
     ],
     "last_weekly": "2026-W51"
