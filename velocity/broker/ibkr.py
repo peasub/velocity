@@ -261,6 +261,39 @@ def _reads(read: Callable[..., R]) -> Callable[..., R]:
     return wrapped
 
 
+def _request_error(exc: BaseException, api: Any) -> bool:
+    """True for ib_async's ``RequestError`` (``api.RequestError``): IBKR's error tied to one request, which the Gateway
+    connection makes raise (``RaiseRequestErrors``). A client library without it names none."""
+    kind = getattr(api, "RequestError", None)
+    return isinstance(kind, type) and isinstance(exc, kind)
+
+
+def _account_read(read: Callable[..., R]) -> Callable[..., R]:
+    """One of the five reads of the account's state (`account`, `positions`, `open_orders`, `completed_orders`,
+    `executions`: what reconciliation and `LiveExposure` read). Besides `_reads`' rule, IBKR's error for the request
+    (`_request_error`) is `BrokerDataError` too, so the reader keeps its contract (a failed read raises
+    ``ConnectionError``, a timeout or `BrokerDataError`) and `velocity.reconcile.reads` records ``READ_FAILED`` without
+    naming ib_async (Juno's S14-P03 K3 review, P3-1).
+
+    An ``AttributeError`` or ``KeyError`` is not mapped (the review's optional part, declined): ib_async 2.1.0's
+    ``AccountValue``, ``Position``, ``Fill``, ``Execution`` and ``Trade`` always carry every field (named tuples and
+    dataclasses; PROVEN in its source), so either is a bug in Velocity's own code, and a bug reaches the engine (a
+    failed run), never a ``READ_FAILED`` that looks like IBKR's. The contract reads keep `_reads` alone: S13-P06 reads
+    a ``RequestError`` there itself (`_no_definition`), and risk vetoes any raise as ``CONTRACT_UNREADABLE``."""
+    checked = _reads(read)
+
+    @functools.wraps(read)
+    def wrapped(self: Any, *args: Any, **kw: Any) -> R:
+        try:
+            return checked(self, *args, **kw)
+        except Exception as exc:
+            if not _request_error(exc, self.api):
+                raise
+            raise BrokerDataError(f"{read.__name__}: IBKR's request error: {redact(exc)}") from None
+
+    return wrapped
+
+
 def _ref(order: Any) -> BrokerRef:
     perm = int(getattr(order, "permId", 0) or 0)
     return BrokerRef(order.orderRef or "", int(order.orderId), int(order.clientId), perm or None)
@@ -356,8 +389,7 @@ def _code(entry: Any) -> int:
 def _no_definition(exc: Exception, api: Any) -> bool:
     """True for ib_async's ``RequestError`` (``api.RequestError``; ``code`` is IBKR's error code, PROVEN in ib_async
     2.1.0's ``wrapper.py``) with `NO_DEFINITION`; any other error is not an answer."""
-    kind = getattr(api, "RequestError", None)
-    return isinstance(kind, type) and isinstance(exc, kind) and getattr(exc, "code", None) == NO_DEFINITION
+    return _request_error(exc, api) and getattr(exc, "code", None) == NO_DEFINITION
 
 
 @dataclass(frozen=True)
@@ -367,7 +399,9 @@ class IbkrReader:
     ``session_start()`` is today's regular-session open from the exchange calendar (the wiring's); executions before
     it raise `OutsideApiWindow`. Reads raise `ConnectionError` without the link, raise when IBKR does not answer
     (ib_async's request timeout), and raise `BrokerDataError` for a value Velocity cannot represent: a failed read is
-    never an empty answer.
+    never an empty answer. The five reads of the account's state also give IBKR's request error (ib_async's
+    ``RequestError``) as `BrokerDataError` (`_account_read`; Juno's S14-P03 K3 review, P3-1); the contract reads
+    leave a ``RequestError`` as it is.
 
     The reader keeps no ``client`` (review P2-4), so unlike the writer (R2-7) it cannot see the client reconnect to
     another host or port; the connection's ``connected()`` reads down after such a reconnect
@@ -398,7 +432,7 @@ class IbkrReader:
             raise BrokerDataError(f"{len(accounts)} accounts are visible on this connection; Velocity expects one")
         return accounts[0]
 
-    @_reads
+    @_account_read
     def account(self) -> AccountSnapshot:
         at = self._up()
         account_id = self._account_id()
@@ -415,7 +449,7 @@ class IbkrReader:
         return AccountSnapshot(account_id, "USD", found["cash"], found["settled_cash"], found["net_liquidation"], at,
                                tags=tuple(used))
 
-    @_reads
+    @_account_read
     def positions(self) -> list[BrokerPosition]:
         at = self._up()
         account_id = self._account_id()
@@ -423,12 +457,12 @@ class IbkrReader:
                                decimal_of(p.avgCost, "avgCost"), at)
                 for p in self.ib.reqPositions() if p.account == account_id and p.position]
 
-    @_reads
+    @_account_read
     def open_orders(self) -> list[BrokerOrder]:
         at = self._up()
         return [_order(trade, at) for trade in self.ib.reqAllOpenOrders()]  # every client's (§5.3)
 
-    @_reads
+    @_account_read
     def completed_orders(self) -> list[BrokerOrder]:
         at = self._up()
         return [_order(trade, at) for trade in self.ib.reqCompletedOrders(apiOnly=False)]  # manual ones too
@@ -439,7 +473,7 @@ class IbkrReader:
             raise OutsideApiWindow(f"{since.isoformat()} is before today's session start; ask Flex")
         return self._executions(since)
 
-    @_reads
+    @_account_read
     def _executions(self, since: dt.datetime) -> list[Execution]:
         at = self._up()
         account_id = self._account_id()

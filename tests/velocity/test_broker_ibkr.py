@@ -474,7 +474,89 @@ def test_contract_by_con_id() -> None:
         reader(ib).contract(8)  # IBKR answered another conId
 
 
+# The client call behind each of the five reads of the account's state.
+ACCOUNT_READS = {"account": "accountValues", "open_orders": "reqAllOpenOrders", "positions": "reqPositions",
+                 "completed_orders": "reqCompletedOrders", "executions": "reqExecutions"}
+
+
+def readable() -> FakeIB:
+    """A client whose five account reads all answer (a USD account, nothing held, no order, no fill)."""
+    return FakeIB(values=[value(tag, "1") for tag in ("TotalCashValue", "SettledCash", "NetLiquidation")])
+
+
+def ask(r: IbkrReader, name: str) -> object:
+    return r.executions(OPEN) if name == "executions" else getattr(r, name)()
+
+
+def client_raising(name: str, error: BaseException, api: object = API) -> IbkrReader:
+    """A reader whose client raises ``error`` on the call behind ``name`` (set before the reader copies it)."""
+    ib = readable()
+
+    def failing(*args: object, **kw: object) -> object:
+        raise error
+
+    setattr(ib, ACCOUNT_READS[name], failing)
+    return IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=up, api=api)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("name", ACCOUNT_READS)
+def test_ibkrs_request_error_on_an_account_read_is_a_broker_data_error(name: str) -> None:
+    """Juno's S14-P03 K3 review, P3-1: the Gateway connection sets ``RaiseRequestErrors``, so IBKR's error for a read
+    raises ib_async's ``RequestError``. The reader keeps its contract (``ConnectionError``, a timeout or
+    `BrokerDataError`), so reconciliation records ``READ_FAILED`` instead of a failed run; the text is redacted."""
+    from fake_ib import RequestError
+
+    assert ask(reader(readable()), name) is not None  # the control: each read answers
+    with pytest.raises(t.BrokerDataError, match="request error") as raised:
+        ask(client_raising(name, RequestError(7, 321, "Error validating request, account DU1234567")), name)
+    assert "321" in str(raised.value) and "DU1234567" not in str(raised.value)
+
+
+@pytest.mark.parametrize("name", ACCOUNT_READS)
+@pytest.mark.parametrize("error", [TimeoutError("IBKR did not answer"), ConnectionError("socket closed"),
+                                   RuntimeError("a bug")])
+def test_an_account_read_maps_only_ibkrs_errors(name: str, error: Exception) -> None:
+    """A timeout and a lost socket keep their own types (the reader's contract), and any other exception is a bug,
+    never a read failure: it reaches the caller as it is."""
+    with pytest.raises(type(error)):  # BrokerDataError is a ValueError, none of these
+        ask(client_raising(name, error), name)
+
+
+@pytest.mark.parametrize("name, spoil", [
+    ("account", lambda ib: setattr(ib, "values", [SimpleNamespace(account="DU0000001", value="1", currency="USD")])),
+    ("positions", lambda ib: setattr(ib, "positions_", [SimpleNamespace(account="DU0000001", position=5.0,
+                                                                        avgCost=1.0)])),
+    ("open_orders", lambda ib: setattr(ib, "reqAllOpenOrders", lambda: [{"order": None}["trade"]])),
+])
+def test_a_field_or_key_missing_on_an_account_read_is_a_bug_not_a_read_failure(name: str, spoil: object) -> None:
+    """P3-1's optional part, declined: ib_async's read objects always carry every field (named tuples and
+    dataclasses), so a missing one is a bug in Velocity's code. It reaches the caller as it is, never a
+    `BrokerDataError` that would look like IBKR's failure."""
+    ib = readable()
+    spoil(ib)  # type: ignore[operator]
+    with pytest.raises((AttributeError, KeyError)):  # BrokerDataError is a ValueError, neither of these
+        ask(reader(ib), name)
+
+
+def test_the_contract_reads_leave_ibkrs_request_error_as_it_is() -> None:
+    """The mapping is the account reads' only: S13-P06 reads a ``RequestError`` in the ISIN lookup itself (error 200
+    is "none"), and the send-time read by conId raises it as before (``CONTRACT_UNREADABLE``)."""
+    from fake_ib import RequestError
+
+    with pytest.raises(RequestError):
+        reader(FakeIB(RaiseRequestErrors=True)).contract(4242)
+
+
 # -- ib_async's own classes (where installed) ---------------------------------------------------------------------
+
+
+def test_ib_async_s_own_request_error_on_an_account_read_is_a_broker_data_error() -> None:
+    """P3-1 with ib_async's own ``RequestError`` (reqId, code, message), as its wrapper raises it."""
+    ib_async = pytest.importorskip("ib_async")
+    for name in ACCOUNT_READS:
+        with pytest.raises(t.BrokerDataError, match="request error"):
+            ask(client_raising(name, ib_async.RequestError(9, 162, "Historical market data service error"),
+                               ib_async), name)
 
 
 def test_the_orders_build_with_ib_async_s_own_classes() -> None:

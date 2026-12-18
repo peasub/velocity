@@ -12303,6 +12303,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "K2 review: PASS WITH FIXES, no P1/P2, 7 P3 (refused TRIM can raise the stop size, a double count for an intent with no con_id, three surviving mutants, stale texts). K2 merged. Task on the card."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed my items from Juno's K3 review, on branch wip/S14-P03 for her diff check. P3-1: an IBKR error on any of the five account reads is now READ_FAILED, recorded, instead of a failed run that trips STALE_INPUT (the contract lookups are unchanged; a missing field is still a bug and reaches the engine). P3-2: equal times among the first four reads are READ_STALE, the same rule as design 7 and S13-P07 (Rowan confirms it in round 3); the link status is kept when the link stopped the read. P3-5: both surviving mutants are killed. 42 new tests, 23 of 23 mutants killed (listed in the commit). Still open: Rowan's round 3 (P3-1 text, P3-2 rule and attempts 0, P3-3, P3-4) and Nova's card items (status, run.py line, P3-6). Nothing needs you."
             }
           ]
         },
@@ -22622,6 +22629,12 @@
         "by": "juno",
         "item": "S06-P14",
         "did": "Round 2 diff check PASS (74d6c76); tasks 1-2 closed; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "kai",
+        "item": "S14-P03",
+        "did": "Juno K3 review Kai items: P3-1 IbkrReader maps IBKR's RequestError to BrokerDataError on the five account reads (READ_FAILED); P3-2 strict stamps for the first four reads (design 7) and the link status kept on LINK_NOT_CONNECTED; P3-5 two surviving mutants killed. 42 new tests; 23/23 mutants killed; suites 6240 passed (1 root-only failure, pre-existing on main)."
       }
     ],
     "last_weekly": "2026-W51"

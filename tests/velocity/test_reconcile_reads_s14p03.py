@@ -15,9 +15,10 @@ import ast
 import datetime as dt
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import fields, replace
 from decimal import Decimal as D
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Iterator
 
 import pytest
@@ -65,10 +66,12 @@ def nothing_is_sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 class Clock:
     """One wall clock for the reader and the reconciler: each ``now()`` moves it on by ``tick``; ``pause`` moves it on
-    by the seconds asked and records them."""
+    by the seconds asked and records them, and the time it started from."""
 
     def __init__(self, at: dt.datetime = T0, tick: dt.timedelta = TICK) -> None:
-        self.at, self.tick, self.paused = at, tick, []  # type: ignore[var-annotated]
+        self.at, self.tick = at, tick
+        self.paused: list[float] = []
+        self.paused_from: list[dt.datetime] = []
 
     def now(self) -> dt.datetime:
         self.at += self.tick
@@ -76,6 +79,7 @@ class Clock:
 
     def pause(self, seconds: float) -> None:
         self.paused.append(seconds)
+        self.paused_from.append(self.at)
         self.at += dt.timedelta(seconds=seconds)
 
 
@@ -138,9 +142,10 @@ def setup(**account: Any) -> tuple[FakeAccount, Recording, Clock]:
 
 
 def read(book: FakeAccount, reader: Any, clock: Clock, *, mode: str = "PAPER", link: Callable[[], object] | None = None,
-         check: Callable[[AccountSnapshot], str | None] = lambda a: None, since: dt.datetime = OPEN) -> BrokerReads:
-    return read_broker(reader, mode=mode, link=link or book.link.status, now=clock.now, session_start=lambda: since,
-                       account_check=check, pause=clock.pause)
+         check: Callable[[AccountSnapshot], str | None] = lambda a: None, since: dt.datetime = OPEN,
+         now: Callable[[], dt.datetime] | None = None) -> BrokerReads:
+    return read_broker(reader, mode=mode, link=link or book.link.status, now=now or clock.now,
+                       session_start=lambda: since, account_check=check, pause=clock.pause)
 
 
 def codes(reads: BrokerReads) -> tuple[str, ...]:
@@ -228,6 +233,7 @@ def test_a_link_not_connected_before_the_reads_reads_nothing(spoil: Callable[[Fa
     got = read(book, reader, clock)
     assert codes(got) == ("LINK_NOT_CONNECTED",) and reader.calls == [] and got.attempts == 0
     assert nothing_handed_on(got) and got.stamps == () and got.account is None and got.as_of > T0
+    assert got.link == book.link.status()  # Juno's K3 review, P3-2: its reconnect and fresh-read times are kept
 
 
 @pytest.mark.parametrize("status", [
@@ -236,6 +242,7 @@ def test_a_link_status_that_is_not_a_connected_one_after_a_fresh_read_reads_noth
     book, reader, clock = setup()
     got = read(book, reader, clock, link=lambda: status)
     assert codes(got) == ("LINK_NOT_CONNECTED",) and reader.calls == []
+    assert got.link == (status if isinstance(status, LinkStatus) else None)
 
 
 def _flap(book: FakeAccount, clock: Clock, *, fresh: bool) -> Callable[[], None]:
@@ -321,6 +328,42 @@ def test_a_clock_that_goes_back_during_the_reads_is_read_stale() -> None:
     assert codes(got) == ("READ_STALE",) and "clock went back" in got.problems[0].detail
 
 
+def _stands_still(clock: Clock, reading: int) -> Callable[[], dt.datetime]:
+    """The reconciler's clock, whose reading number ``reading`` (0 the account's stamp, 1 to 4 the next reads', 5 the
+    end) repeats the one before it. The reader's own clock moves on as before, so every record stays fresh."""
+    seen: list[dt.datetime] = []
+
+    def now() -> dt.datetime:
+        seen.append(seen[-1] if len(seen) == reading else clock.now())
+        return seen[-1]
+
+    return now
+
+
+@pytest.mark.parametrize("reading", [1, 2, 3])
+def test_equal_stamps_among_the_first_four_reads_are_read_stale(reading: int) -> None:
+    """Juno's K3 review, P3-2: design §7's record and S13-P07's read want ``account < open orders < positions <
+    completed orders``, so a run whose clock did not move between two of them is ``READ_STALE`` in the read (recorded),
+    not a record K5's check refuses later."""
+    book, reader, clock = setup(positions={CON: ("AAPL", 100, D("95"))})
+    rest(book, 5001)
+    got = read(book, reader, clock, now=_stands_still(clock, reading))
+    first, then = READS[reading - 1], READS[reading]
+    assert got.stamp(first) == got.stamp(then) and got.attempts == 1
+    assert codes(got) == ("READ_STALE",) and nothing_handed_on(got)
+    assert "did not move" in got.problems[0].detail and f"{first} and {then}" in got.problems[0].detail
+
+
+@pytest.mark.parametrize("reading", [4, 5])
+def test_the_executions_read_and_the_end_may_share_the_stamp_before_them(reading: int) -> None:
+    """Design §7: ``completed orders <= executions``; the end is never before the executions read's stamp."""
+    book, reader, clock = setup(positions={CON: ("AAPL", 100, D("95"))})
+    rest(book, 5001)
+    got = read(book, reader, clock, now=_stands_still(clock, reading))
+    stamps = [t for _, t in got.stamps] + [got.ended_at]
+    assert stamps[reading] == stamps[reading - 1] and got.complete
+
+
 # --------------------------------------------------------------------------------------------------- torn reads
 
 
@@ -374,6 +417,20 @@ def test_a_fill_timed_far_ahead_waits_at_most_twice_the_allowance_then_is_reads_
     assert codes(got) == ("READS_TORN",) and clock.paused == [2 * CLOCK_ALLOWANCE.total_seconds()]
 
 
+def test_the_re_read_waits_for_the_latest_tearing_fill_not_the_earliest() -> None:
+    """Juno's K3 review, P3-5 (2): two fills 3 s apart both tear the first read. The pause runs until the later one is
+    ``CLOCK_ALLOWANCE`` old, so the re-read is clean; a pause measured from the earlier one is torn again by the
+    later (``READS_TORN``)."""
+    book, reader, clock = setup()
+    early = executed(book, T0 - dt.timedelta(seconds=3), "0000e0d5.0001.01.01")
+    late = executed(book, T0, "0000e0d5.0002.01.01")
+    got = read(book, reader, clock)
+    assert got.complete and got.attempts == 2 and set(got.executions) == {early, late}
+    assert clock.paused == [(late.executed_at + CLOCK_ALLOWANCE - clock.paused_from[0]).total_seconds()]
+    re_read = got.stamp("open_orders")
+    assert re_read is not None and late.executed_at < re_read - CLOCK_ALLOWANCE
+
+
 def test_an_execution_before_the_reads_tears_nothing() -> None:
     book, reader, clock = setup()
     executed(book, T0 - CLOCK_ALLOWANCE - dt.timedelta(seconds=1))
@@ -384,8 +441,8 @@ def test_an_execution_before_the_reads_tears_nothing() -> None:
 # --------------------------------------------------------------------------------------------------- failures
 
 
-def _raise(error: BaseException) -> Callable[[], None]:
-    def raising() -> None:
+def _raise(error: BaseException) -> Callable[..., None]:
+    def raising(*args: Any, **kw: Any) -> None:
         raise error
     return raising
 
@@ -438,6 +495,79 @@ def test_a_reader_that_answers_with_another_kind_of_record_gives_read_failed(nam
     reader.change[name] = change
     got = read(book, reader, clock)
     assert codes(got) == ("READ_FAILED",) and nothing_handed_on(got) and "another kind" in got.problems[0].detail
+
+
+def _subclassed(record: Any) -> Any:
+    """The same record, as an instance of a subclass of its type."""
+    kind = type(f"Sub{type(record).__name__}", (type(record),), {})
+    return kind(**{f.name: getattr(record, f.name) for f in fields(record) if f.init})
+
+
+@pytest.mark.parametrize("name", READS)
+def test_a_record_of_a_subclass_of_the_reads_type_gives_read_failed(name: str) -> None:
+    """Juno's K3 review, P3-5 (1): the read takes each record's exact type (``type(r) is``), so a subclass, which may
+    change any field's meaning, is another kind of record."""
+    book, reader, clock = setup(positions={CON: ("AAPL", 100, D("95"))})
+    rest(book, 5001)
+    rest(book, 5002, ref="", order_id=7, status="Cancelled")
+    executed(book, T0 - dt.timedelta(minutes=10))
+    reader.change[name] = _subclassed if name == "account" else (lambda rs: [_subclassed(r) for r in rs])
+    got = read(book, reader, clock)
+    assert codes(got) == ("READ_FAILED",) and nothing_handed_on(got) and "another kind" in got.problems[0].detail
+    assert reader.names() == list(READS[:READS.index(name) + 1])
+
+
+IB_CALLS = {"account": "accountValues", "open_orders": "reqAllOpenOrders", "positions": "reqPositions",
+            "completed_orders": "reqCompletedOrders", "executions": "reqExecutions"}  # the client call behind each read
+
+
+def _over_ibkr(spoil: Callable[[Any], None] = lambda ib: None) -> BrokerReads:
+    """``read_broker`` over the real ``IbkrReader`` and the project's fake client (``fake_ib``): nothing connects."""
+    from fake_ib import API, FakeIB
+
+    from velocity.broker.ibkr import IbkrReader
+
+    clock = Clock()
+    ib = FakeIB(values=[SimpleNamespace(account="DU0000001", tag=tag, value="1000", currency="USD", modelCode="")
+                        for tag in ("TotalCashValue", "SettledCash", "NetLiquidation")])
+    spoil(ib)
+    reader = IbkrReader(ib, now=clock.now, session_start=lambda: OPEN, connected=lambda: True, api=API)
+    linked = LinkStatus(LinkState.CONNECTED, T0, T0, T0, None, 1)
+    return read_broker(reader, mode="PAPER", link=lambda: linked, now=clock.now, session_start=lambda: OPEN,
+                       account_check=lambda a: None, pause=clock.pause)
+
+
+def _client_raises(call: str, error: Exception) -> Callable[[Any], None]:
+    return lambda ib: setattr(ib, call, _raise(error))
+
+
+@pytest.mark.parametrize("name", READS)
+def test_ibkrs_request_error_on_any_read_is_read_failed_not_a_failed_run(name: str) -> None:
+    """Juno's K3 review, P3-1: the Gateway connection sets ``RaiseRequestErrors``, so an IBKR error for one of the five
+    requests raises ib_async's ``RequestError``. ``IbkrReader`` gives it as ``BrokerDataError``, so the run records
+    ``READ_FAILED`` (cleared by the next CLEAN run) instead of leaving ``run()`` as a failed run, which would trip
+    ``STALE_INPUT``. Its text is redacted and no further read is made."""
+    from fake_ib import RequestError
+
+    assert _over_ibkr().complete  # the control: the same read with no error is complete
+    got = _over_ibkr(_client_raises(IB_CALLS[name], RequestError(7, 321, "Error validating request, DU1234567")))
+    assert codes(got) == ("READ_FAILED",) and nothing_handed_on(got) and got.attempts == 1
+    assert [read_name for read_name, _ in got.stamps] == list(READS[:READS.index(name) + 1])
+    detail = got.problems[0].detail
+    assert detail.startswith(f"{name}: BrokerDataError") and "321" in detail and "DU1234567" not in detail
+
+
+def test_any_other_error_under_the_ibkr_reader_still_reaches_the_engine() -> None:
+    """Only IBKR's request error becomes ``READ_FAILED``. Any other exception is a bug and reaches the engine (a failed
+    run). That includes an ``AttributeError`` on an object without its field (Juno's probe): ib_async's read objects
+    always carry every field, so only Velocity's own code can raise it (P3-1's optional part, declined)."""
+    def tagless(ib: Any) -> None:
+        ib.values = [SimpleNamespace(account="DU0000001", value="1", currency="USD")]
+
+    with pytest.raises(AttributeError):
+        _over_ibkr(tagless)
+    with pytest.raises(RuntimeError, match="a bug"):
+        _over_ibkr(_client_raises("reqPositions", RuntimeError("a bug")))
 
 
 # --------------------------------------------------------------------------------------------------- the account stop

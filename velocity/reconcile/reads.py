@@ -1,6 +1,7 @@
 """The ordered broker read of a reconciliation (S14-P03 K3; Rowan's design §5 step 2, §3.1; Juno's S14-P03 reviews
 P1-4, P2-3, P2-5 and P3-7; ARCHITECTURE §5.1 rule 5, §5.3; ADR-016 rules 2 and 6; ADR-018 rule 5; EX-1, EX-3).
-PROPOSED until Juno's review.
+Juno's K3 review: PASS WITH FIXES (docs/reviews/S14-P03_K3_REVIEW_2026-12-17.md); its P3-1, P3-2 and P3-5 fixes are
+PROPOSED until her next diff check.
 
 ``read_broker`` makes five reads in Park 9's order, each stamped (``now()``) before its request: the account, every
 client's open orders, the positions, today's completed orders, then ``executions(session_start)``. A fill between two
@@ -14,11 +15,14 @@ no ``held``, records no items and is never a baseline (P2-5).
   ``ACCOUNT_KIND``, and one the injected ``account_check`` (risk's allow-list check) refuses is ``ACCOUNT_NOT_ALLOWED``.
   No other read is made, so nothing of another account can reach the back-fill. Only the masked id and kind are kept.
 - **A reader that raises** (``ConnectionError``, ``TimeoutError``, ``BrokerDataError``, ``OutsideApiWindow``) or returns a
-  record of another type gives ``READ_FAILED``, with its text redacted. No further read is made.
+  record of another type gives ``READ_FAILED``, with its text redacted. No further read is made. ``IbkrReader`` gives
+  IBKR's request error (ib_async's ``RequestError``) as ``BrokerDataError`` (Juno's K3 review, P3-1), so it is one of
+  them, and this module never names ib_async.
 - **Freshness** (``READ_STALE``): every account, order and position record is stamped at or after its read's stamp, no
-  later than the end of the reads and at most ``READ_MAX_AGE`` before it (``LiveExposure._fresh``'s test), and the stamps
-  never go back. An execution carries no read stamp of its own (its ``known_at`` is when its row or commission arrived),
-  so, as in ``LiveExposure``, the link checks around the reads cover it.
+  later than the end of the reads and at most ``READ_MAX_AGE`` before it (``LiveExposure._fresh``'s test). The stamps
+  never go back, and those of the first four reads strictly increase, as design §7's record and S13-P07's read require
+  (``AFTER_STRICTLY``; K3 review, P3-2). An execution carries no read stamp of its own (its ``known_at`` is when its
+  row or commission arrived), so, as in ``LiveExposure``, the link checks around the reads cover it.
 - **A torn read:** an execution timed at or after ``t_orders − CLOCK_ALLOWANCE`` means a fill came during the reads. All
   five are read again, once; a second torn read is ``READS_TORN``. Before the re-read it waits (the injected ``pause``)
   until that execution is ``CLOCK_ALLOWANCE`` old, at most twice that: Kai's addition, since an immediate re-read is torn
@@ -50,6 +54,12 @@ CLOCK_ALLOWANCE = dt.timedelta(seconds=5)
 KIND_OF_MODE = {"PAPER": "PAPER", "LIVE_READ_ONLY": "LIVE", "LIVE": "LIVE"}  # the account kind each mode may read
 ORDER_METHODS = ("place", "cancel", "amend")
 READS = ("account", "open_orders", "positions", "completed_orders", "executions")  # in this order (P1-4)
+# The reads stamped strictly after the one before them: design §7's record and S13-P07's read refuse equal stamps
+# there (account < open orders < positions < completed orders <= executions), so the read does too (Juno's K3
+# review, P3-2: one rule). The executions read and the end may equal the stamp before them; none may go back. The
+# wall clock (``RealClock.wall``) reads microseconds, and a whole read lies between two stamps, so equal stamps there
+# mean a clock that stood still (INFERRED); the next run reads again.
+AFTER_STRICTLY = ("open_orders", "positions", "completed_orders")
 RECORD_TYPES = {"account": AccountSnapshot, "open_orders": BrokerOrder, "positions": BrokerPosition,
                 "completed_orders": BrokerOrder, "executions": Execution}
 READ_ERRORS = (ConnectionError, TimeoutError, BrokerDataError, OutsideApiWindow)
@@ -71,7 +81,8 @@ class BrokerReads:
     time for every freshness test; with nothing read, the time the link was found down). ``stamps`` are the times taken
     before each read made, in order (present for an empty list too); ``ended_at`` the time after the last one;
     ``attempts`` 0 when nothing was read, else 1 or 2; ``link_states`` the link's state before the reads and after each
-    attempt; ``link`` its status before them. The records are kept only when ``complete``."""
+    attempt; ``link`` its status before them, also when it stopped the read (None only when it was no ``LinkStatus``).
+    The records are kept only when ``complete``."""
 
     mode: str
     as_of: dt.datetime
@@ -180,9 +191,14 @@ def _attempt(reader: BrokerReader, kind: str, mode: str, account_check: AccountC
 
 
 def _stale(attempt: _Attempt, ended: dt.datetime) -> tuple[Problem, ...]:
-    times = [t for _, t in attempt.stamps] + [ended]
-    if any(later < earlier for earlier, later in zip(times, times[1:])):
-        return (Problem("READ_STALE", None, "the clock went back during the reads: their order cannot be shown"),)
+    stamps = [*attempt.stamps, ("end", ended)]
+    for (first, earlier), (then, later) in zip(stamps, stamps[1:]):
+        if later < earlier:
+            return (Problem("READ_STALE", None, "the clock went back during the reads: their order cannot be shown"),)
+        if later == earlier and then in AFTER_STRICTLY:
+            return (Problem("READ_STALE", None, (
+                f"the clock did not move between the {first} and {then} reads: their order cannot be shown (account "
+                "< open orders < positions < completed orders, design §7)")),)
     found = []
     for name, start in attempt.stamps[:4]:  # every read but the executions
         for record in attempt.records[name]:
@@ -215,7 +231,8 @@ def read_broker(reader: BrokerReader, *, mode: str, link: Callable[[], object], 
     before = link()
     states = [_state(before)]
     if not _sendable(before):
-        return BrokerReads(mode, utc(now(), "now"), None, 0, (), None, tuple(states), None, None, (Problem(
+        held = before if isinstance(before, LinkStatus) else None  # its reconnect and fresh-read times (P3-2)
+        return BrokerReads(mode, utc(now(), "now"), None, 0, (), None, tuple(states), held, None, (Problem(
             "LINK_NOT_CONNECTED", None, f"the link is {states[0]}, not CONNECTED after a fresh read: nothing is read "
                                         "(ARCHITECTURE §5.1 rule 5)"),))
     since = utc(session_start(), "session_start")
