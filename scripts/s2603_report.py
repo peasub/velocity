@@ -40,7 +40,8 @@ def lines(archive: Path, today: dt.date) -> list[str]:
         out.append(f"{r.ticker:6} {run.run_id}  asof {r.market_asof} ({age}d, {fresh} by the {STALE_DAYS}-day listing "
                    f"reading)  permission {r.trade_permission}  price {r.price}")
         out.append(f"       folder {folder.get(r.file_name, '?')}; file {r.file_name}; first seen "
-                   f"{r.known_at.isoformat() if r.known_at else '?'}; status {r.status}; confidence {r.confidence}")
+                   f"{r.known_at.isoformat() if r.known_at else '?'}; status {r.status}; publication {r.publication_status}; "
+                   f"confidence {r.confidence}")
         out.append(f"       vetoes {', '.join(r.vetoes) or 'none'}; trade_not_authorized {r.trade_not_authorized}")
         for s in r.setups:
             out.append(f"       {s.name}: {s.state}  entry {s.conditional_entry}  stop {s.stop_reference}  "

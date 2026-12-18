@@ -31,7 +31,7 @@ def report(**over: Any) -> dict[str, Any]:
     d: dict[str, Any] = {
         "schema_version": "stockbro.s2603.v1",
         "run": {"run_id": "S2603_ZZZZ_20261210_R01", "framework": "S2603", "framework_version": "1.0.3",
-                "market_asof": "2026-12-09", "status": "EVIDENCE_QUALIFIED_RESEARCH", "reference_only": True,
+                "market_asof": "2026-12-09", "status": "FINAL_RESEARCH_REPORT", "reference_only": True,
                 "direct_order": False, "generated_at_utc": "2026-12-10T17:00:00+00:00"},
         "instrument": {"ticker": "ZZZZ", "issuer_name": "Zed Corp", "exchange": "NASDAQ", "currency": "USD",
                        "price": 6.27},
@@ -39,7 +39,7 @@ def report(**over: Any) -> dict[str, Any]:
         "execution": {"spot": 6.27, "trade_permission": "NO_TRADE", "vetoes": ["UNVERIFIED_LIQUIDITY"],
                       "trade_not_authorized": True, "setups": [setup(), setup("BREAKOUT", 6.9)]},
         "source_ledger": [],
-        "quality": {"confidence": "LOW", "publication_status": "PENDING_READBACK"},
+        "quality": {"confidence": "LOW"},
         "integrity": {"model_sha256": "a" * 64, "pdf_sha256": "b" * 64, "pdf_drive_url": "x"},
     }
     for path, value in over.items():  # "execution.setups" -> nested; a value of KILL removes the key
@@ -72,9 +72,9 @@ def test_a_good_file_is_read_with_decimal_prices_and_the_reports_own_words() -> 
     assert (r.run_id, r.framework, r.framework_version, r.ticker, r.exchange, r.currency) == (
         "S2603_ZZZZ_20261210_R01", "S2603", "1.0.3", "ZZZZ", "NASDAQ", "USD")
     assert r.market_asof == dt.date(2026, 12, 9) and r.known_at == KNOWN and not r.is_readback
-    assert r.status == "EVIDENCE_QUALIFIED_RESEARCH" and r.reference_only is True and r.direct_order is False
+    assert r.status == "FINAL_RESEARCH_REPORT" and r.reference_only is True and r.direct_order is False
     assert r.trade_permission == "NO_TRADE" and r.trade_not_authorized is True and r.vetoes == ("UNVERIFIED_LIQUIDITY",)
-    assert (r.confidence, r.publication_status) == ("LOW", "PENDING_READBACK")
+    assert (r.confidence, r.publication_status) == ("LOW", None) and not r.not_final
     assert r.integrity == (("model_sha256", "a" * 64), ("pdf_sha256", "b" * 64))  # only the hashes
     assert r.generated_at == dt.datetime(2026, 12, 10, 17, 0, tzinfo=UTC)
     assert len(r.sha256) == 64
@@ -316,3 +316,109 @@ def test_the_input_is_not_changed() -> None:
     before = copy.deepcopy(d)
     read(d)
     assert d == before
+
+
+# ---- Juno's round 1 (S06-P14): P2-1, P2-2, P3-4, P3-5 --------------------------------------------------------------
+
+
+def bad_stop() -> dict[str, Any]:
+    d = report()
+    d["execution"]["setups"][0]["stop_reference"] = 6.0  # above the entry 5.8: refused
+    return d
+
+
+def test_p2_1_a_refused_original_with_a_good_readback_is_not_served_from_the_copy() -> None:
+    original = read(bad_stop(), NAME)
+    readback = read(report(), "ZZZZ_S2603_TYPED_REPORT_READBACK.json")
+    assert not original.ok and readback.ok
+    found, refused = s2603.runs([original, readback])
+    assert found == [] and len(refused) == 2
+    by_name = {r.file_name: r for r in refused}
+    assert "LEVEL_ORDER" in codes(by_name[NAME]) and codes(by_name["ZZZZ_S2603_TYPED_REPORT_READBACK.json"]) == {
+        "READBACK_DIFFERS"}
+
+
+def test_p2_1_a_good_original_with_a_refused_sibling_is_set_aside_whole() -> None:
+    good = read(report(), NAME)
+    sibling = read(report(**{"instrument.exchange": "TSX"}), "ZZZZ_S2603_TYPED_REPORT__tsx.json")
+    assert good.ok and not sibling.ok
+    found, refused = s2603.runs([good, sibling])
+    assert found == [] and len(refused) == 2
+    assert codes(next(r for r in refused if r.file_name == NAME)) == {"RUN_ID_CONFLICT"}
+    assert "NOT_US_LISTING" in codes(next(r for r in refused if r.file_name != NAME))
+
+
+def test_p2_1_a_refused_readback_beside_a_good_original_sets_the_run_aside() -> None:
+    found, refused = s2603.runs([read(report(), NAME), read(bad_stop(), "Z_TYPED_REPORT_READBACK.json")])
+    assert found == [] and {c for r in refused for c in codes(r)} >= {"READBACK_DIFFERS", "LEVEL_ORDER"}
+
+
+def test_p2_1_other_runs_are_still_served_and_a_file_without_a_run_id_is_refused_alone() -> None:
+    other = read(report(**{"run.run_id": "R_OTHER", "instrument.ticker": "OOOO"}), "o.json")
+    noid = read(report(**{"run.run_id": KILL}), "n.json")
+    found, refused = s2603.runs([read(report(), NAME), read(bad_stop(), "x.json"), other, noid])
+    assert [r.run_id for r in found] == ["R_OTHER"] and sorted(r.file_name for r in refused) == [NAME, "n.json", "x.json"]
+
+
+@pytest.mark.parametrize("status", ["QMS_BLOCKED_UNPUBLISHED", "UNPUBLISHED", "qms_blocked", "FINAL_BLOCKED_REPORT"])
+def test_p2_2_a_blocked_or_unpublished_status_is_refused_but_carried(status: str) -> None:
+    r = read(report(**{"run.status": status}))
+    assert not r.ok and codes(r) == {"STATUS_BLOCKED"} and r.status == status  # recorded, not hidden
+    assert s2603.runs([r])[0] == [] and s2603.runs([r])[1] == [r]
+
+
+def test_p2_2_a_blocked_publication_status_is_refused_too() -> None:
+    assert codes(read(report(**{"quality.publication_status": "QMS_BLOCKED"}))) == {"STATUS_BLOCKED"}
+
+
+@pytest.mark.parametrize("status,publication", [
+    ("EVIDENCE_QUALIFIED_RESEARCH", None), ("EVIDENCE_QUALIFIED_RESEARCH_PENDING_PUBLICATION", None),
+    ("FINAL_RESEARCH_ASSESSMENT_EVIDENCE_QUALIFIED", None), ("final_research_report", None),
+    ("FINAL_RESEARCH_REPORT", "PENDING_READBACK"), ("FINAL_RESEARCH_REPORT", "PENDING_DRIVE_AND_SHEET_READBACK"),
+    ("EVIDENCE_QUALIFIED_RESEARCH", "PENDING_READBACK")])
+def test_p2_2_a_status_outside_the_final_set_is_a_warning_not_a_refusal(status: str, publication: str | None) -> None:
+    d = report(**{"run.status": status})
+    if publication:
+        d["quality"]["publication_status"] = publication
+    r = read(d)
+    assert r.ok and r.not_final and codes(r, errors=False) == {"STATUS_NOT_FINAL"} and r.publication_status == publication
+    found, _ = s2603.runs([r])
+    assert len(found) == 1  # carried: the ADR-010 change decides how not-final runs are served
+
+
+def test_p2_2_a_final_status_has_no_warning_and_the_set_is_the_small_explicit_one() -> None:
+    assert s2603.FINAL_STATUSES == {"FINAL_RESEARCH_REPORT"}
+    r = read(report())
+    assert r.ok and not r.not_final and not r.issues
+    assert not read(report(**{"quality.publication_status": "PUBLISHED"})).not_final
+    assert "Rowan" in (s2603.__doc__ or "") and "never verified" in (s2603.__doc__ or "")
+
+
+def test_p2_2_a_missing_status_is_not_final() -> None:
+    assert read(report(**{"run.status": KILL})).not_final
+
+
+def test_p3_4_target_two_not_above_target_one_warns_and_is_kept() -> None:
+    for t2 in (7.8, 6.0):  # target 1 is 7.8
+        d = report()
+        d["execution"]["setups"][0]["target2_6m"] = t2
+        r = read(d)
+        assert r.ok and codes(r, errors=False) == {"TARGET2_ORDER"} and r.setups[0].target2_6m == Decimal(str(t2))
+    assert not read(report()).issues
+
+
+def test_p3_4_a_stop_below_the_far_fraction_of_the_entry_warns() -> None:
+    assert s2603.STOP_FAR_FRACTION == Decimal("0.5")
+    d = report()
+    d["execution"]["setups"][0]["stop_reference"] = 2.9  # exactly half of 5.8: not far
+    assert not read(d).issues
+    d["execution"]["setups"][0]["stop_reference"] = 2.89
+    r = read(d)
+    assert r.ok and codes(r, errors=False) == {"STOP_FAR"} and r.setups[0].stop_reference == Decimal("2.89")
+
+
+def test_p3_5_a_missing_generated_at_warns_and_the_date_check_still_runs() -> None:
+    r = read(report(**{"run.generated_at_utc": KILL}))
+    assert r.ok and codes(r, errors=False) == {"GENERATED_AT_MISSING"} and r.generated_at is None
+    assert "BAD_TIME" in codes(read(report(**{"run.generated_at_utc": KILL, "run.market_asof": "2026-12-19"})))
+    assert "GENERATED_AT_MISSING" not in codes(read(report()), errors=False)

@@ -18,15 +18,32 @@ Fail closed (a refused report has ``ok`` False and is never listed as a run):
   operator decision D1);
 - a setup price (watch zone, entry, stop, targets) is missing, not a JSON number, not above zero, or above
   ``MAX_PRICE``; the stop is not below the entry; or target 1 is not above the entry;
-- the report is dated after the time Velocity first had it (a clock error: ``BAD_TIME``).
+- the report is dated after the time Velocity first had it (a clock error: ``BAD_TIME``);
+- its ``run.status`` or ``quality.publication_status`` says it is blocked or unpublished (``STATUS_BLOCKED``: any status
+  holding ``BLOCKED`` or ``UNPUBLISHED``, such as ``QMS_BLOCKED_UNPUBLISHED``).
+
+**Status is recorded, and not final is a warning** (Juno's S06-P14 round 1, P2-2). ``STATUS_NOT_FINAL`` is raised for a
+``run.status`` outside ``FINAL_STATUSES`` and for a ``quality.publication_status`` that starts with ``PENDING`` (the
+real fresh runs, NEXT and PACB, carry one). The parser neither serves nor hides such a report: **how ``PENDING_*`` and
+other not-final runs may be served is Rowan's ADR-010 change to decide**, not this module.
+
+Other warnings, all kept beside the levels the report gave, never repaired: ``WATCH_ZONE_INVERTED``,
+``TARGET2_ORDER`` (target 2 not above target 1), ``STOP_FAR`` (the stop below ``STOP_FAR_FRACTION`` of the entry: a
+stop that far away is not a usable risk level), ``GENERATED_AT_MISSING`` (without ``run.generated_at_utc`` only the
+``market_asof`` date is checked against the first-seen time, so a close dated the first-seen day passes at any hour),
+``PRICE_FROM_SPOT`` and ``PRICE_MISSING``. The ``integrity`` hashes are recorded as given, **never verified** against
+the file, the QM audit or the receipt.
 
 Prices are read with ``parse_float=Decimal``, so no float ever stands in for a price (ADR-007). A report's own
 inconsistency that does not touch the levels it gives (a watch zone whose low is above its high) is kept as a
 warning, never repaired.
 
 **A READBACK copy is the same run** (same ``run_id``), never a second one: ``runs`` keeps the original as the run's
-report and lists the READBACK beside it. A READBACK whose levels or permission differ from the original sets the run
-aside (``READBACK_DIFFERS``), as does a second, different file under the same ``run_id`` (``RUN_ID_CONFLICT``).
+report and lists the READBACK beside it. Files are grouped by ``run_id`` whether they pass or not, and a run whose own
+files disagree is set aside whole, never served from the file that passes (Juno's round 1, P2-1): a READBACK whose
+levels or permission differ from the original (``READBACK_DIFFERS``), a second, different file under the same ``run_id``
+(``RUN_ID_CONFLICT``), and any file of the run that is refused (the others get ``RUN_ID_CONFLICT``, or
+``READBACK_DIFFERS`` when a READBACK is one side).
 """
 
 from __future__ import annotations
@@ -49,6 +66,12 @@ FRAMEWORK = "S2603"
 # case-insensitively with spaces collapsed; anything else, TSX and TSXV included, is refused (fail closed).
 US_EXCHANGES = frozenset({"NASDAQ", "NYSE", "NYSE AMERICAN", "NYSE ARCA", "CBOE BZX"})
 MAX_PRICE = Decimal("1000000")  # a value range checked where data enters (S08-P08 lesson); no US stock trades there
+# Statuses that need no warning. Small and explicit on purpose; anything else, and any publication_status starting
+# PENDING, is STATUS_NOT_FINAL. Whether a not-final run may be served is the ADR-010 change's to decide (Rowan).
+FINAL_STATUSES = frozenset({"FINAL_RESEARCH_REPORT"})
+BLOCKED_WORDS = ("BLOCKED", "UNPUBLISHED")  # in run.status or quality.publication_status: refused (STATUS_BLOCKED)
+PENDING_PREFIX = "PENDING"
+STOP_FAR_FRACTION = Decimal("0.5")  # a stop below this share of the entry is STOP_FAR (a warning, never a refusal)
 CLOCK_TOLERANCE = dt.timedelta(minutes=5)  # a report's own generated_at_utc may lead its first-seen time by this
 _SETUP_PRICES = ("watch_zone_low", "watch_zone_high", "conditional_entry", "stop_reference", "target1_6m",
                  "target2_6m")
@@ -59,8 +82,9 @@ _FILE_KEY = "TYPED_REPORT"
 @dataclass(frozen=True)
 class Issue:
     code: str  # errors: NOT_JSON, WRONG_SCHEMA, MISSING, MALFORMED, NOT_REFERENCE_ONLY, NOT_US_LISTING, NOT_USD,
-    #            BAD_LEVEL, LEVEL_ORDER, BAD_TIME, RUN_ID_CONFLICT, READBACK_DIFFERS;
-    #            warnings: WATCH_ZONE_INVERTED, PRICE_FROM_SPOT, PRICE_MISSING
+    #            BAD_LEVEL, LEVEL_ORDER, BAD_TIME, STATUS_BLOCKED, RUN_ID_CONFLICT, READBACK_DIFFERS;
+    #            warnings: WATCH_ZONE_INVERTED, TARGET2_ORDER, STOP_FAR, STATUS_NOT_FINAL, GENERATED_AT_MISSING,
+    #            PRICE_FROM_SPOT, PRICE_MISSING
     where: str
     detail: str
     error: bool
@@ -116,6 +140,11 @@ class Report:
     @property
     def ok(self) -> bool:
         return not any(i.error for i in self.issues)
+
+    @property
+    def not_final(self) -> bool:
+        """True when the report carries ``STATUS_NOT_FINAL``."""
+        return any(i.code == "STATUS_NOT_FINAL" for i in self.issues)
 
 
 @dataclass(frozen=True)
@@ -228,7 +257,9 @@ def _parse(data: dict[str, Any], base: Report) -> Report:
     if reference_only is False or direct_order is True:  # a report that is not reference only is refused (RI-3)
         err("NOT_REFERENCE_ONLY", "run", "reference_only must be true and direct_order false")
     generated_at = None
-    if run.get("generated_at_utc") is not None:
+    if run.get("generated_at_utc") is None:
+        warn("GENERATED_AT_MISSING", "run.generated_at_utc", "absent: only market_asof is checked against first-seen")
+    else:
         try:
             parsed = dt.datetime.fromisoformat(str(run["generated_at_utc"]).replace("Z", "+00:00"))
             generated_at = parsed.astimezone(dt.timezone.utc) if parsed.tzinfo else None
@@ -267,6 +298,15 @@ def _parse(data: dict[str, Any], base: Report) -> Report:
     setups = _setups(execution.get("setups"), err, warn)
     quality = data.get("quality") if isinstance(data.get("quality"), dict) else {}
     integrity_block = data.get("integrity") if isinstance(data.get("integrity"), dict) else {}
+    status = text(run, "status", "run", False)
+    publication = quality.get("publication_status") if isinstance(quality.get("publication_status"), str) else None
+    shown = " ".join(x for x in (status, publication or "") if x).upper()
+    if any(word in shown for word in BLOCKED_WORDS):
+        err("STATUS_BLOCKED", "run.status", f"status {status[:60]!r} / publication {str(publication)[:60]!r} says "
+                                            "blocked or unpublished")
+    elif status not in FINAL_STATUSES or (publication or "").upper().startswith(PENDING_PREFIX):
+        warn("STATUS_NOT_FINAL", "run.status", f"status {status[:60]!r}, publication_status "
+                                               f"{str(publication)[:60]!r}: not a final, published report")
 
     if base.known_at is not None:  # a report dated after Velocity first had it is a clock error: never served
         if market_asof is not None and market_asof > base.known_at.date():
@@ -280,7 +320,7 @@ def _parse(data: dict[str, Any], base: Report) -> Report:
     ok = not any(i.error for i in issues)
     return dataclasses.replace(
         base, run_id=run_id, framework=framework, framework_version=text(run, "framework_version", "run", False),
-        market_asof=market_asof, generated_at=generated_at, status=text(run, "status", "run", False),
+        market_asof=market_asof, generated_at=generated_at, status=status,
         reference_only=reference_only, direct_order=direct_order, ticker=ticker,
         issuer_name=text(instrument, "issuer_name", "instrument", False), exchange=exchange, currency=currency,
         price=price, setups=setups if ok else (), trade_permission=permission, trade_not_authorized=authorized,
@@ -323,6 +363,11 @@ def _setups(value: Any, err: Any, warn: Any) -> tuple[Setup, ...]:
             err("LEVEL_ORDER", where, "stop_reference must be below conditional_entry")
         if prices["target1_6m"] <= prices["conditional_entry"]:
             err("LEVEL_ORDER", where, "target1_6m must be above conditional_entry")
+        if prices["target2_6m"] <= prices["target1_6m"]:
+            warn("TARGET2_ORDER", where, "target2_6m is not above target1_6m; kept as the report gave it")
+        if prices["stop_reference"] < prices["conditional_entry"] * STOP_FAR_FRACTION:
+            warn("STOP_FAR", where, f"stop_reference is below {STOP_FAR_FRACTION * 100:.0f}% of conditional_entry: not a usable "
+                                    "risk level; kept as the report gave it")
         if prices["watch_zone_low"] > prices["watch_zone_high"]:
             warn("WATCH_ZONE_INVERTED", where, "watch_zone_low is above watch_zone_high; kept as the report gave it")
         setups.append(Setup(
@@ -346,18 +391,35 @@ def _with(report: Report, issue: Issue) -> Report:
 
 
 def runs(reports: Iterable[Report]) -> tuple[list[Run], list[Report]]:
-    """(runs, refused): one ``Run`` per ``run_id`` among the reports that pass, and every report that does not (with
-    its reasons), the sets that conflict included. A READBACK is part of its run, never a run of its own; two
-    different originals under one ``run_id`` (``RUN_ID_CONFLICT``), or a READBACK that differs from its original
-    (``READBACK_DIFFERS``), set the whole run aside. Sorted by ticker, then ``market_asof``, then ``run_id``."""
-    refused = [r for r in reports if not r.ok]
+    """(runs, refused): one ``Run`` per ``run_id`` whose files all pass, and every report that is not served, with its
+    reasons. Reports are grouped by ``run_id`` **whether they pass or not**: a run whose own files disagree is set aside
+    whole and never served from the file that passes (Juno's S06-P14 round 1, P2-1). A READBACK is part of its run,
+    never a run of its own. The group is set aside when:
+    - any of its files is refused (the others get ``RUN_ID_CONFLICT``, or ``READBACK_DIFFERS`` when one side is a
+      READBACK);
+    - two different originals carry the ``run_id`` (``RUN_ID_CONFLICT``);
+    - a READBACK differs from the original in identity, permission, vetoes or levels (``READBACK_DIFFERS``).
+    A file with no readable ``run_id`` is refused on its own. Sorted by ticker, ``market_asof`` and ``run_id``."""
+    refused: list[Report] = []
     by_run: dict[str, list[Report]] = {}
     for r in reports:
-        if r.ok:
+        if r.run_id:
             by_run.setdefault(r.run_id, []).append(r)
+        else:
+            refused.append(r)
     active: list[Run] = []
     for run_id, group in sorted(by_run.items()):
         group.sort(key=lambda r: (r.known_at or dt.datetime.max.replace(tzinfo=dt.timezone.utc), r.file_name))
+        bad = [r for r in group if not r.ok]
+        if bad:
+            why = ", ".join(sorted({i.code for r in bad for i in r.issues if i.error}))
+            for r in group:
+                if r.ok:
+                    code = "READBACK_DIFFERS" if r.is_readback or any(x.is_readback for x in bad) else "RUN_ID_CONFLICT"
+                    r = _with(r, Issue(code, "run.run_id", f"another file of {run_id} is refused ({why}): the whole "
+                                       "run is set aside", True))
+                refused.append(r)
+            continue
         originals = [r for r in group if not r.is_readback]
         readbacks = [r for r in group if r.is_readback]
         if len({r.sha256 for r in originals}) > 1:
@@ -398,14 +460,26 @@ class ArchiveRead:
     problems: list[str] = field(default_factory=list)
 
 
+def json_files(folder: Path) -> list[Path]:
+    """The regular ``.json`` files of ``folder``, the extension in any case (``a.JSON`` too), in name order. Raises
+    ``OSError`` when the folder cannot be listed."""
+    return [p for p in sorted(Path(folder).iterdir())
+            if p.suffix.lower() == ".json" and not p.name.startswith(".") and p.is_file()]
+
+
 def read_archive(archive: Path) -> ArchiveRead:
     """Every typed report in the archive, each read with the time Velocity first had it (``archive.first_seen``). Only
     reads: no lock, no write. A file with no valid first-seen record is listed in ``unrecorded`` and not read."""
     archive = Path(archive)
     seen, problems = first_seen(archive)
     found = ArchiveRead(problems=list(problems))
-    for path in sorted(archive.glob("*.json")) if archive.is_dir() else []:
-        if not path.is_file() or not is_typed_report_name(path.name):
+    try:
+        files = json_files(archive) if archive.is_dir() else []
+    except OSError as exc:
+        found.problems.append(f"the archive cannot be listed ({type(exc).__name__}); no report was read")
+        return found
+    for path in files:
+        if not is_typed_report_name(path.name):
             continue
         try:
             raw = path.read_bytes()

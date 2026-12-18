@@ -66,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
           f"refused by the parser {len(r.invalid)}, recorded without a copy {len(r.adopted)}")
     for name, codes in sorted(r.invalid.items()):
         print(f"NOTE  {name}: {', '.join(codes)} (archived; the parser will not serve it)")
+    for line in r.skipped:
+        print(f"NOTE  skipped (not copied): {line}")
     for w in r.warnings:
         print(f"WARN  {w}")
     return 0

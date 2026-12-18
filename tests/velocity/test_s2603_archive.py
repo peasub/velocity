@@ -38,8 +38,8 @@ def put(source: Path, folder: str, name: str, content: object) -> Path:
 
 def run_folder(source: Path, folder: str = FOLDER, ticker: str = "ZZZZ", **over: Any) -> None:
     put(source, folder, f"{ticker}_S2603_TYPED_REPORT.json", report(**over))
-    put(source, folder, f"{ticker}_S2603_QM_AUDIT.json", {"qm": "pass"})
-    put(source, folder, f"{ticker}_S2603_POSTPUBLICATION_RECEIPT.json", {"receipt": 1})
+    put(source, folder, f"{ticker}_S2603_QM_AUDIT.json", {"qm": ticker})
+    put(source, folder, f"{ticker}_S2603_POSTPUBLICATION_RECEIPT.json", {"receipt": ticker})
 
 
 def manifest(archive: Path) -> list[dict[str, Any]]:
@@ -246,7 +246,7 @@ def test_a_readback_is_archived_and_read_as_part_of_its_run(tmp_path: Path) -> N
     assert {e["is_readback"] for e in manifest(arc) if e["kind"] == "typed_report"} == {True, False}
     found, refused = s2603.runs(s2603.read_archive(arc).reports)
     assert len(found) == 1 and not refused and len(found[0].readbacks) == 1
-    assert found[0].report.status == "EVIDENCE_QUALIFIED_RESEARCH"  # the original, not the readback
+    assert found[0].report.status == "FINAL_RESEARCH_REPORT"  # the original, not the readback
 
 
 def test_the_source_is_only_read(tmp_path: Path) -> None:
@@ -281,3 +281,74 @@ def test_the_script_finds_the_source_without_a_personal_path(tmp_path: Path) -> 
     assert "—" in mod.S_SERIES  # the folder name holds an em dash
     code = Path(mod.__file__).read_text(encoding="utf-8") + Path(sa.__file__).read_text(encoding="utf-8")
     assert "/Users/" not in code
+
+
+# ---- Juno's round 1 (S06-P14): P3-1, P3-2, P3-3 --------------------------------------------------------------------
+
+
+def test_p3_1_an_upper_case_json_extension_is_archived_lower_case_read_and_adopted(tmp_path: Path) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    typed = put(src, FOLDER, "ZZZZ_S2603_TYPED_REPORT.JSON", report())
+    result = mirror_at(src, arc, lambda: NOW)
+    assert result.copied == [sa.archived_name(FOLDER, typed.name)] and result.copied[0].endswith(".json")
+    assert (arc / result.copied[0]).read_bytes() == typed.read_bytes()  # the bytes are exact
+    found = s2603.read_archive(arc)
+    assert [r.ticker for r in found.reports] == ["ZZZZ"] and not found.unrecorded
+    # a file put into the archive by hand with an upper-case extension is recorded and read too
+    (arc / "S2603_X_1__HAND_TYPED_REPORT.JSON").write_bytes(json.dumps(report(**{"run.run_id": "HAND"})).encode())
+    assert mirror_at(None, arc, lambda: NOW + dt.timedelta(hours=1)).adopted == ["S2603_X_1__HAND_TYPED_REPORT.JSON"]
+    assert sorted(r.run_id for r in s2603.read_archive(arc).reports) == ["HAND", "S2603_ZZZZ_20261210_R01"]
+
+
+def test_p3_2_an_unreadable_run_folder_is_reported_and_skipped_never_stops_the_run(tmp_path: Path) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    run_folder(src, "S2603 AAAA 1")
+    run_folder(src, "S2603 BBBB 2", "BBBB", **{"run.run_id": "R_B"})
+    run_folder(src, "S2603 CCCC 3", "CCCC", **{"run.run_id": "R_C"})
+    locked_folder = src / "S2603 BBBB 2"
+    locked_folder.chmod(0)
+    try:
+        result = mirror_at(src, arc, lambda: NOW)
+    finally:
+        locked_folder.chmod(0o755)
+    assert len(result.copied) == 6 and any("S2603 BBBB 2: cannot be listed" in w for w in result.warnings)
+    assert len(manifest(arc)) == 6 and {e["source_folder"] for e in manifest(arc)} == {"S2603 AAAA 1", "S2603 CCCC 3"}
+    again = mirror_at(src, arc, lambda: NOW + dt.timedelta(hours=1))  # the folder is back: archived at the later time
+    assert len(again.copied) == 3 and again.already == 6 and not again.warnings
+    assert {e["archived_at"] for e in manifest(arc) if e["source_folder"] == "S2603 BBBB 2"} == {
+        (NOW + dt.timedelta(hours=1)).isoformat()}
+
+
+def test_p3_2_what_was_copied_is_recorded_even_when_the_run_stops_half_way(tmp_path: Path) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    run_folder(src)
+    real = sa._copy
+    calls = []
+
+    def stop_on_second(s: Path, t: Path, d: str) -> bool:
+        calls.append(s)
+        if len(calls) == 2:
+            raise RuntimeError("the disk went away")
+        return real(s, t, d)
+
+    with mock.patch.object(sa, "_copy", stop_on_second), pytest.raises(RuntimeError):
+        mirror_at(src, arc, lambda: NOW)
+    assert len(list(arc.glob("*.json"))) == 1 and len(manifest(arc)) == 1  # the copied file has its record
+
+
+def test_p3_3_files_that_look_like_reports_but_are_not_kept_are_listed_never_copied(tmp_path: Path) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    run_folder(src)
+    put(src, FOLDER, "publication_receipt.json", {"receipt": 1})                 # name looks like a receipt
+    put(src, FOLDER, "SPWR_FINAL_RESEARCH_TYPED.json", {"schema_version": "stockbro.s2603.v1"})
+    put(src, FOLDER, "pilot.json", {"schema_version": "S2603_PILOT"})             # carries a schema_version
+    put(src, FOLDER, "model_input.json", {"x": 1})                                # plain: not listed
+    put(src, FOLDER, "notes.json", [1, 2])                                        # not an object: not listed
+    put(src, FOLDER, "broken.json", b"{nope")                                     # unreadable JSON: not listed
+    result = mirror_at(src, arc, lambda: NOW)
+    assert len(result.copied) == 3
+    names = sorted(x.split(": ")[0] for x in result.skipped)
+    assert names == [f"{FOLDER}/SPWR_FINAL_RESEARCH_TYPED.json", f"{FOLDER}/pilot.json",
+                     f"{FOLDER}/publication_receipt.json"]
+    assert any("schema_version 'stockbro.s2603.v1'" in x for x in result.skipped)
+    assert sorted(p.name for p in arc.glob("*.json")) == sorted(result.copied)  # none of them was copied
