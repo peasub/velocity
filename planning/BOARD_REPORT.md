@@ -2,7 +2,7 @@
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
 ## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- S06-P10 · Switch on report requests, and S06-P02's follow-ups (Juno's round 2) (asked 2026-12-09)
+- S06-P14 · SI2601's S2603 typed reports: read the new research format from the reorganized folder (local) (asked 2026-12-18)
 
 ## Inbox ideas (0)
 - none
@@ -25,5 +25,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-11-29T18:04:17.858Z)
-- none
+## New comments (1 after 2026-12-18T01:28:47.779Z)
+- 2026-12-18T04:03:23.687Z Pouria Saheb on 'S06-P14 · SI2601's S2603 typed reports: read the new research format from the reorganized folder (local)': what do you want me to do?
