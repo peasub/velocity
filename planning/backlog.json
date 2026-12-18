@@ -5205,7 +5205,7 @@
         {
           "id": "S06-P13",
           "title": "SI2601's Ticker Repository: a read-only US watch list, the names with levels, and the T3 count (local)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "where": "local",
@@ -5229,6 +5229,10 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "Juno's round 1 (docs/reviews/S06-P13_REVIEW_2026-12-16.md, PASS WITH FIXES): F1 (P2, Kai; Juno diff check) aliases fold only under a US-venue allow-list, not a non-US deny-list, with the probe as a test; mechanical (Kai; Nova checks): F4 refuse ISO week dates (M15), F5 remove or reach the dead 'portfolio' clause (M1), F7 label names absent from the 2026-10-12 reference as possibly new and point to S13-P06's refresh, F8 tests (chain merge A-B-C, a bad second duplicate, a no-level/holding-field guard, a reference encoding error refused with exit 2), F9 the DATA_CONTRACTS bullet flipped from PROPOSED once Juno passes F1 (Nova); F6 optional (future fetched_at, snapshot age in the CLI); F2, F3 done by Nova in the note's Changes",
               "done": false
             }
           ],
@@ -5261,9 +5265,22 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Built (local). Nova read the tab through the Google Sheets connector (read-only, no secret in any file; the Portfolio status column is not read) and saved a snapshot outside the repo (~/velocity-data/si2601/, 157 rows, SHA-256 52d14123...). Kai (Sonnet high) built velocity/research/ticker_repository.py and scripts/si2601_watchlist.py (e9b912f): 144 US names admitted, 13 refused (3 Canadian, 2 OTC, 1 warrant, 7 not in the US reference: GREY, METX, OBI, TELL, UNG, URA, UVIX), 60 aliases folded, 0 merges; 32 new tests. Sage's counts (docs/research/SI2601_LEVELS_AND_T3_COUNT_2026-12-09.md): 15 names have a run with entry and exit levels (11 of the 23), but 0 are fresh today: SI2601 has written no BOT DATA file since 2026-11-09. T3: no ticker carries two companies; AIRO, ARRY and DFLI carry two keys of one company (a run with an ISIN, a later one without), placed on S11-P06. Waits for Juno (Sonnet high)."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 PASS WITH FIXES (07e2622; no P0/P1). Recomputed: 144 admitted, 13 refused, 60 folded, 0 merges; 15 tickers with levels, 11 of the 23; 0 fresh (BOT DATA); T3 3 same-company splits, 0 two-company. F1 (P2): an alias under a venue label outside the deny-list still folds or merges (probe: 'GGG / TSX VENTURE' merged a GGG row away); fix with a US allow-list. Mechanical: F2-F5, F7-F9; F6 optional. 14 of 16 mutants killed (M1, M15 survive: F5, F4). Kai's GREY/METX/OBI/TELL guess corrected: Canadian or delisted, all rightly refused."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "F2 and F3 corrected in the note's Changes section. Kai takes F1 and the mechanical code and test fixes after his S06-P14 step; Juno then diff-checks F1."
             }
-          ],
-          "review_since": "2026-12-09"
+          ]
         },
         {
           "id": "S06-P14",
@@ -22500,6 +22517,18 @@
         "by": "nova",
         "item": "S06-P14",
         "did": "Recorded the operator's S06-P10 answer; found the S2603 run folders on Drive; summarized all 16 typed reports read-only (all NO_TRADE); placed S06-P14 and asked the operator about NO_TRADE on paper."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "juno",
+        "item": "S06-P13",
+        "did": "Round 1 review PASS WITH FIXES (07e2622): F1 P2, F2-F9 P3, counts recomputed, 14/16 mutants killed; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S06-P13",
+        "did": "F2 and F3 corrected in Sage's note (dated Changes)."
       }
     ],
     "last_weekly": "2026-W51"

@@ -44,3 +44,9 @@
 - S13-P06 and the paper loop: today the candidate count is 0, not 11. Paper plumbing can start, but entries need fresh runs; the producer's 31-day silence is the blocker (operator/producer question, not code).
 - Request new runs for the 12 names without levels, starting with the highest-hit ones (HII, PODD, LNG, VG, SRE): PROPOSED.
 - T3: keep the veto; consider whether ISIN-less reruns of the same company (3 of 3 hits) should merge: PROPOSED to Rowan/Kai.
+
+## Changes
+- **2026-12-18 (Nova, Juno's S06-P13 round 1 F2, F3; `docs/reviews/S06-P13_REVIEW_2026-12-16.md`):**
+  - F2: the newest valid run is **SPWR**, generated 2026-11-09T20:36Z (valid, but with no entry level), not ARRY. ARRY (2026-11-08T22:18Z) is the newest run *with levels*. The "0 fresh today" result is unchanged.
+  - F3: "11 of the 23 with levels" counts any valid run with levels, not the run the provider would serve. TLX's levels come from an older USD run (its newest run is priced in A$), and ATLX's and UMAC's are September runs. So 11 is an upper bound on names that a fresh run of the same kind would make servable.
+  - Context: since 2026-11-10 SI2601 publishes company research as S2603 typed reports in a new Drive folder (operator, 2026-12-18, on S06-P10). This note's "0 fresh" holds for BOT DATA only; S06-P14 reads the new format, and the levels count is redone there.
