@@ -11653,7 +11653,7 @@
         {
           "id": "S13-P12",
           "title": "Account-id mask check on the real paper account (local)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Vera (tester)",
           "estimate": "1 session",
           "where": "local",
@@ -11661,11 +11661,11 @@
           "tasks": [
             {
               "t": "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
-              "done": false
+              "done": true
             },
             {
               "t": "The id is read only in memory, through a read-only connection (readonly=True) to the paper Gateway from this local session (ADR-014); it is never printed, written to a file, note, log or commit",
-              "done": false
+              "done": true
             },
             {
               "t": "If it prints False: widen the shape with a test that uses a made-up id of the same shape, never the real one",
@@ -11674,11 +11674,24 @@
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
+            },
+            {
+              "t": "The fix (Kai, Opus xhigh, floor 1: the ledger's ACCOUNT_IN_CLEAR guard): widen every account-id pattern (velocity/reporting/redact.py _ACCOUNT, used by mask_account, mask_accounts and velocity.ledger.log.ACCOUNT_IN_CLEAR; scripts/ibkr_check.mask; scripts/trello_sync.ACCOUNT_LIKE; velocity/broker/types masked) to the real shape, an optional capital letter after DU or DF before the digits, with tests that use only a made-up id of that shape; then re-run the True/False check (Nova); Juno reviews (Opus xhigh)",
+              "done": false
             }
           ],
           "acceptance": [
             "The check prints True (after any widening), recorded in a signed note that holds no id",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Nova ran Vera's check (local). The id was read in memory only, from the paper Gateway's IBC log on the iMac over SSH (a window title; no API connection was needed), piped straight into the check, which printed only True/False. Result: False for both scripts/trello_sync.mask_keys and velocity.reporting.redact (and so velocity.ledger.log.ACCOUNT_IN_CLEAR): the real paper id has a letter between 'DU' and the digits, a shape no pattern covers. Logs, alerts, the ledger guard and the board would show it in clear. Fix placed as a task (Kai, Opus xhigh)."
+            }
           ]
         },
         {
@@ -22584,6 +22597,12 @@
         "by": "juno",
         "item": "S06-P14",
         "did": "Round 1 review of the mirror and parser PASS WITH FIXES (42c633d): P2-1, P2-2, P3-1..P3-6; counts recomputed; 19/19 mutants killed; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S13-P12",
+        "did": "Ran the account-id mask check in memory (True/False only): False for mask_keys and redact; placed the pattern fix for Kai (Opus xhigh)."
       }
     ],
     "last_weekly": "2026-W51"
