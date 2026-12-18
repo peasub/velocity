@@ -10418,7 +10418,7 @@
         {
           "id": "S18-P11",
           "title": "AGENTS.md and the role files: the iMac wording after the operator's remote-access words (Ari; Juno checks)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Ari (agent resources) + Juno (reviewer)",
           "estimate": "0.5 session",
           "where": "local",
@@ -10426,21 +10426,30 @@
           "tasks": [
             {
               "t": "Ari words AGENTS.md's iMac line as 'Velocity may use the iMac' (the operator, 2026-12-05: \"you have permission to access the imac remotley. there is no such a law. you have full access.\"), and adds to V1's list: V1's files and jobs on the iMac stay read-only, secrets never copied (Juno S18-P10 round 2, R2-6 a, b)",
-              "done": false
+              "done": true
             },
             {
               "t": "The role files' V1 safety line ('never edit, run, ssh, deploy…' its iMac runtime) is aligned with AGENTS.md as far as the operator's words reach; Ari re-pins the role files (tests/test_team_roster.py --pin) (R2-6 c)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno checks the diff (MODEL_POLICY rule 4: AGENTS.md and role files); Nova never edits AGENTS.md herself (rule 5), the 2026-12-05 edit was Nova's and is reviewed here",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
-            "AGENTS.md and every role file agree on the iMac and V1, quoting the operator",
-            "The roster test passes after the re-pin",
-            "Checked by Juno"
+            {
+              "t": "AGENTS.md and every role file agree on the iMac and V1, quoting the operator",
+              "done": true
+            },
+            {
+              "t": "The roster test passes after the re-pin",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
           ],
           "notes": [
             {
@@ -10449,6 +10458,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Placed by Nova from Juno's S18-P10 round 2, R2-6, for Atlas to confirm. It does not hold S18-P10 open."
+            },
+            {
+              "date": "2026-12-16",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE. Ari (Sonnet high) reworded AGENTS.md ('Velocity may use the iMac', within the operator's 2026-12-04 and 2026-12-05 words; V1's files, jobs, keys and secrets on the iMac stay read-only and unused) and the shared V1 safety line in all 15 role files (c50d643), then three extra role-file lines (ea83013, committed by Nova after the usage limit cut Ari off). Juno's diff check (docs/reviews/S18-P11_DIFF_CHECK_2026-12-16.md, 1c59e8d): PASS WITH FIXES, P3 only; Ari fixed F1-F2 ('V1 is retired', fe25c1c); Juno's fix check PASS (9f969eb). F3 (an optional AGENTS.md line) skipped. Roster test 184 pass."
             }
           ]
         }
@@ -22349,6 +22365,24 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "decisions: none for the operator; actions: Quinn S08-P06 next, Kai K1/K3 after, Juno local reviews wait for a Mac session; no skills changes today (budget)"
+      },
+      {
+        "date": "2026-12-09",
+        "by": "ari",
+        "item": "S18-P11",
+        "did": "AGENTS.md iMac and V1 lines and the shared role-file safety line reworded, re-pinned (c50d643); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-16",
+        "by": "juno",
+        "item": "S18-P11",
+        "did": "Diff check PASS WITH FIXES (P3 F1-F3), then fix check of fe25c1c PASS (1c59e8d, 9f969eb); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-16",
+        "by": "ari",
+        "item": "S18-P11",
+        "did": "Applied Juno's F1-F2 ('V1 is retired' in four role files), re-pinned (fe25c1c); model sonnet, effort high."
       }
     ],
     "last_weekly": "2026-W51"

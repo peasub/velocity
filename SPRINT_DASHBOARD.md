@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 8 of 21 sprints · 127 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 297 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 160 · Vera 28 · Juno 212 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 50 · Ellis 9 · Remy 9
+- **Done:** 8 of 21 sprints · 128 of 168 planned packages
+- **Activity** (finished steps in team.log): Nova 297 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 160 · Vera 28 · Juno 213 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -43,12 +43,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
 | 🔧 Kai | Senior developer | 2026-12-17 · S18-P06: fixed R3-P3-4 (3 tests, K6/K7/K12 each killed) and R3-P3-5 (unreadable health file named, runbook and 6.4 updated); 4 new tests |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
-| ✅ Juno | Reviewer | 2026-12-17 · S18-P06: R3 diff check: PASS WITH FIXES, 5 P3 |
+| ✅ Juno | Reviewer | 2026-12-16 · S18-P11: Diff check PASS WITH FIXES (P3 F1-F3), then fix check of fe25c1c PASS (1c59e8d, 9f969eb); model sonnet, effort high. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-12-16 · S18-P05: Juno round 1 fixes: P1-1, P2-1 to P2-6 and 8 P3s (3-1, 3-2, 3-3, 3-4, 3-9, 3-11, 3-12, 3-13); 18 new tests, 29 of 29 mutants killed; P3-5 rule, P3-6, P3-7, P3-8, P3-10 left open |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |
 | 📝 Iris | Secretary | 2026-12-18 · S00-P11: decisions: none for the operator; actions: Quinn S08-P06 next, Kai K1/K3 after, Juno local reviews wait for a Mac session; no skills changes today (budget) |
-| 🤝 Ari | Agent Resources | 2026-12-18 · S00-P12: 8 idle: Atlas, Piper, Orion, Ellis, Remy get training/review tasks tied to W51 priorities when budget allows; Sage S13-P06 (local Mac check), Quinn S08-P06, Vera S13-P12 (local) are their ready jobs |
+| 🤝 Ari | Agent Resources | 2026-12-16 · S18-P11: Applied Juno's F1-F2 ('V1 is retired' in four role files), re-pinned (fe25c1c); model sonnet, effort high. |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
@@ -109,7 +109,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 11/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | DONE | 8/8 done |
-| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 6/11 done |
+| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 7/11 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 5/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | IN PROGRESS | 1/9 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
