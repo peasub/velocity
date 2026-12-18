@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-18:** Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you.
 - **2026-12-17:** Backup package (S18-P05) is DONE: Juno's final check passed with no findings. Next on the iMac side is S18-P08 (install the job), which waits on its other dependencies. No question for you.
 - **2026-12-17:** Backup package (S18-P05): Kai fixed Juno's last two small review items (a full disk or lock error during the restore's first check now gives a clear 'nothing was changed' refusal; the 'not a PAPER ledger' message only shows for a real mismatch) and added a leftover-folder line to status. Tests pass. Juno's final sign-off is next, then S18-P08 can install the job. No question for you.
-- **2026-12-17:** Health and alert package (S18-P06): the last small review fixes are done and the alert list was checked against the code by Rowan. Juno's quick diff check is next, then the package closes. No question for you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 128 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 297 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 160 · Vera 28 · Juno 213 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 298 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 161 · Vera 28 · Juno 213 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P10 (asked 2026-12-09)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-18 · S00-P12: S06-P12: owner Kai+Quinn, next step Mac session with prices; S06-P13 and S18-P11 stale local claims (Juno): free to take over, local cycle to resume; WIP over limit for Kai (6) and Quinn (4): no new builds for them beyond one per cycle |
+| 🧭 Nova | Scrum master | 2026-12-18 · S13-P10: checked Kai's work, ran suites; Juno review next (R2-P3-3 kill-sale side effect question) |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-17 · S18-P06: fixed R3-P3-4 (3 tests, K6/K7/K12 each killed) and R3-P3-5 (unreadable health file named, runbook and 6.4 updated); 4 new tests |
+| 🔧 Kai | Senior developer | 2026-12-18 · S13-P10: fixed S12-P06 R2-P3-1..4 (risk observe_close guard, entry-rules leak passes through, kill-held-back alert); 14 mutants killed; 5,672 + 292 + 402 pass |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
 | ✅ Juno | Reviewer | 2026-12-16 · S18-P11: Diff check PASS WITH FIXES (P3 F1-F3), then fix check of fe25c1c PASS (1c59e8d, 9f969eb); model sonnet, effort high. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |

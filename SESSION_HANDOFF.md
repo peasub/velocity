@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-18 (cloud, Nova/Kai), S13-P10:** Daily loop done. Kai (Opus xhigh) fixed Juno's S12-P06 round-2 P3s R2-P3-1..4 (`risk/engine.py`, `orchestrator/entry.py`, `tests/velocity/test_guards_s12p06_round2.py`; 14 mutants killed). Open for Juno: R2-P3-3 makes an entry-rules leak stop the whole close, kill sales included (a `runner.py` change would keep them). Package stays IN PROGRESS; Juno reviews next. Tests: 5,672 + 292 pass. Claim released.
+
 - **2026-12-17 (cloud, Nova/Kai), S13-P07:** Kai (Opus xhigh) mutant-checked stop rule P (56 of 57 killed, 1 equivalent) and added 14 test cases (`tests/velocity/test_s13_p07_rule_p.py`); no code change. Open: the 3 knobs make 27 of 25, so Atlas and Juno decide the budget first; Park 9's every-sell-names-its-read rule is not built (questions Q1-Q4 for Rowan). Tests: 5,660 + 292 pass. Claim released.
 
 - **2026-12-17 (cloud, Nova/Kai), S18-P06:** Kai fixed Juno's last two P3 (3 guard tests; unreadable-health-file wording); Nova checked (mutants killed; 5,652 + 292 pass). Package DONE. Claim released.

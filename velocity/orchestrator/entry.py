@@ -17,6 +17,13 @@ a BUY.
   SI2601's verdict is not a buy; the earnings blackout; an order still working.
 - **HOLD:** the security is held already. No adds; S11-P04 manages a position against its entry plan.
 
+**A leak stops the run** (master prompt §19; Juno's S12-P06 round 2, R2-P3-3). A research or market read the views
+refuse (``LookAheadError``: a run first seen after the decision time, or a bar of a session not yet closed) raises from
+``decide``, as it does from risk's reads, and ``run()`` stops. It is never recorded as ``RESEARCH_UNREADABLE`` or
+``MARKET_DATA``, so a study on a broken provider or store cannot read as "the rule found nothing". Any other read that
+fails is still a NO TRADE that says so. As with risk's refused reads, the close's other proposals, the kill switch's
+sales and the exits included, are then not sent: the positions' protective stops keep resting at the broker (ADR-017).
+
 **The BUY** (OR-1): buy at the next open, the study control (OR-4; VH-03 FAILED for a pullback limit), with a 3 x ATR(14)
 trailing stop as a risk control (VH-02 INCONCLUSIVE). SI2601's entry zone and stop are kept only as agree or disagree
 (RI-3): neither changes the order. The quantity is an upper bound for risk, which sizes it (S12-P02): the whole shares
@@ -73,6 +80,7 @@ from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE, ticker_of
 from velocity.data.volume import STORED_LOT, TIER_START, round_lot
 from velocity.engine.costs import Schedule, cost, outlay
 from velocity.engine.fills import Kind, Side
+from velocity.engine.view import LookAheadError
 from velocity.features.research import VERSION as RESEARCH_VERSION
 from velocity.features.research import research_features
 from velocity.features.volatility import VERSION as VOL_VERSION
@@ -260,6 +268,8 @@ class EntryRules:
             return []  # no research view: no candidate to decide on (risk vetoes any entry without one too)
         try:
             runs = list(ctx.research.candidates())
+        except LookAheadError:  # a leak, never an unreadable feed: it stops the run (§19; S12-P06 round 2, R2-P3-3)
+            raise
         except Exception as exc:  # an unreadable feed gives no entry, and says so in the journal (OR-6)
             return [Proposal(decision_id(ctx.session, FEED), ctx.session, FEED, Action.NO_TRADE,
                              (Reason(RESEARCH_UNREADABLE, f"the research feed could not be read ({type(exc).__name__}): "
@@ -362,6 +372,8 @@ class EntryRules:
             alone = research_features(ctx.research, ticker, isin=isin, company_name=None)  # type: ignore[arg-type]
             features = alone if name is None else research_features(
                 ctx.research, ticker, isin=isin, company_name=name)  # type: ignore[arg-type]
+        except LookAheadError:  # a leak is no unreadable research: it stops the run (R2-P3-3)
+            raise
         except Exception as exc:
             checks.append(_no(RESEARCH_UNREADABLE, f"the research could not be read ({type(exc).__name__})"))
             return None, {}
@@ -426,6 +438,8 @@ class EntryRules:
     def _bars(ctx: DecisionContext, sid: str, checks: list[_Check]) -> list[Bar]:
         try:
             bars = ctx.market.history(sid, HISTORY_SESSIONS)
+        except LookAheadError:  # a refused read is a broken clock or store, never missing data (R2-P3-3)
+            raise
         except Exception as exc:  # a read that fails is no data (fails closed)
             checks.append(_no(MARKET_DATA, f"the bars of {sid} could not be read ({type(exc).__name__})"))
             return []

@@ -148,9 +148,9 @@ entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt,
 ``cancels()`` never names an order with no Velocity decision: it keeps it and alerts the operator (S13-P07 F3;
 ADR-018 rules 3 and 5). In PAPER and LIVE every halt, release and overdue pending result, every exit vetoed on a held
 position, the operator's selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review,
-P2-4), and every order a halt would cancel that carries no Velocity decision (under FLATTEN, every sell with no
-decision, whatever its type: Juno's F3 review, P2-1) goes to the operator's alert outbox (D19; Juno's S12-P02 review,
-N2).
+P2-4), every order a halt would cancel that carries no Velocity decision (under FLATTEN, every sell with no
+decision, whatever its type: Juno's F3 review, P2-1), and a kill sale held back beside a working sell past one close
+(Juno's S12-P06 round 2, R2-P3-4) goes to the operator's alert outbox (D19; Juno's S12-P02 review, N2).
 
 **IBKR's settled cash** (S13-P07; ADR-007 rule 2's cross-check): in PAPER, LIVE_READ_ONLY and LIVE the exposure carries
 IBKR's own settled-cash figure (``Exposure.settled_cash``, from ``velocity.engine.live_exposure.LiveExposure``), and the
@@ -301,6 +301,11 @@ def _seller(order: WorkingOrder) -> bool:
     return order.side != Side.BUY and order.leg != "protective"
 
 
+def _order_text(order: WorkingOrder) -> str:
+    """A working order as a veto or an alert names it: ``X1 (exit LMT for 2)``."""
+    return f"{order.order_id} ({order.leg} {getattr(order.kind, 'value', order.kind)} for {order.quantity})"
+
+
 def _cancelled_by_role(order: WorkingOrder) -> bool:
     """Whether a halt that covers this order's leg cancels it when it carries a Velocity decision (``Risk.cancels``):
     an entry, or an exit not valued as market-on-open (one that is sells at the next open anyway). Never a stop."""
@@ -395,6 +400,8 @@ class Risk:
         self._money = money
         self._observed: set[dt.date] = set()  # the closes this process has recorded in the halt book
         self._proved: set[str] = set()  # kills whose security was held or had an order at a close (_alert_unheld)
+        # (halt id, security) -> the first close this process held that kill sale back at (_alert_held_back; alert only)
+        self._waits: dict[tuple[str, str], dt.date] = {}
         self._risk_hash = risk_hash
         self._exposure_source = exposure
         self._market = market
@@ -943,7 +950,19 @@ class Risk:
 
     def observe_close(self, session: dt.date) -> HaltState:
         """Record the account at ``session``'s close in the halt book, once, before any review: the engine loop calls
-        it at every close, so a close with no proposal is counted too. Returns the session's halt state."""
+        it at every close, so a close with no proposal is counted too. Returns the session's halt state.
+
+        Only the newest session the clock's calendar says has closed is observed, as ``review`` decides a proposal for
+        any other one first (``STALE_SESSION``). Any other session raises ValueError before anything is read, reset or
+        recorded: an older one would make risk forget this close's approvals (a second BUY of a security approved at
+        this close would pass) and observe the halt book for a past session on an exposure that is not of it, and a
+        later one has not closed (Juno's S12-P06 round 2, R2-P3-2). ``run()`` passes the CLOSE event's session, which
+        is always the newest closed one (``velocity.engine.clock``)."""
+        newest = self._market.last_closed_session()
+        if session != newest:
+            raise ValueError(f"observe_close({session.isoformat()}): the newest session the calendar says has closed "
+                             f"is {newest.isoformat() if newest else 'none'}; risk observes only the newest close, and "
+                             "nothing was read, reset or recorded (S12-P06)")
         self._begin(session)
         exposure, _ = self._exposure_at(session)
         return self._halt_state(session, exposure)
@@ -1087,8 +1106,11 @@ class Risk:
         neither does one whose exit's cancel IBKR has not confirmed: the exposure lists such an order until it ends
         (IBKR's open orders show it ``PendingCancel``; S13's reader contract), Juno's S12-P05 review P3-8. The sale
         comes at the first close after that sell ends, as FLATTEN's does (ADR-018 rule 4: one seller at a time). A
-        kill sale that risk vetoes anyway is always alerted (``_alert_exit``), and so is the operator's selling kill on a
-        security risk neither holds nor has an order in (``_alert_unheld``; Juno's S14-P09 review, P2-4)."""
+        sale still held back at a later close than the first one this process held it back at is told to the operator,
+        urgent, once per halt and security (``_alert_held_back``; Juno's S12-P06 round 2, R2-P3-4): a sell that never
+        ends (IBKR's ``PendingCancel`` or an unknown state, or one placed by hand) would hold it back indefinitely. A
+        kill sale that risk vetoes anyway is always alerted (``_alert_exit``), and so is the operator's selling kill on
+        a security risk neither holds nor has an order in (``_alert_unheld``; Juno's S14-P09 review, P2-4)."""
         exposure, why = self._exposure_at(session)
         if exposure is None or why:
             return []
@@ -1105,8 +1127,11 @@ class Risk:
                 free = exposure.held(security) - sum(o.quantity for o in exposure.orders(security, "exit"))
                 quantity = min(free, halt.quantity) if reduce else free
                 one = decision_id if halt.security_id is not None else f"{decision_id}/{security}"
-                stacked = bool(self._sellers(exposure, security)) or (
+                sellers = self._sellers(exposure, security)
+                stacked = bool(sellers) or (
                     self._session == session and self._exits_approved(security) > 0)  # this close's approvals only
+                # a sale held back past one close is told (R2-P3-4)
+                self._alert_held_back(halt, security, session, sellers, stacked and exposure.held(security) > 0)
                 if quantity <= 0 or one in self._reviewed or stacked:
                     continue
                 action = Action.EXIT if quantity == exposure.held(security) else Action.TRIM
@@ -1212,6 +1237,41 @@ class Risk:
                         "already emptied it, nothing is wrong. Otherwise the id is wrong: Velocity keys a stock by "
                         "VENUE:TICKER, its primary US listing; send the kill command again on the right id.", True,
                         self._market.now())
+        except Exception:
+            return
+
+    def _alert_held_back(self, halt: Halt, security: str, session: dt.date, sellers: list[WorkingOrder],
+                         waits: bool) -> None:
+        """Juno's S12-P06 round 2, R2-P3-4: ``kill_sales`` holds a halt's sale of ``security`` back while another sell
+        works there or an exit was approved at this close (``waits``: shares are held and the sale is skipped for
+        that). One close of it is normal: a market-on-open sell sells at the next open, and a cancel IBKR has not yet
+        confirmed is gone by the next close. A sale held back again at a later close than the first one this process
+        held it back at is told, urgent, once per halt and security, naming the sells it waits on: otherwise the
+        operator would hear only the halt's own first alert while a sell that never ends held REDUCE's or FLATTEN's
+        sale back. A close where the sale is not held back starts the count again; FLATTEN's own sale of a close is
+        market-on-open, so it never works past the next open and never counts as a second close's wait. Kept in memory
+        only, so after a restart the alert comes one close later (INFERRED acceptable: the halt was told when it
+        tripped, and FLATTEN's ``cancels`` tells each kept sell with no decision). Telemetry only: nothing reads the
+        count but this alert, it never raises, and no sale, verdict or cancel changes (ARCHITECTURE §1)."""
+        try:
+            if self._alerts is None:
+                return
+            key = (halt.halt_id, security)
+            if not waits:
+                self._waits.pop(key, None)
+                return
+            first = self._waits.setdefault(key, session)
+            if session <= first:
+                return
+            found = ", ".join(_order_text(o) for o in sellers) or "an exit approved at this close"
+            what = f"{halt.quantity} shares of" if halt.policy is Policy.REDUCE else "every share of"
+            text = (f"{halt.trigger.value} halt ({halt.policy.value}, {halt.halt_id}) has waited since "
+                    f"{first.isoformat()}'s close to sell {what} {security}, and at {session.isoformat()}'s close it "
+                    f"still waits: a sell works there ({found}). Velocity never places a second sell beside it (one "
+                    "seller, ADR-018 rule 3), so the sale goes only at the first close after that sell ends. If that "
+                    "order should not be working (IBKR shows it pending cancel or in an unknown state, or it was placed "
+                    "by hand), cancel it in TWS.")
+            self._alert(f"kill-held-back:{halt.halt_id}:{security}", mask_accounts(text), True, self._market.now())
         except Exception:
             return
 
@@ -1393,7 +1453,7 @@ class Risk:
             working = self._sellers(exposure, sid)
             approved = [(self._exits_approved(sid, pending), "exit")]
             why = "one exit at a time beside the position's protective stop"
-        found = [f"{o.order_id} ({o.leg} {getattr(o.kind, 'value', o.kind)} for {o.quantity})" for o in working]
+        found = [_order_text(o) for o in working]
         found += [f"{n} {what} approval(s) earlier at this close" for n, what in approved if n]
         if found:
             out.append(Reason("DUPLICATE_ORDER", f"an order for {sid} is already working or approved: "

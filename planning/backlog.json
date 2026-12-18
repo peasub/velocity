@@ -11389,7 +11389,7 @@
             },
             {
               "t": "Kai, from Juno's S12-P06 round 2: R2-P3-1 add two assertions (ALREADY_REVIEWED kept on the early STALE_SESSION path; a review before any session has closed); R2-P3-2 public observe_close() with an older session must not reset this close's approvals; R2-P3-3 let the view's leak error through the entry rules instead of RESEARCH_UNREADABLE, with a test; R2-P3-4 alert when a kill-switch sale waits beside a working sell (docs/reviews/S12-P06_REVIEW_ROUND2_2026-11-19.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S12-P06 P3-1: the account-wide stale-data trip (STALE_INPUT) and its alert are routed to S17-P03, the alert sent by S18-P06",
@@ -11453,6 +11453,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Diff check of e072c6d: PASS WITH FIXES (docs/reviews/S13-P10_JUNO_DIFFCHECK_2026-12-10.md). R2-P3-1..5 closed. Before task 9: DC-1 (a Flex-only correction after a restart writes no fill), DC-2 (a test for live_exposure.py:288). DC-3 wiring notes. DC-4: the branch is wip/S13-P10-r2 (merged to main). P3-6 still open."
+            },
+            {
+              "date": "2026-12-18",
+              "by": "kai",
+              "from": "Claude",
+              "needs_reply": false,
+              "text": "S12-P06 round-2 P3s R2-P3-1..4 fixed (engine.py, entry.py; 14 mutants killed). Open for Juno: R2-P3-3 means an entry-rules leak now stops the whole close, kill sales included; a runner.py change would be needed to keep them. Needs Juno's review."
             }
           ]
         },
@@ -15995,6 +16002,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Backup package (S18-P05) is DONE: Juno's final check passed with no findings. Next on the iMac side is S18-P08 (install the job), which waits on its other dependencies. No question for you."
+    },
+    {
+      "date": "2026-12-18",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you."
     }
   ],
   "breakthroughs": [
@@ -22383,6 +22397,18 @@
         "by": "ari",
         "item": "S18-P11",
         "did": "Applied Juno's F1-F2 ('V1 is retired' in four role files), re-pinned (fe25c1c); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "kai",
+        "item": "S13-P10",
+        "did": "fixed S12-P06 R2-P3-1..4 (risk observe_close guard, entry-rules leak passes through, kill-held-back alert); 14 mutants killed; 5,672 + 292 + 402 pass"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S13-P10",
+        "did": "checked Kai's work, ran suites; Juno review next (R2-P3-3 kill-sale side effect question)"
       }
     ],
     "last_weekly": "2026-W51"
