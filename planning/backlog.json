@@ -5309,7 +5309,7 @@
             },
             {
               "t": "Juno's round 1 on tasks 1-2 (docs/reviews/S06-P14_REVIEW_P1_2026-12-18.md, PASS WITH FIXES): P2-1 runs() groups refused reports too and sets the whole run_id group aside; P2-2 a status gate (STATUS_NOT_FINAL warning for QMS_BLOCKED/PENDING_* statuses; the list goes into Rowan's ADR change); mechanical: P3-1 case-insensitive .json, P3-2 an unreadable run folder never stops the run, P3-3 list skipped schema-bearing files, P3-4 target2 order and far-stop warnings, P3-5 a warning when generated_at_utc is absent and a doc line that integrity hashes are not verified; P3-6 (a no-new-run alarm) goes with the mirror's schedule. Kai fixes; Juno diff-checks P2-1 and P2-2 (round 2), Nova checks the P3s",
-              "done": false
+              "done": true
             },
             {
               "t": "Design (Rowan, Opus xhigh): a dated ADR-010 change mapping S2603 to the research contract: which setup gives entry, stop and exits; freshness (14 days from what time); what the report's NO_TRADE and WATCH_ONLY_NO_TRADE mean for the Orchestrator, within the operator's answer on this card",
@@ -5370,6 +5370,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 of tasks 1-2: PASS WITH FIXES (42c633d; no P0/P1). known_at integrity holds (archive.py unchanged, its guarantees kept). P2-1: a refused report sharing a run_id with a good one still lets the good one serve. P2-2: no status gate; NEXT and PACB, the only fresh runs, are PENDING_* (least final). For Rowan: count the 14 days from market_asof, not known_at (all 35 files were first seen 2026-12-18). Counts confirmed: 35 files, 12 runs, 11 tickers, all NO_TRADE; 19 of 19 mutants killed."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Tasks 1-2 closed. Kai's fixes (5b1a12a; 174 tests): P2-1 whole run_id groups set aside when any member is refused or disagrees; P2-2 STATUS_BLOCKED refusal and STATUS_NOT_FINAL warning (NEXT, PACB, SMR 11-24 carry it). Juno's round 2 PASS (74d6c76; P3-2's finally append checked sound). Nova checked P3-1, P3-3, P3-4, P3-5 against the list. For Rowan's task 3: name which statuses may be served (NEXT and PACB are PENDING_*), count freshness from market_asof, what NO_TRADE means (operator's answer), whether integrity hashes are verified, and the mirror's schedule and no-new-run alarm. Claim released until the operator answers."
             }
           ]
         }
@@ -22603,6 +22610,18 @@
         "by": "nova",
         "item": "S13-P12",
         "did": "Ran the account-id mask check in memory (True/False only): False for mask_keys and redact; placed the pattern fix for Kai (Opus xhigh)."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "kai",
+        "item": "S06-P14",
+        "did": "Round 1 fixes P2-1, P2-2, P3-1..P3-5 with 25 new tests (5b1a12a); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "juno",
+        "item": "S06-P14",
+        "did": "Round 2 diff check PASS (74d6c76); tasks 1-2 closed; model sonnet, effort high."
       }
     ],
     "last_weekly": "2026-W51"
