@@ -275,3 +275,125 @@ def test_csv_never_carries_a_portfolio_status_column(tmp_path):
     wl = build(tmp_path)
     for e in wl.entries:
         assert set(tr.entry_row(e)) == set(tr.CSV_COLUMNS)
+
+
+# ---- Juno's round 1 (S06-P13): F1, F4-F8 --------------------------------------------------------------------------
+
+
+def test_f1_an_alias_on_a_venue_outside_the_allow_list_never_merges(tmp_path):
+    """Juno's probe: a US stock's name must not be lost because another row mentions it on a Canadian venue."""
+    rows = [row("AAA", aliases="AAA | GGG / TSX VENTURE"), row("GGG", "Gee", aliases="GGG")]
+    wl = build(tmp_path, rows=rows)
+    assert [e.ticker for e in wl.entries] == ["AAA", "GGG"] and not wl.merges
+    assert by_ticker(wl)["AAA"].merged_from == () and by_ticker(wl)["AAA"].aliases_unfolded == ("GGG / TSX VENTURE",)
+
+
+@pytest.mark.parametrize("label", ["TSX VENTURE", "XTSE", "CBOE CANADA", "NEO EXCHANGE", "TSX", "LSE", "OTC",
+                                   "SOMETHING NEW", "NYSE-CANADA", "NASDAQ.TO"])
+def test_f1_any_label_outside_the_allow_list_neither_merges_nor_folds(tmp_path, label):
+    rows = [row("AAA", aliases=f"AAA | GGG / {label} | AAA / {label}"), row("GGG")]
+    wl = build(tmp_path, rows=rows)
+    e = by_ticker(wl)["AAA"]
+    assert [x.ticker for x in wl.entries] == ["AAA", "GGG"] and not wl.merges and not e.aliases_folded
+    assert set(e.aliases_unfolded) == {f"GGG / {label}", f"AAA / {label}"}
+
+
+@pytest.mark.parametrize("label", sorted(tr.US_VENUES - {""}) + ["nyse", " NYSE  American "])
+def test_f1_a_us_venue_label_still_folds_and_merges(tmp_path, label):
+    rows = [row("AAA", aliases=f"AAA / {label} | GGG / {label}"), row("GGG")]
+    wl = build(tmp_path, rows=rows)
+    assert [e.ticker for e in wl.entries] == ["AAA"] and by_ticker(wl)["AAA"].merged_from == ("GGG",)
+    assert by_ticker(wl)["AAA"].aliases_folded == (f"AAA / {label}".strip(),)
+
+
+def test_f1_a_bare_ticker_alias_keeps_the_old_rule(tmp_path):
+    wl = build(tmp_path, rows=[row("AAA", aliases="AAA | GGG"), row("GGG")])
+    assert [e.ticker for e in wl.entries] == ["AAA"] and wl.entries[0].merged_from == ("GGG",)
+
+
+@pytest.mark.parametrize("bad", ["2026-W01-1", "2026W011", "2026-001", "20260901", "2026-9-01", "2026-09-1",
+                                 "２０２６-09-01", " ", "2026-09-01T00:00"])
+def test_f4_only_strict_yyyy_mm_dd_dates_are_read(tmp_path, bad):
+    for kw in ({"first": bad}, {"last": bad}):
+        wl = build(tmp_path, rows=[row("AAA", **kw)])
+        assert not wl.entries and reasons(wl) == {"AAA": "bad_row"}
+
+
+def test_f4_a_good_date_is_still_read(tmp_path):
+    assert by_ticker(build(tmp_path, rows=[row("AAA", first="2026-09-01", last="2026-09-01")]))["AAA"].first_seen == \
+        dt.date(2026, 9, 1)
+
+
+def test_f5_a_portfolio_column_is_refused_by_name(tmp_path):
+    for header in (HEADER[:3] + ["Portfolio status"] + HEADER[3:],          # an extra column
+                   HEADER[:-1] + ["Portfolio status"],                       # replaces a column: still ten
+                   HEADER[:-1] + ["my PORTFOLIO"]):
+        p = write_snapshot(tmp_path, header=header)
+        with pytest.raises(tr.SnapshotError, match="Portfolio"):
+            tr.read_snapshot(p)
+    with pytest.raises(tr.SnapshotError, match="not the expected"):  # another wrong header is refused, not by that name
+        tr.read_snapshot(write_snapshot(tmp_path, header=HEADER[:-1]))
+
+
+def test_f8_a_chain_of_aliases_merges_into_the_earliest_row(tmp_path):
+    rows = [row("AAA", aliases="AAA | GGG"), row("GGG", d="7", aliases="GGG | HHH"), row("HHH", aliases="HHH")]
+    wl = build(tmp_path, rows=rows)
+    assert [e.ticker for e in wl.entries] == ["AAA"]
+    e = wl.entries[0]
+    assert e.merged_from == ("GGG", "HHH") and e.discovery_hits == 7
+    assert [(m.tickers, m.why) for m in wl.merges] == [(("AAA", "GGG", "HHH"), "alias")]
+
+
+def test_f8_a_duplicate_row_whose_second_copy_is_bad_leaves_the_first_alone(tmp_path):
+    wl = build(tmp_path, rows=[row("AAA", d="2"), row("AAA", d="x")])
+    assert [e.ticker for e in wl.entries] == ["AAA"] and wl.entries[0].discovery_hits == 2
+    assert not wl.merges and [(r.ticker, r.reason) for r in wl.refused] == [("AAA", "bad_row")]
+    wl = build(tmp_path, rows=[row("AAA", d="x"), row("AAA", d="2")])  # and the other way round
+    assert wl.entries[0].discovery_hits == 2 and not wl.merges and len(wl.refused) == 1
+
+
+def test_f8_an_entry_carries_no_level_price_quantity_or_holding_field():
+    names = {f.name for f in tr.WatchEntry.__dataclass_fields__.values()} | set(tr.CSV_COLUMNS)
+    banned = ("price", "level", "entry_", "stop", "target", "exit", "quantity", "shares", "holding", "position",
+              "portfolio", "cost", "weight", "size", "buy", "sell")
+    assert not [n for n in names for b in banned if b in n.lower()]
+
+
+def test_f8_a_reference_with_an_encoding_error_is_refused_not_a_traceback(tmp_path):
+    ref = tmp_path / "ref.csv"
+    ref.write_bytes(b"symbol,status,security_id,con_id,type,ibkr_name\nAAA,US,NYSE:AAA,1,COMMON,\xff\xfe bad\n")
+    with pytest.raises(tr.SnapshotError):
+        tr.load_reference(ref)
+    snap = write_snapshot(tmp_path)
+    done = subprocess.run([sys.executable, str(ROOT / "scripts" / "si2601_watchlist.py"), "--snapshot", str(snap),
+                           "--reference", str(ref)], capture_output=True, text=True, cwd=tmp_path)
+    assert done.returncode == 2 and "REFUSED:" in done.stderr and "Traceback" not in done.stderr and not done.stdout
+
+
+def test_f6_a_snapshot_from_the_future_is_refused_and_the_clock_is_passed_in(tmp_path):
+    p = write_snapshot(tmp_path, fetched_at="2026-12-09T06:23:33Z")
+    at = dt.datetime(2026, 12, 9, 6, 23, 33, tzinfo=dt.timezone.utc)
+    assert tr.read_snapshot(p, clock=lambda: at).fetched_at == at                      # now: fine
+    assert tr.read_snapshot(p, clock=lambda: at - dt.timedelta(minutes=4)).fetched_at == at  # inside the slack
+    with pytest.raises(tr.SnapshotError, match="future"):
+        tr.read_snapshot(p, clock=lambda: at - dt.timedelta(minutes=6))
+    with pytest.raises(tr.SnapshotError, match="future"):
+        tr.read_snapshot(write_snapshot(tmp_path, fetched_at="2099-01-01T00:00:00Z"))   # the wall clock by default
+    with pytest.raises(ValueError):
+        tr.read_snapshot(p, clock=lambda: dt.datetime(2026, 12, 10))  # a naive clock (ADR-008)
+    future = write_snapshot(tmp_path, fetched_at="2099-01-01T00:00:00Z")
+    assert tr.parse_snapshot(future.read_bytes()).fetched_at.year == 2099  # the pure parser stays clock-free
+
+
+def test_f6_f7_the_cli_prints_the_snapshot_age_and_the_frozen_reference_note(tmp_path):
+    done = subprocess.run([sys.executable, str(ROOT / "scripts" / "si2601_watchlist.py"), "--snapshot",
+                           str(write_snapshot(tmp_path)), "--reference", str(write_reference(tmp_path)), "--out",
+                           str(tmp_path / "o.csv")], capture_output=True, text=True, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert "snapshot age: " in done.stdout and " days" in done.stdout
+    assert "may include names listed after the 2026-10-12 reference; S13-P06 refreshes it" in done.stdout
+    none = subprocess.run([sys.executable, str(ROOT / "scripts" / "si2601_watchlist.py"), "--snapshot",
+                           str(write_snapshot(tmp_path, rows=[row("AAA")])), "--reference",
+                           str(write_reference(tmp_path)), "--out", str(tmp_path / "o.csv")],
+                          capture_output=True, text=True, cwd=tmp_path)
+    assert "2026-10-12 reference" not in none.stdout  # said only when there is such a refusal

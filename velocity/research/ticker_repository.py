@@ -24,8 +24,17 @@ with a label for the report (``canadian``, ``warrant``, ``otc_foreign``, ``bad_r
 The label is for the report only: the rule is the reference. The reference's ``con_id`` comes from 2026-10-12 and is
 not re-checked here (S13-P06 re-resolves it through IBKR, read-only).
 
-The whole snapshot is refused (``SnapshotError``) when the header is not exactly the expected list, ``fetched_at`` is
-missing, not ISO or has no zone, or a row is not ten strings.
+**The reference is frozen at 2026-10-12.** A US stock listed since then is refused as ``not_in_us_reference`` (fail
+closed, correct), but that label cannot tell a new listing from a name that is not a stock at all. S13-P06 refreshes
+the reference; do not rely on the admitted count before it does (Juno's S06-P13 review, F7).
+
+**Aliases fold or merge only under a US venue label** (``US_VENUES``; Juno's review, F1). An alias such as
+"GGG / TSX VENTURE" names another venue's ticker: whatever the label (known or not), one outside the allow-list never
+folds into a row and never merges two rows; it is listed as unfolded. A bare ticker with no label keeps the old rule.
+
+The whole snapshot is refused (``SnapshotError``) when the header is not exactly the expected list (a Portfolio column
+is named as such), ``fetched_at`` is missing, not ISO, has no zone or (``read_snapshot``) lies in the future of the
+reader's clock, or a row is not ten strings. A reference file that cannot be decoded or parsed is refused the same way.
 """
 
 from __future__ import annotations
@@ -37,7 +46,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 EXPECTED_HEADER: tuple[str, ...] = (
     "Ticker",
@@ -54,11 +63,15 @@ EXPECTED_HEADER: tuple[str, ...] = (
 REFERENCE_TYPES = frozenset({"COMMON", "ADR", "REIT"})
 REFERENCE_COLUMNS = ("symbol", "status", "security_id", "con_id", "type", "ibkr_name")
 CANADIAN_SUFFIXES = (".TO", ".V", ".VN", ".CN", ".NE")
-# Exchange labels in "X / EXCH" aliases that are not US venues: such a part is a different-venue ticker and never folds.
-NON_US_EXCHANGES = frozenset(
-    {"TSX", "TSXV", "TSX-V", "TSE", "CSE", "CNSX", "NEO", "NEOE", "OTC", "OTCQB", "OTCQX", "OTCBB", "PINK", "LSE",
-     "ASX", "HKEX", "SGX", "FWB", "XETRA", "EURONEXT", "TASE", "NSE", "BSE", "JPX", "KRX", "SIX", "BIT", "BME"}
+# Venue labels in "X / EXCH" aliases that are US venues (upper case, spaces collapsed). An alias folds or merges only
+# when its label is "" (a bare ticker) or one of these; any other label, known or not, never does (fail closed).
+US_VENUES = frozenset(
+    {"", "NYSE", "NASDAQ", "AMEX", "NYSE AMERICAN", "NYSE MKT", "NYSE ARCA", "ARCA", "BATS", "CBOE BZX", "IEX",
+     "NASDAQ GLOBAL MARKET", "NASDAQ GLOBAL SELECT", "NASDAQ CAPITAL MARKET", "NASDAQ GS", "NASDAQ GM",
+     "NASDAQ CM"}
 )
+FUTURE_SLACK = dt.timedelta(minutes=5)  # a snapshot may lead the reader's clock by this much, no more
+_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,14}$")
 _RUN_COPY_RE = re.compile(r"^(?P<base>.+?)\d{2}$")
 
@@ -193,8 +206,21 @@ def parse_snapshot(raw: bytes) -> Snapshot:
     return Snapshot(sha256=hashlib.sha256(raw).hexdigest(), fetched_at=fetched_at, rows=tuple(parsed))
 
 
-def read_snapshot(path: Path) -> Snapshot:
-    return parse_snapshot(Path(path).read_bytes())
+def _wall_clock() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def read_snapshot(path: Path, clock: Callable[[], dt.datetime] = _wall_clock) -> Snapshot:
+    """Read and parse a snapshot file. Refused when ``fetched_at`` is more than ``FUTURE_SLACK`` ahead of ``clock``
+    (a time that has not happened would become every entry's known_at; Juno's review, F6)."""
+    snap = parse_snapshot(Path(path).read_bytes())
+    now = clock()
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("the clock must be timezone-aware (ADR-008)")
+    if snap.fetched_at > now.astimezone(dt.timezone.utc) + FUTURE_SLACK:
+        raise SnapshotError(f"fetched_at {snap.fetched_at.isoformat()} is in the future of the clock "
+                            f"{now.astimezone(dt.timezone.utc).isoformat()}")
+    return snap
 
 
 # ---------------------------------------------------------------- the reference listing
@@ -202,23 +228,26 @@ def read_snapshot(path: Path) -> Snapshot:
 
 def load_reference(path: Path) -> dict[str, RefEntry]:
     """US-listed COMMON, ADR and REIT symbols from the broad-universe CSV. A symbol listed twice is dropped (fail closed)."""
-    with Path(path).open(newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        missing = [c for c in REFERENCE_COLUMNS if c not in (reader.fieldnames or [])]
-        if missing:
-            raise SnapshotError(f"the reference listing lacks columns {missing}")
-        out: dict[str, RefEntry] = {}
-        seen: set[str] = set()
-        dup: set[str] = set()
-        for row in reader:
-            sym = (row["symbol"] or "").strip().upper()
-            if not sym:
-                continue
-            if sym in seen:
-                dup.add(sym)
-            seen.add(sym)
-            if (row["status"] or "").strip() == "US" and (row["type"] or "").strip() in REFERENCE_TYPES:
-                out[sym] = RefEntry(sym, row["security_id"], row["con_id"], row["type"], row["ibkr_name"])
+    out: dict[str, RefEntry] = {}
+    seen: set[str] = set()
+    dup: set[str] = set()
+    try:
+        with Path(path).open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            missing = [c for c in REFERENCE_COLUMNS if c not in (reader.fieldnames or [])]
+            if missing:
+                raise SnapshotError(f"the reference listing lacks columns {missing}")
+            for row in reader:
+                sym = (row["symbol"] or "").strip().upper()
+                if not sym:
+                    continue
+                if sym in seen:
+                    dup.add(sym)
+                seen.add(sym)
+                if (row["status"] or "").strip() == "US" and (row["type"] or "").strip() in REFERENCE_TYPES:
+                    out[sym] = RefEntry(sym, row["security_id"], row["con_id"], row["type"], row["ibkr_name"])
+    except (UnicodeDecodeError, csv.Error) as e:  # not a SnapshotError or OSError by itself: refuse it as one
+        raise SnapshotError(f"the reference listing cannot be read: {type(e).__name__}") from e
     for sym in dup:
         out.pop(sym, None)
     return out
@@ -263,10 +292,10 @@ def _parse_row(index: int, raw: Sequence[str], ticker: str) -> _Row:
     for name, text in (("Discovery hits", d_hits), ("Weekly hits", w_hits)):
         if not re.fullmatch(r"\d{1,9}", text):
             raise ValueError(f"{name} is not a whole number: {text!r}")
-    first_d = dt.date.fromisoformat(first)  # raises ValueError on a bad or empty date
-    last_d = dt.date.fromisoformat(last)
-    if len(first) != 10 or len(last) != 10:
+    if not _DATE_RE.fullmatch(first) or not _DATE_RE.fullmatch(last):  # not an ISO week or ordinal form either
         raise ValueError("a record date is not YYYY-MM-DD")
+    first_d = dt.date.fromisoformat(first)  # raises ValueError on a bad calendar date
+    last_d = dt.date.fromisoformat(last)
     if last_d < first_d:
         raise ValueError("Last dated record is before First dated record")
     return _Row(index, ticker, company, sector, int(d_hits), int(w_hits), first_d, last_d, framework, status, aliases)
@@ -280,7 +309,7 @@ def _alias_parts(aliases: str) -> list[tuple[str, str, str]]:
         if not text:
             continue
         sym, _, exch = text.partition("/")
-        out.append((text, sym.strip().upper(), exch.strip().upper()))
+        out.append((text, sym.strip().upper(), " ".join(exch.upper().split())))
     return out
 
 
@@ -291,7 +320,7 @@ def _is_run_copy(sym: str, ticker: str) -> bool:
 
 def _classify_alias(sym: str, exch: str, row: _Row, admissible: Mapping[str, _Row], known: frozenset[str]) -> str:
     """``self`` (folds into the row), ``other`` (names another admitted row: merge) or ``none`` (neither)."""
-    if exch in NON_US_EXCHANGES:
+    if exch not in US_VENUES:  # an allow-list: an unknown label is another venue until proven US
         return "none"
     if sym == row.ticker or _is_run_copy(sym, row.ticker):
         return "self"  # first, so CW's own alias "CW" is not mistaken for a warrant of C
