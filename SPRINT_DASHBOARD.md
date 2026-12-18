@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-18:** Found your S2603 runs in the new folder (16 reports, 13 stocks, latest NEXT Dec 10). Velocity can't read that format yet; new package S06-P14 adds it. Every S2603 report says NO_TRADE / watch only, so one question for you on the S06-P14 card: on paper, may Velocity use those levels as hints, or must it obey NO_TRADE? Also: S18-P11 (iMac wording) is done.
 - **2026-12-18:** Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you.
 - **2026-12-17:** Backup package (S18-P05) is DONE: Juno's final check passed with no findings. Next on the iMac side is S18-P08 (install the job), which waits on its other dependencies. No question for you.
-- **2026-12-17:** Backup package (S18-P05): Kai fixed Juno's last two small review items (a full disk or lock error during the restore's first check now gives a clear 'nothing was changed' refusal; the 'not a PAPER ledger' message only shows for a real mismatch) and added a leftover-folder line to status. Tests pass. Juno's final sign-off is next, then S18-P08 can install the job. No question for you.
 
 ## Breakthroughs
 
@@ -23,20 +23,20 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- S06-P10 · Switch on report requests, and S06-P02's follow-ups (Juno's round 2) (asked 2026-12-09)
+- S06-P14 · SI2601's S2603 typed reports: read the new research format from the reorganized folder (local) (asked 2026-12-18)
 
 ## Project manager's report
 
-- **Done:** 8 of 21 sprints · 128 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 298 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 161 · Vera 28 · Juno 213 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
+- **Done:** 8 of 21 sprints · 128 of 169 planned packages
+- **Activity** (finished steps in team.log): Nova 299 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 161 · Vera 28 · Juno 213 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (1):** S06-P10 (asked 2026-12-09)
+- **Waiting on you (1):** S06-P14 (asked 2026-12-18)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-18 · S13-P10: checked Kai's work, ran suites; Juno review next (R2-P3-3 kill-sale side effect question) |
+| 🧭 Nova | Scrum master | 2026-12-18 · S06-P14: Recorded the operator's S06-P10 answer; found the S2603 run folders on Drive; summarized all 16 typed reports read-only (all NO_TRADE); placed S06-P14 and asked the operator about NO_TRADE on paper. |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
@@ -102,7 +102,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 8/13 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 8/14 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/12 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |

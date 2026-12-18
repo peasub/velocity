@@ -4916,6 +4916,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Question for you: SI2601 has written no new BOT DATA file since 2026-11-09 (the newest is SPWR_BOT_DATA_S2601_v2.0.2_FRESH_2026-11-09.json). The Ticker Repository still updates (2026-12-06), but without fresh BOT DATA runs the paper loop has 0 names it can buy (S06-P13, Sage's count). This package was parked on the belief that runs arrive weekly. Can you restart the weekly BOT DATA export to the BOT DATA folder, or tell us where the new files now go? Reply on this card."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "You",
+              "text": "good question can you search the folder… we recently organized the folder. the latest run was for NEXT on december 10. find that and you should be golden maybe its on the main folder or has its owne folder now because mostlu I am running the latest framework which is s2603"
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Found, thank you. The S2603 runs live in 'Stock Bro Research Reports/Research — Company reports (S-series)', one folder per run (e.g. 'S2603 NEXT 2026-12-10 v1.0.3 Research'): 16 typed-report files, 13 stocks, 2026-11-10 to 2026-12-10, schema stockbro.s2603.v1. Velocity reads only the old BOT DATA format, so S06-P14 (new) adds the S2603 reader. One question for you is on S06-P14. This package stays parked to 2027-01-04: runs do arrive, in the new place."
             }
           ],
           "wait_until": "2027-01-04"
@@ -5252,6 +5264,72 @@
             }
           ],
           "review_since": "2026-12-09"
+        },
+        {
+          "id": "S06-P14",
+          "title": "SI2601's S2603 typed reports: read the new research format from the reorganized folder (local)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Rowan (architect)",
+          "estimate": "2 sessions",
+          "where": "local",
+          "goal": "Since November SI2601 publishes its company research as S2603 typed reports (schema stockbro.s2603.v1), one folder per run under 'Research — Company reports (S-series)', not as BOT DATA. Velocity reads only BOT DATA, so it has had no fresh research since 2026-11-09. Mirror and parse the S2603 reports so their levels reach the research contract (ADR-010), with known_at from Velocity's first-seen time.",
+          "depends": [],
+          "tasks": [
+            {
+              "t": "Mirror (Kai): copy each *_TYPED_REPORT*.json (and its QM_AUDIT and POSTPUBLICATION_RECEIPT) from the run folders under 'Research — Company reports (S-series)' into Velocity's archive outside git, byte for byte with SHA-256 and first-seen time, by the archive's one-writer rule (velocity/research/archive.py); the PDFs are not copied; READBACK copies are recorded as such, never as a second run",
+              "done": false
+            },
+            {
+              "t": "Parser (Kai): read stockbro.s2603.v1 into typed records: run_id, framework and version, market_asof, status, ticker, exchange, currency, the setups (watch zone, conditional_entry, stop_reference, target1_6m, target2_6m, state), trade_permission, vetoes, quality and integrity hashes; unknown schema or missing fields refuse the file (fail closed); non-US exchanges (TSX, TSXV) refused; no ISIN in this schema, so the company key is the ticker key (check T3, ADR-010 point 8)",
+              "done": false
+            },
+            {
+              "t": "Design (Rowan, Opus xhigh): a dated ADR-010 change mapping S2603 to the research contract: which setup gives entry, stop and exits; freshness (14 days from what time); what the report's NO_TRADE and WATCH_ONLY_NO_TRADE mean for the Orchestrator, within the operator's answer on this card",
+              "done": false
+            },
+            {
+              "t": "Provider (Kai, Opus xhigh, floor 1): FileResearchProvider serves S2603 runs beside BOT DATA by the ADR change, with tests; a report's own veto is never loosened silently",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order; tests use fakes and no network; Drive is read only",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "The archive holds every S2603 typed report with its hash and first-seen time; a re-run copies nothing new",
+              "done": false
+            },
+            {
+              "t": "Tests show the parser's refusals (schema, missing levels, non-US exchange, READBACK not counted twice)",
+              "done": false
+            },
+            {
+              "t": "The ADR-010 change is reviewed by Juno (Opus xhigh) and quotes the operator's answer",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Placed from the operator's answer on S06-P10 (2026-12-18). Nova's read of the 16 S2603 files (local, read-only): every one has trade_permission NO_TRADE, both setups WATCH_ONLY_NO_TRADE, reference_only true, direct_order false, scientific_status PRECOMMITTED_HEURISTIC_NOT_CALIBRATED; each setup still carries a conditional entry, a stop and two 6-month targets. US names: ABUS, ARRY, DFLI, GPCR, NEXT, PACB, RCAT, SMR, SPWR, TLX, UUUU; refused: RKV (TSXV), WELL (TSX). Fresh by the 14-day rule today: NEXT (2026-12-09 close) and PACB (2026-12-08 close)."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Question for you: every S2603 report says NO_TRADE and 'watch only'. For PAPER trading, may Velocity use their entry, stop and target levels as advisory hints that the Orchestrator and the risk engine still re-check (my recommendation: paper proves the plumbing, not profit), or must Velocity obey NO_TRADE (then paper buys nothing until S2603 says trade)? Real money would be asked again before the $300 test. Reply on this card."
+            }
+          ]
         }
       ]
     },
@@ -14161,7 +14239,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-29T18:04:17.858Z",
+  "comments_read_through": "2026-12-18T01:28:47.779Z",
   "session_notes": [
     {
       "date": "2026-12-17",
@@ -16009,6 +16087,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you."
+    },
+    {
+      "date": "2026-12-18",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": true,
+      "text": "Found your S2603 runs in the new folder (16 reports, 13 stocks, latest NEXT Dec 10). Velocity can't read that format yet; new package S06-P14 adds it. Every S2603 report says NO_TRADE / watch only, so one question for you on the S06-P14 card: on paper, may Velocity use those levels as hints, or must it obey NO_TRADE? Also: S18-P11 (iMac wording) is done."
     }
   ],
   "breakthroughs": [
@@ -22409,6 +22494,12 @@
         "by": "nova",
         "item": "S13-P10",
         "did": "checked Kai's work, ran suites; Juno review next (R2-P3-3 kill-sale side effect question)"
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S06-P14",
+        "did": "Recorded the operator's S06-P10 answer; found the S2603 run folders on Drive; summarized all 16 typed reports read-only (all NO_TRADE); placed S06-P14 and asked the operator about NO_TRADE on paper."
       }
     ],
     "last_weekly": "2026-W51"
