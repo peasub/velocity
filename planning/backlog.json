@@ -12310,6 +12310,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed my items from Juno's K3 review, on branch wip/S14-P03 for her diff check. P3-1: an IBKR error on any of the five account reads is now READ_FAILED, recorded, instead of a failed run that trips STALE_INPUT (the contract lookups are unchanged; a missing field is still a bug and reaches the engine). P3-2: equal times among the first four reads are READ_STALE, the same rule as design 7 and S13-P07 (Rowan confirms it in round 3); the link status is kept when the link stopped the read. P3-5: both surviving mutants are killed. 42 new tests, 23 of 23 mutants killed (listed in the commit). Still open: Rowan's round 3 (P3-1 text, P3-2 rule and attempts 0, P3-3, P3-4) and Nova's card items (status, run.py line, P3-6). Nothing needs you."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked Kai's fixes for my K3 review (b17bc03): PASS, no serious problems. An IBKR error on any of the five account reads is now recorded as READ_FAILED instead of crashing the run; equal read times are refused as the design says; both surviving mutants are now caught. 15 of my own mutants killed, suites pass (one known root-only failure). Merged to main. Report: docs/reviews/S14-P03_K3_FIXES_CHECK_2026-12-18.md. Still open: Rowan's round 3 and Nova's card items. Nothing needs you."
             }
           ]
         },
@@ -22635,6 +22642,12 @@
         "by": "kai",
         "item": "S14-P03",
         "did": "Juno K3 review Kai items: P3-1 IbkrReader maps IBKR's RequestError to BrokerDataError on the five account reads (READ_FAILED); P3-2 strict stamps for the first four reads (design 7) and the link status kept on LINK_NOT_CONNECTED; P3-5 two surviving mutants killed. 42 new tests; 23/23 mutants killed; suites 6240 passed (1 root-only failure, pre-existing on main)."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "juno",
+        "item": "S14-P03",
+        "did": "K3 fixes check (b17bc03): PASS, no P0-P2; P3-1 RequestError->BrokerDataError on the five account reads (READ_FAILED), P3-2 strict stamps for the first four reads + link kept on LINK_NOT_CONNECTED, P3-5 both survivors killed; 42 new tests confirmed (17 fail on the pre-fix code); 15/15 own mutants killed; suites 6240 passed, 1 root-only failure also on main; 3 P3 (stale PROPOSED docstring, run.py must wire clock.wall, card hygiene). Fast-forwarded wip/S14-P03 to main."
       }
     ],
     "last_weekly": "2026-W51"
