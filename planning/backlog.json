@@ -5308,6 +5308,10 @@
               "done": true
             },
             {
+              "t": "Juno's round 1 on tasks 1-2 (docs/reviews/S06-P14_REVIEW_P1_2026-12-18.md, PASS WITH FIXES): P2-1 runs() groups refused reports too and sets the whole run_id group aside; P2-2 a status gate (STATUS_NOT_FINAL warning for QMS_BLOCKED/PENDING_* statuses; the list goes into Rowan's ADR change); mechanical: P3-1 case-insensitive .json, P3-2 an unreadable run folder never stops the run, P3-3 list skipped schema-bearing files, P3-4 target2 order and far-stop warnings, P3-5 a warning when generated_at_utc is absent and a doc line that integrity hashes are not verified; P3-6 (a no-new-run alarm) goes with the mirror's schedule. Kai fixes; Juno diff-checks P2-1 and P2-2 (round 2), Nova checks the P3s",
+              "done": false
+            },
+            {
               "t": "Design (Rowan, Opus xhigh): a dated ADR-010 change mapping S2603 to the research contract: which setup gives entry, stop and exits; freshness (14 days from what time); what the report's NO_TRADE and WATCH_ONLY_NO_TRADE mean for the Orchestrator, within the operator's answer on this card",
               "done": false
             },
@@ -5359,6 +5363,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Tasks 1-2 built (db2a3b0; Sonnet high): velocity/research/s2603_archive.py reuses archive.py's one-writer rules (archive.py unchanged), velocity/research/s2603.py parses stockbro.s2603.v1 fail-closed, scripts/mirror_s2603.py and s2603_report.py; 149 new tests. Real run: 35 files archived (16 typed reports, 11 QM audits, 8 receipts), re-run copies 0; 12 runs for 11 US tickers; refused RKV and WELL.TO (Canadian, CAD). Every run NO_TRADE, both setups WATCH_ONLY_NO_TRADE, kept as given. Fresh by the 14-day listing aid: NEXT (2026-12-09) and PACB (2026-12-08). Provider and Orchestrator untouched (tasks 3-4 wait for the operator's answer)."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 of tasks 1-2: PASS WITH FIXES (42c633d; no P0/P1). known_at integrity holds (archive.py unchanged, its guarantees kept). P2-1: a refused report sharing a run_id with a good one still lets the good one serve. P2-2: no status gate; NEXT and PACB, the only fresh runs, are PENDING_* (least final). For Rowan: count the 14 days from market_asof, not known_at (all 35 files were first seen 2026-12-18). Counts confirmed: 35 files, 12 runs, 11 tickers, all NO_TRADE; 19 of 19 mutants killed."
             }
           ]
         }
@@ -22567,6 +22578,12 @@
         "by": "nova",
         "item": "S06-P13",
         "did": "Checked F4-F8 against Juno's list; F9 DATA_CONTRACTS bullet flipped; closed DONE."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "juno",
+        "item": "S06-P14",
+        "did": "Round 1 review of the mirror and parser PASS WITH FIXES (42c633d): P2-1, P2-2, P3-1..P3-6; counts recomputed; 19/19 mutants killed; model sonnet, effort high."
       }
     ],
     "last_weekly": "2026-W51"
