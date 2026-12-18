@@ -5205,7 +5205,7 @@
         {
           "id": "S06-P13",
           "title": "SI2601's Ticker Repository: a read-only US watch list, the names with levels, and the T3 count (local)",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "where": "local",
@@ -5225,15 +5225,15 @@
             },
             {
               "t": "The tab is a watch list, never a source of trade levels, holdings or backtest picks: SI2601 never places an order (ADR-010), IBKR is truth for holdings, and VH-05 keeps its pre-registered source",
-              "done": false
+              "done": true
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's round 1 (docs/reviews/S06-P13_REVIEW_2026-12-16.md, PASS WITH FIXES): F1 (P2, Kai; Juno diff check) aliases fold only under a US-venue allow-list, not a non-US deny-list, with the probe as a test; mechanical (Kai; Nova checks): F4 refuse ISO week dates (M15), F5 remove or reach the dead 'portfolio' clause (M1), F7 label names absent from the 2026-10-12 reference as possibly new and point to S13-P06's refresh, F8 tests (chain merge A-B-C, a bad second duplicate, a no-level/holding-field guard, a reference encoding error refused with exit 2), F9 the DATA_CONTRACTS bullet flipped from PROPOSED once Juno passes F1 (Nova); F6 optional (future fetched_at, snapshot age in the CLI); F2, F3 done by Nova in the note's Changes",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -5247,7 +5247,7 @@
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "depends": [],
@@ -5279,6 +5279,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "F2 and F3 corrected in the note's Changes section. Kai takes F1 and the mechanical code and test fixes after his S06-P14 step; Juno then diff-checks F1."
+            },
+            {
+              "date": "2026-12-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE. Kai fixed round 1 (55d00f5; 79 tests): F1 US-venue allow-list, Juno's F1 diff check PASS (e725496; 5 loosening mutants killed); F4-F8 and optional F6 checked by Nova against Juno's list (strict YYYY-MM-DD, Portfolio message test kills M1, the reference-date note, chain/duplicate/no-level/encoding tests, a future fetched_at refused, snapshot age printed); F9 the DATA_CONTRACTS bullet marked checked by Nova. Real snapshot unchanged: 144 admitted, 13 refused, 60 folded, 0 merges."
             }
           ]
         },
@@ -22542,6 +22549,24 @@
         "by": "kai",
         "item": "S06-P14",
         "did": "Mirror and read-only parser for S2603 typed reports with 149 tests (db2a3b0); 35 files archived, 12 runs, 2 refused; model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "kai",
+        "item": "S06-P13",
+        "did": "Round 1 fixes F1, F4-F8, F6 with 47 new tests (55d00f5); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "juno",
+        "item": "S06-P13",
+        "did": "F1 diff check PASS (e725496); model sonnet, effort high."
+      },
+      {
+        "date": "2026-12-18",
+        "by": "nova",
+        "item": "S06-P13",
+        "did": "Checked F4-F8 against Juno's list; F9 DATA_CONTRACTS bullet flipped; closed DONE."
       }
     ],
     "last_weekly": "2026-W51"

@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 8 of 21 sprints · 128 of 169 planned packages
-- **Activity** (finished steps in team.log): Nova 300 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 162 · Vera 28 · Juno 214 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
+- **Done:** 8 of 21 sprints · 129 of 169 planned packages
+- **Activity** (finished steps in team.log): Nova 301 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 163 · Vera 28 · Juno 215 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S06-P14 (asked 2026-12-18)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-18 · S06-P13: F2 and F3 corrected in Sage's note (dated Changes). |
+| 🧭 Nova | Scrum master | 2026-12-18 · S06-P13: Checked F4-F8 against Juno's list; F9 DATA_CONTRACTS bullet flipped; closed DONE. |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-12-16 · S14-P03: design round 2 fixes: N1-N5 and 12 P3 in one dated change (§12); O-18 hazard (currency conversion blocks stop sends) routed to Kai/Juno/Remy; Remy to confirm O-12, O-13, N1, N2 |
-| 🔧 Kai | Senior developer | 2026-12-18 · S06-P14: Mirror and read-only parser for S2603 typed reports with 149 tests (db2a3b0); 35 files archived, 12 runs, 2 refused; model sonnet, effort high. |
+| 🔧 Kai | Senior developer | 2026-12-18 · S06-P13: Round 1 fixes F1, F4-F8, F6 with 47 new tests (55d00f5); model sonnet, effort high. |
 | 🧪 Vera | Tester | 2026-12-10 · S13-P06: Checked Kai's R2 fixes with 21 mutants: PASS; added a test pinning who writes the conId map; tests 4912, resources 292 |
-| ✅ Juno | Reviewer | 2026-12-18 · S06-P13: Round 1 review PASS WITH FIXES (07e2622): F1 P2, F2-F9 P3, counts recomputed, 14/16 mutants killed; model sonnet, effort high. |
+| ✅ Juno | Reviewer | 2026-12-18 · S06-P13: F1 diff check PASS (e725496); model sonnet, effort high. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-12-16 · S18-P05: Juno round 1 fixes: P1-1, P2-1 to P2-6 and 8 P3s (3-1, 3-2, 3-3, 3-4, 3-9, 3-11, 3-12, 3-13); 18 new tests, 29 of 29 mutants killed; P3-5 rule, P3-6, P3-7, P3-8, P3-10 left open |
 | 👔 Orion | CEO | 2026-12-09 · S00-P11: Weekly review W50 (chaired by Nova to save budget): top 3 are S18-P02 runtime and restart, the two local Juno diff checks, and the VH-05 / S08-P07 evidence run after 2026-12-15. |
@@ -102,7 +102,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 8/14 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 9/14 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/12 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
