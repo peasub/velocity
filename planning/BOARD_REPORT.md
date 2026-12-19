@@ -25,5 +25,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-12-18T04:03:23.687Z)
-- none
+## New comments (1 after 2026-12-18T04:03:23.687Z)
+- 2026-12-19T17:02:00.070Z Pouria Saheb on 'S06-P14 · SI2601's S2603 typed reports: read the new research format from the reorganized folder (local)': yes
