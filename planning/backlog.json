@@ -16219,6 +16219,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Set up a copy of the team for your PM VELOCITY project (kit on your Desktop, folder 'claude agents'; not installed yet). It has a shared lessons log; when you say 'resume velocity', RESUME_HERE.md step 2 brings those lessons back here first. Velocity itself stays paused."
+    },
+    {
+      "date": "2026-12-22",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "The PM VELOCITY team is now installed in that project and continues in its own Claude thread. This thread stays for Velocity, which stays paused until you say 'resume velocity'. RESUME_HERE.md is up to date: the lessons log to carry back, the shared usage budget question, and the work to pick up."
     }
   ],
   "breakthroughs": [
@@ -22709,6 +22716,12 @@
         "by": "nova",
         "item": "S06-P14",
         "did": "Velocity paused; PM VELOCITY team kit prepared outside the repo (~/Desktop/claude agents: 15 pm-* role files, CLAUDE_TEAM.md, TEAM_KNOWLEDGE_LOG.md seeded K-0001..K-0020, F-0001..F-0005); RESUME_HERE.md step 2 carries its lessons back (aec40d3)."
+      },
+      {
+        "date": "2026-12-22",
+        "by": "nova",
+        "item": "S06-P14",
+        "did": "RESUME_HERE.md refocused on Velocity: which chat is which, the installed PM lessons log (PM 05f7269) and the NEW entries K-0009, K-0015, K-0016 to carry back, the budget question before the routine is re-enabled, the PM link as an unplanned item."
       }
     ],
     "last_weekly": "2026-W51"

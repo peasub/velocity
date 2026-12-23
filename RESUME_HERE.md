@@ -6,6 +6,10 @@
 
 **Resume only when the operator asks** (for example "resume velocity"). Until then no session, agent or routine works on Velocity. Delete this file's "paused" status (step 9 below) once work restarts.
 
+**Which chat is which** (operator, 2026-12-22: "this chat is for the velcotiy bot the project that you pasued here. lets keep this chat thread for the velcity bot and refocus it on the files you made for resuming"):
+- **Velocity BOT:** this Claude Code thread, opened in `~/Documents/velocity`, with its own memory.
+- **PM VELOCITY:** a separate Claude app thread opened in `~/Documents/ChatGPT/PM Platfrom/pm-velocity`, with its own memory. Velocity sessions do not work on PM, except for the carry-back in step 2.
+
 ## What was paused
 
 | Thing | State at pause | How to restart |
@@ -26,13 +30,20 @@ These cost no Claude usage. They were left on; stop them only if the operator as
 
 1. `cd ~/Documents/velocity && git pull --rebase` (board-report commits keep arriving while paused).
 2. Read `SESSION_HANDOFF.md` ("Where things stand"), `PROJECT_STATE.json`, then this file's "In-flight work".
-   - **Carry back the PM VELOCITY lessons.** While Velocity was paused, the team was set up to help Codex on PM VELOCITY (`~/Documents/ChatGPT/PM Platfrom/pm-velocity`; the kit is in `~/Desktop/claude agents`). Its shared lessons log is `docs/team/TEAM_KNOWLEDGE_LOG.md` in that repo; if the kit was never installed, use `~/Desktop/claude agents/kit/docs/team/TEAM_KNOWLEDGE_LOG.md`.
-   - Follow the log's "Carry-back" section: Ari sorts every `NEW` entry that applies to Velocity into role files, `docs/TEAM.md` or an ADR; Juno reads every changed line and re-pins (`tests/test_team_roster.py --pin`); then mark each entry ADOPTED, ALREADY THERE or DECLINED in the PM repo.
+   - **Carry back the PM VELOCITY lessons.** While Velocity was paused, the same team (with `pm-*` role files) was installed in PM VELOCITY on 2026-12-22 (PM commit 05f7269, repo `peasub/pm-velocity`). Its shared lessons log is `~/Documents/ChatGPT/PM Platfrom/pm-velocity/docs/team/TEAM_KNOWLEDGE_LOG.md`. Run `git -C "$HOME/Documents/ChatGPT/PM Platfrom/pm-velocity" pull --rebase` first, to read its newest entries. `~/Desktop/claude agents` is only a backup copy from the install day.
+   - What to read:
+     - entries K-0001 to K-0021 and F-0001 to F-0007 came from Velocity, and most are `ALREADY THERE`;
+     - the `NEW` ones to act on for Velocity at the install were K-0009 (mask the real account-id shape; S13-P12), K-0015 (a no-new-run alarm; S06-P14 task 3) and K-0016 (one plain question at a time);
+     - lessons the team learns in PM are added from K-0022 on, under "Lessons learned in PM VELOCITY".
+   - Follow the log's "Carry-back" section:
+     1. Ari sorts every `NEW` entry that applies to Velocity into role files, `docs/TEAM.md` or an ADR.
+     2. Juno reads every changed line and re-pins (`tests/test_team_roster.py --pin`).
+     3. Mark each entry ADOPTED, ALREADY THERE or DECLINED in the PM repo. Change only those `Status` lines, take a row in its `docs/team/OWNERSHIP.md` first (the PM thread may be working there), and commit with a one-line message.
 3. `.venv/bin/python scripts/trello_sync.py --report`: record any new operator comment word for word as a `{"from": "You"}` note and move `comments_read_through` (it is `2026-12-19T17:02:00.070Z` at the pause).
 4. `.venv/bin/python scripts/trello_sync.py --verify` (token and board match).
 5. `python3 scripts/team_queue.py status` (the daily loop and weekly review will be DUE; run them first, per `docs/TEAM.md`).
 6. Check the iMac Gateway: `ssh -i ~/.ssh/velocity_imac -o BatchMode=yes -o IdentitiesOnly=yes spl@SPLs-iMac.local 'launchctl list | grep com.velocity'`.
-7. Re-enable the cloud routine (table above) once the operator confirms the usage budget is free again.
+7. Re-enable the cloud routine (table above) only after asking the operator one plain question about the usage budget. Velocity's cloud cycles, this Mac's sessions and the PM VELOCITY thread all share one Claude usage budget, so ask how to split it (for example: Velocity every 3 hours, or local sessions only).
 8. Run both suites before the first commit (`.venv/bin/python -m pytest -q tests` and `resources/`).
 9. Mark the restart: a session note quoting the operator's resume words, then change this file's first line to "RESUMED <date>" (or delete the file) and commit.
 
@@ -54,6 +65,7 @@ These cost no Claude usage. They were left on; stop them only if the operator as
    - S18-P04: create the Telegram bot with @BotFather, then reply "bot made". The token goes into the iMac Keychain as `velocity-telegram-token` (and `velocity-telegram-chat`), never into chat or a file.
 6. **Dated waits**: S06-P10 and S11-P06 until 2027-01-04.
 7. **Housekeeping**: about 100 old `wip/*` branches on origin (most already merged); a local session can prune merged ones. `dashboard/Fix the Stock Bro Apps Script SPWR split.md` is the operator's untracked file: never stage it.
+8. **Not planned yet (the operator's call):** PM VELOCITY's Execution Governance expects Velocity BOT to execute its decisions. Velocity has no interface for PM, trades US-listed stocks only through IBKR, and never touches the Questrade TFSA (knowledge log F-0003, F-0004). Any link would need a new Velocity ADR and the operator's decision. It is not a package today; raise it after the paper stage.
 
 ## Standing rules to remember on resume
 
