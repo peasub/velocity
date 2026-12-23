@@ -26,6 +26,8 @@ These cost no Claude usage. They were left on; stop them only if the operator as
 
 1. `cd ~/Documents/velocity && git pull --rebase` (board-report commits keep arriving while paused).
 2. Read `SESSION_HANDOFF.md` ("Where things stand"), `PROJECT_STATE.json`, then this file's "In-flight work".
+   - **Carry back the PM VELOCITY lessons.** While Velocity was paused, the team was set up to help Codex on PM VELOCITY (`~/Documents/ChatGPT/PM Platfrom/pm-velocity`; the kit is in `~/Desktop/claude agents`). Its shared lessons log is `docs/team/TEAM_KNOWLEDGE_LOG.md` in that repo; if the kit was never installed, use `~/Desktop/claude agents/kit/docs/team/TEAM_KNOWLEDGE_LOG.md`.
+   - Follow the log's "Carry-back" section: Ari sorts every `NEW` entry that applies to Velocity into role files, `docs/TEAM.md` or an ADR; Juno reads every changed line and re-pins (`tests/test_team_roster.py --pin`); then mark each entry ADOPTED, ALREADY THERE or DECLINED in the PM repo.
 3. `.venv/bin/python scripts/trello_sync.py --report`: record any new operator comment word for word as a `{"from": "You"}` note and move `comments_read_through` (it is `2026-12-19T17:02:00.070Z` at the pause).
 4. `.venv/bin/python scripts/trello_sync.py --verify` (token and board match).
 5. `python3 scripts/team_queue.py status` (the daily loop and weekly review will be DUE; run them first, per `docs/TEAM.md`).
