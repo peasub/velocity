@@ -2,15 +2,16 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S13-P03 DONE (Juno round 2 PASS, 2026-12-01); S14-P09 kill command: Juno round 4 P2 fixes built (Kai, 2026-12-05), Juno diff check PASS 2026-12-05, P3s open; S08-P12 VH-07 pre-registered, Juno round 3 PASS (2026-11-18); S12-P05 DONE (Juno round 3 PASS, 2026-11-16); S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in REVIEW (Kai's fixes, 2026-10-29), P07 DONE (Juno round 2, 2026-10-29), P11 in REVIEW (Rowan fixes, 2026-10-29), P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "S14-P03 K5, K6, K8 next after Rowan round 3 (2026-12-18); S13-P12 mask fix (Kai); S06-P14 tasks 3-4 wait for the operator",
+  "current_package": "PAUSED 2026-12-22. On resume: S13-P12 mask fix (Kai, Opus xhigh); S06-P14 tasks 3-4 (operator said 'yes' 2026-12-19); S14-P03 K5, K6, K8 after Rowan round 3",
   "next_package": "Kai: S11-P03 follow-ups, S11-P07, S12-P04 gap fix; Quinn: S11-P04 DONE (Juno round 2 PASS, 2026-11-05), S12-P03, S08-P06/P07; local: S06-P08 SEC run, S06-P09",
-  "current_mode": "DEVELOPMENT",
+  "current_mode": "DEVELOPMENT (PAUSED 2026-12-22 by the operator; see RESUME_HERE.md)",
   "last_completed_sprint": "S00",
   "last_completed_package": "S06-P13",
   "last_verified_commit": "4b4e020",
   "tests_status": "tests/ 5,882 pass, 1 xfailed (S06-P13 fixes, 2026-12-18); tests/velocity 4,850, tests 402, resources 292 pass (S14-P02 close, 2026-12-10)",
   "known_blockers": [
-    "Research format moved: SI2601 publishes S2603 typed reports (all NO_TRADE) in 'Research — Company reports (S-series)'; Velocity reads only BOT DATA, so 0 fresh runs until S06-P14; operator asked whether paper may use NO_TRADE levels as hints (S06-P14)",
+    "PAUSED 2026-12-22 at the operator's request: cloud routine disabled, no agents; resume via RESUME_HERE.md",
+    "Research format moved to S2603 typed reports (all NO_TRADE); S06-P14 tasks 1-2 built; the operator said 'yes' (2026-12-19): paper may use the levels as hints; tasks 3-4 (ADR-010 change, provider wiring) remain",
     "Account-id masks miss the real paper id's shape (S13-P12, fix in progress): logs, alerts, ledger guard and board would show it in clear",
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",
@@ -21,9 +22,9 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "2026-12-18 (local): Juno finishes S06-P13 round 1; S06-P14 mirror and parser (Kai), ADR-010 change (Rowan, Opus xhigh) after the operator's NO_TRADE answer; operator: IBKR username (S13-P13), Telegram bot (S18-P04). | S14-P03: Juno's diff-only round 3 of Rowan's round-2 change (design §12: N1-N5, 12 P3); Remy confirms O-12, O-13, N1, N2; Kai may build K1, K2, K3, K5, K6, K8 and K4's core; Kai confirms O-18. Then Kai builds the rest. (Round cap exception: diff-only round 3.)",
+  "next_action": "Nothing until the operator asks to resume; then follow RESUME_HERE.md (re-enable cloud routine trig_01C2P462T36xHb5abH2JHpmn, git pull, board report, team_queue status). | Kept from 2026-12-18 for S14-P03: Juno's diff-only round 3 of Rowan's round-2 change (design §12: N1-N5, 12 P3); Remy confirms O-12, O-13, N1, N2; Kai may build K1, K2, K3, K5, K6, K8 and K4's core; Kai confirms O-18. Then Kai builds the rest. (Round cap exception: diff-only round 3.)",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
-  "updated_at": "2026-12-18",
-  "last_updated": "2026-12-18"
+  "updated_at": "2026-12-22",
+  "last_updated": "2026-12-22"
 }

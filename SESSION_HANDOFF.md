@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-11-05 · **Next:** the Scrum team continues (S06 and up); the operator OKs S05-P01 (survivorship caveat). Local sessions do the laptop/iMac/IBKR work.
+**Updated:** 2026-12-22 · **PAUSED** at the operator's request (2026-12-22). **Next:** nothing until the operator says to resume; then follow `RESUME_HERE.md`.
 
 ## Working on Velocity from its own VS Code window
 
@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-12-22 (local, Nova), PAUSE:** the operator paused the project: "okay my freind we need to pause development of this project and its schedule untill further notice. i have another prohect related to tthis which i need the tokens to use pllease save the memory file and pause all agents and shcuelde untull we get back. create any file you need to be able to resume seemelsy upon my request." Cloud routine trig_01C2P462T36xHb5abH2JHpmn disabled (cron was hourly `40 * * * *`); no agents running; stale claims S13-P07 and S13-P12 released. The operator answered S06-P14 on 2026-12-19: "yes" (paper may use S2603's levels as hints), so tasks 3-4 are unblocked. Still running without tokens: the iMac paper Gateway LaunchAgent and the GitHub Actions schedules. Resume steps and in-flight work: `RESUME_HERE.md`.
 - **2026-12-18 (cloud, Nova/Kai/Juno), S14-P03:** Kai (Opus xhigh) fixed Juno's K3 review items (IBKR RequestError to READ_FAILED, equal read times READ_STALE, 2 mutants; 23 of 23 killed); Juno diff check PASS, merged to main (b17bc03, 796a9d0). Next: Rowan round 3, then K5, K6, K8; run.py must pass the wall clock. Origin wip/S14-P03 not deletable from cloud (403): a local session deletes it. Only failing test is test_s2603_archive (root artefact in cloud). Claim released.
 - **2026-12-18 (local, Nova), latest:** S06-P14 tasks 1-2 closed (Kai fixes 5b1a12a; Juno round 2 PASS 74d6c76); claim released; tasks 3-4 wait for the operator's NO_TRADE answer. S13-P12: Nova's in-memory check printed False: the real paper account id (a letter between 'DU' and the digits) escapes `scripts/trello_sync.mask_keys` and `velocity.reporting.redact` (so the ledger's ACCOUNT_IN_CLEAR guard). Kai (Opus xhigh) is widening every account pattern with made-up-id tests; then Nova re-runs the check and Juno reviews on Opus xhigh. Never print the real id: mask with an optional letter after DU.
 - **2026-12-18 (local, Nova), later:** S06-P13 DONE (Kai's round 1 fixes 55d00f5; Juno F1 diff check PASS e725496; Nova checked F4-F8, flipped F9). S06-P14 tasks 1-2 built (Kai db2a3b0: `velocity/research/s2603_archive.py`, `s2603.py`, `scripts/mirror_s2603.py`, `scripts/s2603_report.py`; archive `~/velocity-data/s2603/archive`, 35 files, 12 runs for 11 US tickers, RKV and WELL.TO refused, all NO_TRADE; fresh: NEXT, PACB). Juno's round 1 review of tasks 1-2 is running. Tasks 3-4 (Rowan's ADR-010 change, Opus xhigh; provider wiring) wait for the operator's NO_TRADE answer on S06-P14.

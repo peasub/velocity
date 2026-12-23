@@ -1,5 +1,7 @@
 # Velocity: start here
 
+> **PAUSED 2026-12-22 at the operator's request.** Do no Velocity work until the operator asks to resume; then follow `RESUME_HERE.md`.
+
 The project name is **Velocity** (the master prompt calls it "Velocity 2.0"; it is the same project).
 
 **Home:** `~/Documents/velocity` (moved from `~/Desktop/VELOCITY 2.0` on 2026-10-10). **GitHub:** private repo `peasub/velocity`. Every commit is pushed automatically; see `AGENTS.md` → "Git and GitHub".

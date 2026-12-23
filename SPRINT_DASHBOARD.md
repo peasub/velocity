@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-22:** Paused at your request (2026-12-22): "okay my freind we need to pause development of this project and its schedule untill further notice. i have another prohect related to tthis which i need the tokens to use pllease save the memory file and pause all agents and shcuelde untull we get back. create any file you need to be able to resume seemelsy upon my request." Cloud routine switched off; no agents running; open claims released. Your S06-P14 'yes' is recorded. To restart, say 'resume velocity': steps are in RESUME_HERE.md.
 - **2026-12-18:** Found your S2603 runs in the new folder (16 reports, 13 stocks, latest NEXT Dec 10). Velocity can't read that format yet; new package S06-P14 adds it. Every S2603 report says NO_TRADE / watch only, so one question for you on the S06-P14 card: on paper, may Velocity use those levels as hints, or must it obey NO_TRADE? Also: S18-P11 (iMac wording) is done.
 - **2026-12-18:** Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you.
-- **2026-12-17:** Backup package (S18-P05) is DONE: Juno's final check passed with no findings. Next on the iMac side is S18-P08 (install the job), which waits on its other dependencies. No question for you.
 
 ## Breakthroughs
 
@@ -19,24 +19,18 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-15** · Quinn · PROVEN: Not buying a stock whose earnings fall inside its 4-week hold avoids most big earnings drops; today's 2-week rule catches about half. Cost: not clear yet. (Not buying when an expected earnings release reacts within the 20-session hold cut the earnings-hit rate (a 10%+ down gap at an earnings reaction) by 93% (2019-2026, broad universe); the cost, -15.4 bp, falls between the 10 and 30 bp bars, so the verdict is INCONCLUSIVE. Source: `docs/studies/VH06_VERDICT_READING_2026-10-15.md`)
 - **2026-10-14** · Quinn · PROVEN: Four ideas that sound smart were not shown to beat simply buying and holding each pick; the simple entry stays the plan, and Velocity still needs a real edge. (In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY. Source: `docs/studies/VH_VERDICT_READING_2026-10-14.md`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S06-P14 · SI2601's S2603 typed reports: read the new research format from the reorganized folder (local) (asked 2026-12-18)
-
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 129 of 169 planned packages
-- **Activity** (finished steps in team.log): Nova 302 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 165 · Vera 28 · Juno 218 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 303 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 165 · Vera 28 · Juno 218 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (1):** S06-P14 (asked 2026-12-18)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-18 · S13-P12: Ran the account-id mask check in memory (True/False only): False for mask_keys and redact; placed the pattern fix for Kai (Opus xhigh). |
+| 🧭 Nova | Scrum master | 2026-12-22 · S06-P14: Project paused by the operator (2026-12-22). Cloud routine disabled; stale claims S13-P07 (cloud kai) and S13-P12 (local vera) released; operator's S06-P14 'yes' (2026-12-19) recorded; RESUME_HERE.md written. |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
