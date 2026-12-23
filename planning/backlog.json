@@ -16212,6 +16212,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Paused at your request (2026-12-22): \"okay my freind we need to pause development of this project and its schedule untill further notice. i have another prohect related to tthis which i need the tokens to use pllease save the memory file and pause all agents and shcuelde untull we get back. create any file you need to be able to resume seemelsy upon my request.\" Cloud routine switched off; no agents running; open claims released. Your S06-P14 'yes' is recorded. To restart, say 'resume velocity': steps are in RESUME_HERE.md."
+    },
+    {
+      "date": "2026-12-22",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Set up a copy of the team for your PM VELOCITY project (kit on your Desktop, folder 'claude agents'; not installed yet). It has a shared lessons log; when you say 'resume velocity', RESUME_HERE.md step 2 brings those lessons back here first. Velocity itself stays paused."
     }
   ],
   "breakthroughs": [
@@ -22696,6 +22703,12 @@
         "by": "nova",
         "item": "S06-P14",
         "did": "Project paused by the operator (2026-12-22). Cloud routine disabled; stale claims S13-P07 (cloud kai) and S13-P12 (local vera) released; operator's S06-P14 'yes' (2026-12-19) recorded; RESUME_HERE.md written."
+      },
+      {
+        "date": "2026-12-22",
+        "by": "nova",
+        "item": "S06-P14",
+        "did": "Velocity paused; PM VELOCITY team kit prepared outside the repo (~/Desktop/claude agents: 15 pm-* role files, CLAUDE_TEAM.md, TEAM_KNOWLEDGE_LOG.md seeded K-0001..K-0020, F-0001..F-0005); RESUME_HERE.md step 2 carries its lessons back (aec40d3)."
       }
     ],
     "last_weekly": "2026-W51"

@@ -22,7 +22,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Nothing until the operator asks to resume; then follow RESUME_HERE.md (re-enable cloud routine trig_01C2P462T36xHb5abH2JHpmn, git pull, board report, team_queue status). | Kept from 2026-12-18 for S14-P03: Juno's diff-only round 3 of Rowan's round-2 change (design §12: N1-N5, 12 P3); Remy confirms O-12, O-13, N1, N2; Kai may build K1, K2, K3, K5, K6, K8 and K4's core; Kai confirms O-18. Then Kai builds the rest. (Round cap exception: diff-only round 3.)",
+  "next_action": "Nothing until the operator asks to resume; then follow RESUME_HERE.md, which first carries back the PM VELOCITY team's lessons (re-enable cloud routine trig_01C2P462T36xHb5abH2JHpmn, git pull, board report, team_queue status). | Kept from 2026-12-18 for S14-P03: Juno's diff-only round 3 of Rowan's round-2 change (design §12: N1-N5, 12 P3); Remy confirms O-12, O-13, N1, N2; Kai may build K1, K2, K3, K5, K6, K8 and K4's core; Kai confirms O-18. Then Kai builds the rest. (Round cap exception: diff-only round 3.)",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-12-22",

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-22:** Set up a copy of the team for your PM VELOCITY project (kit on your Desktop, folder 'claude agents'; not installed yet). It has a shared lessons log; when you say 'resume velocity', RESUME_HERE.md step 2 brings those lessons back here first. Velocity itself stays paused.
 - **2026-12-22:** Paused at your request (2026-12-22): "okay my freind we need to pause development of this project and its schedule untill further notice. i have another prohect related to tthis which i need the tokens to use pllease save the memory file and pause all agents and shcuelde untull we get back. create any file you need to be able to resume seemelsy upon my request." Cloud routine switched off; no agents running; open claims released. Your S06-P14 'yes' is recorded. To restart, say 'resume velocity': steps are in RESUME_HERE.md.
 - **2026-12-18:** Found your S2603 runs in the new folder (16 reports, 13 stocks, latest NEXT Dec 10). Velocity can't read that format yet; new package S06-P14 adds it. Every S2603 report says NO_TRADE / watch only, so one question for you on the S06-P14 card: on paper, may Velocity use those levels as hints, or must it obey NO_TRADE? Also: S18-P11 (iMac wording) is done.
-- **2026-12-18:** Daily loop done. Kai fixed four small review findings on the risk and entry rules (S13-P10); all tests pass. Juno still has to review it. No question for you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 8 of 21 sprints · 129 of 169 planned packages
-- **Activity** (finished steps in team.log): Nova 303 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 165 · Vera 28 · Juno 218 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 304 · Atlas 60 · Sage 11 · Quinn 47 · Rowan 55 · Kai 165 · Vera 28 · Juno 218 · Piper 15 · Finch 4 · Orion 5 · Iris 44 · Ari 52 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-22 · S06-P14: Project paused by the operator (2026-12-22). Cloud routine disabled; stale claims S13-P07 (cloud kai) and S13-P12 (local vera) released; operator's S06-P14 'yes' (2026-12-19) recorded; RESUME_HERE.md written. |
+| 🧭 Nova | Scrum master | 2026-12-22 · S06-P14: Velocity paused; PM VELOCITY team kit prepared outside the repo (~/Desktop/claude agents: 15 pm-* role files, CLAUDE_TEAM.md, TEAM_KNOWLEDGE_LOG.md seeded K-0001..K-0020, F-0001..F-0005); RESUME_HERE.md step 2 carries its lessons back (aec40d3). |
 | 📅 Atlas | Project manager | 2026-12-10 · S13-P06: Routed P2-1 to S14-P01, P2-4 and P3-6 to S13-P08 |
 | 🔎 Sage | Researcher | 2026-12-09 · S06-P13: Counted names with levels (15; 11 of the 23), fresh today (0), T3 (0 real; 3 same-company key splits) in a signed note; model sonnet, effort medium. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
